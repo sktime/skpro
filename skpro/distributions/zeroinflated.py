@@ -47,7 +47,16 @@ class ZeroInflated(BaseDistribution):
         # estimator tags
         # --------------
         "capabilities:approx": ["energy"],
-        "capabilities:exact": ["ppf", "mean", "var", "log_pmf", "pmf", "cdf"],
+        "capabilities:exact": [
+            "ppf",
+            "mean",
+            "var",
+            "log_pmf",
+            "pmf",
+            "cdf",
+            "pdf",
+            "log_pdf",
+        ],
         "distr:measuretype": "mixed",
         "distr:paramtype": "parametric",
         "broadcast_init": "on",
@@ -74,13 +83,14 @@ class ZeroInflated(BaseDistribution):
         self_exact_capas = self.get_tag("capabilities:exact", []).copy()
         self_approx_capas = self.get_tag("capabilities:approx", []).copy()
         distr_exact_capas = distribution.get_tag("capabilities:exact", []).copy()
-        for capa in self_exact_capas:
-            if capa not in distr_exact_capas:
-                self_exact_capas.remove(capa)
-                self_approx_capas.append(capa)
 
-        self.set_tags(**{"capabilities:exact": self_exact_capas})
-        self.set_tags(**{"capabilities:approx": self_approx_capas})
+        exact_capas = [c for c in self_exact_capas if c in distr_exact_capas]
+        approx_capas = self_approx_capas + [
+            c for c in self_exact_capas if c not in distr_exact_capas
+        ]
+
+        self.set_tags(**{"capabilities:exact": exact_capas})
+        self.set_tags(**{"capabilities:approx": approx_capas})
 
         # the measuretype of this distribution is discrete if the inner
         # distribution is discrete, otherwise it is mixed
@@ -164,15 +174,32 @@ class ZeroInflated(BaseDistribution):
         p_zi = self._bc_params["p"]
         prob_structural_zero = 1.0 - p_zi
 
-        is_invalid = (p < 0.0) | (p > 1.0)
+        is_invalid = np.isnan(p) | (p < 0.0) | (p > 1.0)
 
         safe_p_zi = np.where(p_zi == 0, 1.0, p_zi)
         q_rescaled = (p - prob_structural_zero) / safe_p_zi
+
+        # For discrete/mixed base distributions, (p - (1 - p_zi)) / p_zi can
+        # overshoot base.cdf(k) by a few ULPs due to floating-point rounding in
+        # cdf(), causing base.ppf() to jump to k + 1. Guard interior points only,
+        # preserving exact endpoints (p == 1.0) and identity (p_zi == 1.0).
+        if self.distribution.get_tag("distr:measuretype") != "continuous":
+            eps = np.finfo(q_rescaled.dtype).eps
+            q_rescaled = np.where(
+                (p < 1.0) & (p_zi > 0.0) & (p_zi < 1.0),
+                q_rescaled - 2.0 * eps,
+                q_rescaled,
+            )
+
         q_rescaled = np.clip(q_rescaled, 0.0, 1.0)
+        q_rescaled = np.where((p == 1.0) & (p_zi > 0.0), 1.0, q_rescaled)
 
         y_base = self.distribution.ppf(q_rescaled)
 
-        res = np.where(p_zi == 0, 0.0, np.where(p <= prob_structural_zero, 0.0, y_base))
+        has_structural_zero = p_zi < 1.0
+        is_structural_zero = has_structural_zero & (p <= prob_structural_zero)
+
+        res = np.where(p_zi == 0, 0.0, np.where(is_structural_zero, 0.0, y_base))
         return np.where(is_invalid, np.nan, res)
 
     def _cdf(self, x):
