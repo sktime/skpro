@@ -206,6 +206,37 @@ class TruncatedDistribution(BaseDistribution):
     def _log_pmf(self, x):
         return self._calculate_density(x, self.distribution.log_pmf, as_log=True)
 
+    def _construct_subset(
+        self,
+        distribution,
+        lower,
+        upper,
+        index=None,
+        columns=None,
+    ):
+        """Construct a subset instance of ``type(self)``."""
+        return type(self)(
+            distribution=distribution,
+            lower=lower,
+            upper=upper,
+            interval_type=self.interval_type,
+            index=index,
+            columns=columns,
+        )
+
+    def _subset_bound(self, val, name, rowidx, colidx, coerce_scalar=False):
+        """Subset a truncation bound parameter, handling None and broadcasting."""
+        if val is None or np.ndim(val) == 0:
+            if coerce_scalar and isinstance(val, np.ndarray):
+                return val.item()
+            return val
+        return self._subset_param(
+            self._bc_params[name],
+            rowidx=rowidx,
+            colidx=colidx,
+            coerce_scalar=coerce_scalar,
+        )
+
     def _iloc(self, rowidx=None, colidx=None):
         if is_scalar_notnone(rowidx) and is_scalar_notnone(colidx):
             return self._iat(rowidx, colidx)
@@ -214,26 +245,33 @@ class TruncatedDistribution(BaseDistribution):
         if is_scalar_notnone(colidx):
             colidx = pd.Index([colidx])
 
-        distr = self.distribution.iloc[rowidx, colidx]
-        lower = self._subset_param(self.lower, rowidx=rowidx, colidx=colidx)
-        upper = self._subset_param(self.upper, rowidx=rowidx, colidx=colidx)
+        if self.ndim == 0 and (rowidx is not None or colidx is not None):
+            raise IndexError(
+                f"index {rowidx}, {colidx} is out of bounds for scalar distribution"
+            )
 
-        if rowidx is not None:
-            new_index = self.index[rowidx]
-        else:
-            new_index = self.index
+        distr = (
+            self.distribution
+            if self.distribution.ndim == 0
+            else self.distribution.iloc[rowidx, colidx]
+        )
+        lower = self._subset_bound(self.lower, "lower", rowidx=rowidx, colidx=colidx)
+        upper = self._subset_bound(self.upper, "upper", rowidx=rowidx, colidx=colidx)
 
-        if colidx is not None:
-            new_columns = self.columns[colidx]
-        else:
-            new_columns = self.columns
+        def _subset_index(idx, subs):
+            if subs is None:
+                return idx
+            if isinstance(subs, slice):
+                return idx[subs]
+            return idx.take(subs)
 
-        cls = type(self)
-        return cls(
+        new_index = _subset_index(self.index, rowidx)
+        new_columns = _subset_index(self.columns, colidx)
+
+        return self._construct_subset(
             distribution=distr,
             lower=lower,
             upper=upper,
-            interval_type=self.interval_type,
             index=new_index,
             columns=new_columns,
         )
@@ -241,29 +279,45 @@ class TruncatedDistribution(BaseDistribution):
     def _iat(self, rowidx=None, colidx=None):
         if rowidx is None or colidx is None:
             raise ValueError("iat method requires both row and column index")
+        if (
+            not is_scalar_notnone(rowidx)
+            or not is_scalar_notnone(colidx)
+            or isinstance(rowidx, bool)
+            or isinstance(colidx, bool)
+        ):
+            raise ValueError("iat method requires scalar row and column indices")
 
         if self.ndim == 0:
             if rowidx != 0 or colidx != 0:
                 raise IndexError(
                     f"index {rowidx}, {colidx} is out of bounds for scalar distribution"
                 )
-            distr_iat = self.distribution.iat[0, 0]
+            distr_iat = (
+                self.distribution
+                if self.distribution.ndim == 0
+                else self.distribution.iat[0, 0]
+            )
         else:
-            self_subset = self.iloc[[rowidx], [colidx]]
-            distr_iat = self_subset.distribution.iat[0, 0]
+            # Validate positional bounds against self and resolve negative indices
+            _ = self.index[rowidx]
+            _ = self.columns[colidx]
+            distr_iat = (
+                self.distribution.iat[0, 0]
+                if self.distribution.ndim == 0
+                else self.distribution.iat[rowidx, colidx]
+            )
 
-        lower_iat = self._subset_param(
-            self.lower, rowidx=rowidx, colidx=colidx, coerce_scalar=True
+        lower_iat = self._subset_bound(
+            self.lower, "lower", rowidx=rowidx, colidx=colidx, coerce_scalar=True
         )
-        upper_iat = self._subset_param(
-            self.upper, rowidx=rowidx, colidx=colidx, coerce_scalar=True
+        upper_iat = self._subset_bound(
+            self.upper, "upper", rowidx=rowidx, colidx=colidx, coerce_scalar=True
         )
 
-        return type(self)(
+        return self._construct_subset(
             distribution=distr_iat,
             lower=lower_iat,
             upper=upper_iat,
-            interval_type=self.interval_type,
         )
 
     @classmethod
