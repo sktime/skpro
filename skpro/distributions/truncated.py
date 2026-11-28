@@ -176,10 +176,30 @@ class TruncatedDistribution(BaseDistribution):
         factor = prob_at_upper - prob_at_lower
         offset = prob_at_lower
 
-        shifted_p = p * factor + offset
-        shifted_p = np.clip(shifted_p, 0.0, 1.0)
+        shifted_p = np.where(p == 1.0, prob_at_upper, p * factor + offset)
+
+        # For discrete/mixed distributions, floating-point rounding in cdf() or
+        # pmf() subtraction can overshoot base.cdf(k) by a few ULPs, causing
+        # base.ppf() to jump to k + 1. Guard interior discrete quantiles and
+        # exclusive finite upper bounds while keeping p=0.0 and unbounded p=1.0 exact.
+        if self.get_tag("distr:measuretype") != "continuous":
+            eps = np.finfo(shifted_p.dtype).eps
+            guard_mask = (p > 0.0) & (p < 1.0)
+            if self.upper is not None and not self._inclusive_upper:
+                guard_mask = guard_mask | ((p == 1.0) & (prob_at_upper < 1.0))
+            shifted_p = np.where(guard_mask, shifted_p - 4.0 * eps, shifted_p)
+
+        shifted_p = np.clip(
+            shifted_p,
+            np.clip(prob_at_lower, 0.0, 1.0),
+            np.clip(prob_at_upper, 0.0, 1.0),
+        )
 
         res = self.distribution.ppf(shifted_p)
+        lower_bound = self._bc_params["lower"] if self.lower is not None else -np.inf
+        upper_bound = self._bc_params["upper"] if self.upper is not None else np.inf
+        res = np.clip(res, lower_bound, upper_bound)
+
         valid = (p >= 0.0) & (p <= 1.0)
         return np.where(valid, res, np.nan)
 
