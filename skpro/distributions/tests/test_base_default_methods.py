@@ -195,6 +195,10 @@ def test_base_default_minimal_cdf():
     assert minimal_n.cdf(0) < minimal_n.cdf(100)
 
 
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
 def test_ppf_fallback_out_of_range_probabilities():
     """The generic ppf fallback returns NaN for invalid probabilities."""
     from skpro.distributions.mixture import Mixture
