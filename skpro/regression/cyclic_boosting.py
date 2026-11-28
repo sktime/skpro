@@ -41,7 +41,7 @@ class CyclicBoosting(BaseProbaRegressor):
     form of the Johnson QPD.
 
     The model allows to select unbounded, left semi-bounded, and bounded
-    predictive distribution support.
+    predictive distribution support, via the ``bound`` parameter.
 
     Parameters
     ----------
@@ -83,11 +83,10 @@ class CyclicBoosting(BaseProbaRegressor):
         be on a bounded interval, with support between ``lower`` and ``upper``.
     maximal_iterations : int, default=10
         maximum number of iterations for the cyclic boosting algorithm
-    dist_type: str, one of ``'normal'`` (default), ``'logistic'``
-        inner base distribution to use for the Johnson QPD, i.e., before
-        arcosh and similar transformations.
-        Available options are ``'normal'`` (default), ``'logistic'``,
-        or ``'sinhlogistic'``.
+    dist: str, default='normal',
+        One of ``'normal'`` or ``'logistic'``inner base distribution to use for
+        the Johnson QPD, i.e., before arcosh and similar transformations. Available
+        options are ``'normal'`` (default), ``'logistic'`` or ``'sinhlogistic'``.
 
     Attributes
     ----------
@@ -121,7 +120,7 @@ class CyclicBoosting(BaseProbaRegressor):
         "authors": ["setoguchi-naoki", "felix-wick"],
         "maintainers": ["setoguchi-naoki"],
         "estimator_type": "regressor_proba",
-        "python_dependencies": "cyclic_boosting>=1.4.0",
+        "python_dependencies": ["numba", "numexpr", "decorator"],
         # estimator tags
         # --------------
         "capability:multioutput": False,
@@ -130,6 +129,7 @@ class CyclicBoosting(BaseProbaRegressor):
         "y_inner_mtype": "pd_DataFrame_Table",
         # CI and test flags
         # -----------------
+        "tests:libs": ["skpro.libs.cyclic_boosting"],
         "tests:vm": True,  # requires its own test VM to run
     }
 
@@ -142,7 +142,7 @@ class CyclicBoosting(BaseProbaRegressor):
         lower: Union[float, None] = None,
         upper: Union[float, None] = None,
         maximal_iterations=10,
-        dist_type: Union[str, None] = "normal",
+        dist: Union[str, None] = "normal",
         dist_shape: Union[float, None] = 0.0,
     ):
         self.feature_groups = feature_groups
@@ -152,11 +152,29 @@ class CyclicBoosting(BaseProbaRegressor):
         self.lower = lower
         self.upper = upper
         self.maximal_iterations = maximal_iterations
-        self.dist_type = dist_type
+        self.dist = dist
         self.dist_shape = dist_shape
 
         super().__init__()
 
+    def __post_init__(self):
+        """Post-init constructor logic, can be used by inheriting classes.
+
+        This method should be used for:
+
+        * parameter validation
+        * initialization logic beyond self.param = param
+        * any soft dependency imports in the constructor
+
+        IMPORTANT: no significant compute or memory use should happen in __post_init__,
+        memory and compute intensive operations should be in _fit, not __post_init__.
+        """
+        feature_groups = self.feature_groups
+        feature_properties = self.feature_properties
+        alpha = self.alpha
+        maximal_iterations = self.maximal_iterations
+
+        self._dist = self.dist
         self.quantiles = [self.alpha, 0.5, 1 - self.alpha]
         self.quantile_values = list()
         self.quantile_est = list()
@@ -174,11 +192,13 @@ class CyclicBoosting(BaseProbaRegressor):
 
         # build estimators
         if self.mode == "multiplicative":
-            from cyclic_boosting import pipeline_CBMultiplicativeQuantileRegressor
+            from skpro.libs.cyclic_boosting import (
+                pipeline_CBMultiplicativeQuantileRegressor,
+            )
 
             regressor = pipeline_CBMultiplicativeQuantileRegressor
         elif self.mode == "additive":
-            from cyclic_boosting import pipeline_CBAdditiveQuantileRegressor
+            from skpro.libs.cyclic_boosting import pipeline_CBAdditiveQuantileRegressor
 
             regressor = pipeline_CBAdditiveQuantileRegressor
         else:
@@ -315,7 +335,7 @@ class CyclicBoosting(BaseProbaRegressor):
             "qv_high": self.quantile_values[2].reshape(-1, 1),
             "lower": self.lower,
             "upper": self.upper,
-            "base_dist": self.dist_type,
+            "base_dist": self._dist,
             "index": index,
             "columns": y_cols,
         }

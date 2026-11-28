@@ -27,6 +27,12 @@ class FDist(_ScipyAdapter):
         Degrees of freedom numerator
     dfd : float
         Degrees of freedom denominator
+
+    Examples
+    --------
+    >>> from skpro.distributions import FDist
+    >>>
+    >>> d = FDist(dfn=5, dfd=2)
     """
 
     _tags = {
@@ -48,31 +54,6 @@ class FDist(_ScipyAdapter):
         dfn = self._bc_params["dfn"]
         dfd = self._bc_params["dfd"]
         return [], {"dfn": dfn, "dfd": dfd}
-
-    def _pdf(self, x):
-        dfn = self._bc_params["dfn"]
-        dfd = self._bc_params["dfd"]
-        return f.pdf(x, dfn, dfd)
-
-    def _cdf(self, x):
-        dfn = self._bc_params["dfn"]
-        dfd = self._bc_params["dfd"]
-        return f.cdf(x, dfn, dfd)
-
-    def _ppf(self, p):
-        dfn = self._bc_params["dfn"]
-        dfd = self._bc_params["dfd"]
-        return f.ppf(p, dfn, dfd)
-
-    def _mean(self):
-        dfn = self._bc_params["dfn"]
-        dfd = self._bc_params["dfd"]
-        return f.mean(dfn, dfd)
-
-    def _var(self):
-        dfn = self._bc_params["dfn"]
-        dfd = self._bc_params["dfd"]
-        return f.var(dfn, dfd)
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):

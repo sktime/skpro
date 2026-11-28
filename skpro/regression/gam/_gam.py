@@ -30,7 +30,7 @@ class GAMRegressor(BaseProbaRegressor):
         By default a univariate spline term will be allocated for each feature.
         Can be a ``pygam`` terms expression for custom model specification.
 
-    distribution : str or pygam.Distribution, optional (default='Normal')
+    dist : str or pygam.Distribution, optional (default='Normal')
         Distribution family to use in the model.
         Supported strings (case-insensitive):
 
@@ -81,17 +81,17 @@ class GAMRegressor(BaseProbaRegressor):
     >>> y_positive = y.abs() + 1  # ensure positive targets for Poisson/Gamma
     >>>
     >>> # Normal distribution (default)
-    >>> gam_normal = GAMRegressor(distribution='Normal')
+    >>> gam_normal = GAMRegressor(dist='Normal')
     >>> gam_normal.fit(X, y)
     GAMRegressor(...)
     >>>
     >>> # Poisson distribution for count data
-    >>> gam_poisson = GAMRegressor(distribution='Poisson', link='log')
+    >>> gam_poisson = GAMRegressor(dist='Poisson', link='log')
     >>> gam_poisson.fit(X, y_positive)
     GAMRegressor(...)
     >>>
     >>> # Gamma distribution for positive continuous data
-    >>> gam_gamma = GAMRegressor(distribution='Gamma', link='log')
+    >>> gam_gamma = GAMRegressor(dist='Gamma', link='log')
     >>> gam_gamma.fit(X, y_positive)
     GAMRegressor(...)
     """
@@ -101,6 +101,7 @@ class GAMRegressor(BaseProbaRegressor):
         # dswah for pygam package
         "maintainers": ["fkiraly", "Omswastik-11", "dswah"],
         "python_dependencies": ["pygam"],
+        "python_version": "<3.15",
         "capability:multioutput": False,
         "capability:missing": True,
         "capability:update": False,
@@ -112,7 +113,7 @@ class GAMRegressor(BaseProbaRegressor):
     def __init__(
         self,
         terms="auto",
-        distribution="normal",
+        dist="normal",
         link="identity",
         max_iter=100,
         tol=1e-4,
@@ -121,7 +122,7 @@ class GAMRegressor(BaseProbaRegressor):
         verbose=False,
     ):
         self.terms = terms
-        self.distribution = distribution
+        self.dist = dist
         self.link = link
         self.max_iter = max_iter
         self.tol = tol
@@ -130,6 +131,20 @@ class GAMRegressor(BaseProbaRegressor):
         self.verbose = verbose
 
         super().__init__()
+
+    def __post_init__(self):
+        """Post-init constructor logic, can be used by inheriting classes.
+
+        This method should be used for:
+
+        * parameter validation
+        * initialization logic beyond self.param = param
+        * any soft dependency imports in the constructor
+
+        IMPORTANT: no significant compute or memory use should happen in __post_init__,
+        memory and compute intensive operations should be in _fit, not __post_init__.
+        """
+        self._dist = self.dist
 
     def _fit(self, X, y):
         """Fit regressor to training data.
@@ -158,7 +173,7 @@ class GAMRegressor(BaseProbaRegressor):
         if callbacks is None:
             callbacks = ["deviance", "diffs"]
 
-        dist_name = self._get_distribution_name(self.distribution)
+        dist_name = self._get_distribution_name(self._dist)
 
         # Map common names to skpro distribution names
         dist_map = {
@@ -306,18 +321,18 @@ class GAMRegressor(BaseProbaRegressor):
 
         # if pygam isn't installed, return a marker so tests know to skip
         if not _check_soft_dependencies("pygam", severity="none"):
-            return {"distribution": "runtests-no-pygam"}
+            return {"dist": "runtests-no-pygam"}
         params = [
-            {"distribution": "normal", "terms": "auto"},
-            {"distribution": "poisson", "terms": "auto", "link": "log"},
-            {"distribution": "gamma", "terms": "auto", "link": "log"},
+            {"dist": "normal", "terms": "auto"},
+            {"dist": "poisson", "terms": "auto", "link": "log"},
+            {"dist": "gamma", "terms": "auto", "link": "log"},
             {
-                "distribution": "normal",
+                "dist": "normal",
                 "terms": "auto",
                 "max_iter": 50,
                 "fit_intercept": False,
             },
-            {"distribution": "poisson", "link": "identity", "max_iter": 50},
-            {"distribution": "gamma", "link": "inverse", "tol": 1e-3},
+            {"dist": "poisson", "link": "identity", "max_iter": 50},
+            {"dist": "gamma", "link": "inverse", "tol": 1e-3},
         ]
         return params

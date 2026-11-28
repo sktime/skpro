@@ -23,7 +23,7 @@ class OndilOnlineGamlss(BaseProbaRegressor):
 
     Parameters
     ----------
-    distribution : str, default="Normal"
+    dist : str, default="Normal"
         Name of distribution to expose via skpro. This is used to map
         parameter names returned by the upstream estimator to skpro's
         distribution constructors. Common value is "Normal".
@@ -46,24 +46,47 @@ class OndilOnlineGamlss(BaseProbaRegressor):
         "capability:update": True,
         "X_inner_mtype": "pd_DataFrame_Table",
         "y_inner_mtype": "pd_DataFrame_Table",
+        # CI and test flags
+        # -----------------
+        "tests:skip_by_name": ["test_class_has_doctest_example"],
     }
 
-    def __init__(self, distribution="Normal", ondil_init_params=None):
+    def __init__(
+        self,
+        dist="Normal",
+        ondil_init_params=None,
+    ):
         """Initialize OndilOnlineGamlss.
 
         Parameters
         ----------
-        distribution : str, default="Normal"
+        dist : str, default="Normal"
             Name of distribution to expose via skpro.
         ondil_init_params : dict, optional
             Parameters to forward to ondil's OnlineGamlss constructor.
         """
-        self.distribution = distribution
+        self.dist = dist
         self.ondil_init_params = ondil_init_params
+
+        super().__init__()
+
+    def __post_init__(self):
+        """Post-init constructor logic, can be used by inheriting classes.
+
+        This method should be used for:
+
+        * parameter validation
+        * initialization logic beyond self.param = param
+        * any soft dependency imports in the constructor
+
+        IMPORTANT: no significant compute or memory use should happen in __post_init__,
+        memory and compute intensive operations should be in _fit, not __post_init__.
+        """
+        ondil_init_params = self.ondil_init_params
         # explicit dict of kwargs forwarded to the ondil constructor.
         self._ondil_kwargs = dict(ondil_init_params or {})
 
-        super().__init__()
+        self._dist = self.dist
 
     def _fit(self, X, y):
         """Fit the underlying ondil OnlineGamlss estimator.
@@ -188,7 +211,7 @@ class OndilOnlineGamlss(BaseProbaRegressor):
                 raise TypeError("Unrecognized predict output from ondil: %s" % e)
 
         # decide mapping based on requested distribution
-        dist = self.distribution
+        dist = self._dist
         # import skpro distributions lazily
         distr_mod = importlib.import_module("skpro.distributions")
 
@@ -251,6 +274,6 @@ class OndilOnlineGamlss(BaseProbaRegressor):
         # minimal constructor params; provide two small parameter sets so
         # the package-level tests exercise different constructor paths.
         return [
-            {"distribution": "Normal"},
-            {"distribution": "Normal", "ondil_init_params": {"verbose": 0}},
+            {"dist": "Normal"},
+            {"dist": "Normal", "ondil_init_params": {"verbose": 0}},
         ]

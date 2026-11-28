@@ -21,7 +21,7 @@ class ResidualDouble(BaseProbaRegressor):
     The mean is predicted by ``estimator``. The residual is predicted by
     ``estimator_resid``. The residual is transformed by ``residual_trafo``.
     The predicted mean and residual are passed to a distribution specified by
-    ``distr_type``, and possibly ``distr_params``, ``distr_loc_scale_name``.
+    ``dist``, and possibly ``distr_params``, ``distr_loc_scale_name``.
 
     The residuals predicted on the training data are used to fit
     ``estimator_resid``. If ``cv`` is passed, the residuals are out-of-sample
@@ -75,19 +75,19 @@ class ResidualDouble(BaseProbaRegressor):
         * ``"squared"`` = squared residuals
         * if transformer, applies ``fit_transform`` to batch of signed residuals
 
-    distr_type : str or BaseDistribution, default = "Normal"
+    dist : str or BaseDistribution, default = "Normal"
         type of distribution to predict
         str options are "Normal", "Laplace", "Cauchy", "t"
     distr_loc_scale_name : tuple of length two, default = ("loc", "scale")
         names of the parameters in the distribution to use for location and scale
 
-        * if ``distr_type`` is a string, this is overridden to the correct parameters
-        * if ``distr_type`` is a BaseDistribution, this is used to determine the
+        * if ``dist`` is a string, this is overridden to the correct parameters
+        * if ``dist`` is a BaseDistribution, this is used to determine the
           location and scale parameters that the predictions are passed to
 
     distr_params : dict, default = {}
         parameters to pass to the distribution
-        must be valid parameters of ``distr_type``, if ``BaseDistribution``;
+        must be valid parameters of ``dist``, if ``BaseDistribution``;
         must be default or dict with key ``df``, if ``t`` distribution
     use_y_pred : bool, default=False
         whether to use the predicted location in predicting the scale of the residual
@@ -130,7 +130,7 @@ class ResidualDouble(BaseProbaRegressor):
         estimator,
         estimator_resid=None,
         residual_trafo="absolute",
-        distr_type="Normal",
+        dist="Normal",
         distr_loc_scale_name=None,
         distr_params=None,
         use_y_pred=False,
@@ -140,7 +140,7 @@ class ResidualDouble(BaseProbaRegressor):
         self.estimator = estimator
         self.estimator_resid = estimator_resid
         self.residual_trafo = residual_trafo
-        self.distr_type = distr_type
+        self.dist = dist
         self.distr_loc_scale_name = distr_loc_scale_name
         self.distr_params = distr_params
         self.use_y_pred = use_y_pred
@@ -148,6 +148,22 @@ class ResidualDouble(BaseProbaRegressor):
         self.min_scale = min_scale
 
         super().__init__()
+
+    def __post_init__(self):
+        """Post-init constructor logic, can be used by inheriting classes.
+
+        This method should be used for:
+
+        * parameter validation
+        * initialization logic beyond self.param = param
+        * any soft dependency imports in the constructor
+
+        IMPORTANT: no significant compute or memory use should happen in __post_init__,
+        memory and compute intensive operations should be in _fit, not __post_init__.
+        """
+        self._dist = self.dist
+        estimator = self.estimator
+        estimator_resid = self.estimator_resid
 
         self.estimator_ = clone(estimator)
 
@@ -298,7 +314,7 @@ class ResidualDouble(BaseProbaRegressor):
         est = self.estimator_
         est_r = self.estimator_resid_
         use_y_pred = self.use_y_pred
-        distr_type = self.distr_type
+        distr_type = self._dist
         distr_loc_scale_name = self.distr_loc_scale_name
         distr_params = self.distr_params
         min_scale = self.min_scale
@@ -395,14 +411,14 @@ class ResidualDouble(BaseProbaRegressor):
             "min_scale": 1e-7,
             "residual_trafo": "squared",
             "use_y_pred": True,
-            "distr_type": "Laplace",
+            "dist": "Laplace",
         }
         params3 = {
             "estimator": LinearRegression(),
             "estimator_resid": RandomForestRegressor(),
             "min_scale": 1e-6,
             "use_y_pred": True,
-            "distr_type": "t",
+            "dist": "t",
             "distr_params": {"df": 3},
             "cv": KFold(n_splits=3),
         }

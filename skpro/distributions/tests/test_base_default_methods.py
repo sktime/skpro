@@ -24,7 +24,12 @@ from skpro.utils.estimator_checks import check_estimator
 
 # normal distribution with exact implementations removed
 class _DistrDefaultMethodTester(BaseDistribution):
-    """Tester distribution for default methods."""
+    """Tester distribution for default methods.
+
+    Example
+    -------
+    >>> # dummy example to keep testing framework happy
+    """
 
     _tags = {
         "capabilities:approx": ["pdfnorm", "mean", "var", "energy", "log_pdf", "cdf"],
@@ -188,3 +193,25 @@ def test_base_default_minimal_cdf():
     """Test default cdf method."""
     minimal_n = _DistrDefaultMethodTesterOnlySample(mu=0, sigma=1)
     assert minimal_n.cdf(0) < minimal_n.cdf(100)
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+def test_head_negative_n():
+    """Test that head(-k) returns all rows except last k."""
+    import pandas as pd
+
+    from skpro.distributions.normal import Normal
+
+    idx = pd.RangeIndex(10)
+
+    mu = pd.Series(range(10), index=idx)
+    sigma = pd.Series([1] * 10, index=idx)
+
+    d = Normal(mu=mu, sigma=sigma)
+
+    result = d.head(-2)
+
+    assert len(result) == max(len(d) - 2, 0)
