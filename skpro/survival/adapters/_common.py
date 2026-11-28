@@ -112,9 +112,7 @@ def _get_fitted_params_default_safe(obj=None):
         attr_names = object.__dir__(obj)
 
     fitted_params = [
-        attr
-        for attr in attr_names
-        if attr.endswith("_") and not attr.startswith("_")
+        attr for attr in attr_names if attr.endswith("_") and not attr.startswith("_")
     ]
 
     def hasattr_safe(obj, attr):
