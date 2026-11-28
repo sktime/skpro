@@ -189,7 +189,7 @@ def test_zeroinflated_ppf_array_mixed_p_zi():
 def test_zeroinflated_ppf_cdf_roundtrip_discrete():
     """Test ppf(cdf(x)) == x for discrete base distributions without ULP jumps."""
     base = Poisson(mu=2.0)
-    for p_zi in (0.2, 0.3, 0.4, 0.7, 1.0):
+    for p_zi in (0.05, 0.1, 0.2, 0.3, 0.4, 0.7, 1.0):
         zi = ZeroInflated(p=p_zi, distribution=base)
         for k in (0, 1, 2, 3, 5):
             assert zi.ppf(zi.cdf(k)) == k

@@ -185,9 +185,10 @@ class ZeroInflated(BaseDistribution):
         # preserving exact endpoints (p == 1.0) and identity (p_zi == 1.0).
         if self.distribution.get_tag("distr:measuretype") != "continuous":
             eps = np.finfo(q_rescaled.dtype).eps
+            tol = np.minimum(1.0 + 1.0 / safe_p_zi, 1000.0) * eps
             q_rescaled = np.where(
-                (p < 1.0) & (p_zi > 0.0) & (p_zi < 1.0),
-                q_rescaled - 2.0 * eps,
+                (p > 0.0) & (p < 1.0) & (p_zi > 0.0) & (p_zi < 1.0),
+                q_rescaled - tol,
                 q_rescaled,
             )
 
