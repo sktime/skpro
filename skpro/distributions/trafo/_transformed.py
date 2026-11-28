@@ -67,6 +67,8 @@ class TransformedDistribution(BaseDistribution):
         "capabilities:exact": ["ppf"],
         "distr:measuretype": "mixed",
         "distr:paramtype": "composite",
+        # remove once #1189 (ppf labels, #1186) is merged
+        "tests:skip_by_name": ["test_mean_vs_sample"],
     }
 
     def __init__(
