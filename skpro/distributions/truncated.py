@@ -86,17 +86,16 @@ class TruncatedDistribution(BaseDistribution):
         self.upper = upper
         self.interval_type = interval_type
 
-        valid_intervals = {"[]", "()", "[)", "(]"}
-        if interval_type not in valid_intervals:
-            raise ValueError(f"interval_type must be one of {valid_intervals}")
-
-        self._inclusive_lower = interval_type.startswith("[")
-        self._inclusive_upper = interval_type.endswith("]")
-
         super().__init__(
             index=index if index is not None else distribution.index,
             columns=columns if columns is not None else distribution.columns,
         )
+
+        self.__post_init__()
+
+    def __dynamic_tags__(self):
+        """Dynamic tag setter logic for setting tag values conditional on parameters."""
+        distribution = self.distribution
 
         # the capabilities of this (self) distribution are exact
         # if and only if the capabilities of the inner distribution are exact
@@ -122,6 +121,18 @@ class TruncatedDistribution(BaseDistribution):
         if inner_paramtype != "parametric":
             self.set_tags(**{"distr:paramtype": inner_paramtype})
 
+    def __post_init__(self):
+        """Validate truncation parameters and set derived interval inclusivity flags."""
+        interval_type = self.interval_type
+        valid_intervals = {"[]", "()", "[)", "(]"}
+        if interval_type not in valid_intervals:
+            raise ValueError(f"interval_type must be one of {valid_intervals}")
+
+        self._inclusive_lower = interval_type.startswith("[")
+        self._inclusive_upper = interval_type.endswith("]")
+
+        lower = self.lower
+        upper = self.upper
         if lower is not None and upper is not None:
             if np.any(np.asarray(lower) > np.asarray(upper)):
                 raise ValueError(
