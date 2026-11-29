@@ -7,6 +7,7 @@ from math import ceil
 
 import numpy as np
 import pandas as pd
+from sklearn.utils import check_random_state
 
 from skpro.distributions.mixture import Mixture
 from skpro.regression.base import BaseProbaRegressor
@@ -145,8 +146,8 @@ class BaggingRegressor(BaseProbaRegressor):
         n_features = self.n_features
         bootstrap = self.bootstrap
         bootstrap_ft = self.bootstrap_features
-        random_state = self.random_state
-        np.random.seed(random_state)
+        # one generator per call, so members get different subsamples
+        random_state = check_random_state(self.random_state)
 
         inst_ix = X.index
         col_ix = X.columns
@@ -217,7 +218,7 @@ class BaggingRegressor(BaseProbaRegressor):
         """
         bootstrap = self.bootstrap
         bootstrap_ft = self.bootstrap_features
-        random_state = self.random_state
+        random_state = check_random_state(self.random_state)
 
         inst_ix = X.index
         n = len(inst_ix)
