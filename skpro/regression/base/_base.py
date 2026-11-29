@@ -571,6 +571,7 @@ class BaseProbaRegressor(BaseEstimator):
             # subset in pandas, to preserve the dtypes of _predict_interval
             pred_int = pred_int.iloc[:, col_ix.ravel()]
 
+            # change the column labels (multiindex) to the format for quantiles
             # idx returned by _predict_quantiles should be
             #   is 2-level MultiIndex with variable names, alpha
             int_idx = self._get_columns(method="predict_quantiles", alpha=alpha)
