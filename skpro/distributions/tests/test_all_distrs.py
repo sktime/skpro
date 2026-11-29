@@ -55,6 +55,11 @@ METHODS_X_POS = ["energy", "pdf", "pmf", "cdf", "surv", "haz"]  # result non-neg
 METHODS_P = ["ppf"]
 METHODS_ROWWISE = ["energy"]  # results in one column
 
+# sample size, tolerance in standard errors, and seed for test_energy_vs_sample
+ENERGY_SAMPLE_N = 2000
+ENERGY_SAMPLE_K = 6
+ENERGY_SAMPLE_SEED = 42
+
 
 class TestAllDistributions(PackageConfig, DistributionFixtureGenerator, QuickTester):
     """Module level tests for all skpro parameter fitters."""
@@ -273,6 +278,75 @@ class TestAllDistributions(PackageConfig, DistributionFixtureGenerator, QuickTes
             assert np.allclose(x.values, x_approx.values)
         else:
             assert np.allclose(x, x_approx)
+
+    def test_energy_vs_sample(self, object_instance):
+        """Test that energy agrees with Monte Carlo estimates from sample.
+
+        Draws two independent sets of ``ENERGY_SAMPLE_N`` samples, ``a`` and ``b``,
+        and compares, per row:
+
+        * ``energy()`` with the mean of ``|a - b|``, summed over columns,
+        * ``energy(x)`` with the mean of ``|a - x|``, summed over columns,
+          for ``x`` drawn from the distribution, and for ``x`` above all samples.
+
+        Allows a deviation of ``ENERGY_SAMPLE_K`` standard errors, estimated from
+        the samples. Where ``energy`` falls back on the Monte Carlo estimate in
+        ``BaseDistribution``, an error term for ``approx_energy_spl`` samples is added.
+        Only rows with finite ``mean`` and ``var`` in all columns are checked,
+        since otherwise the energy is infinite or the standard error is unreliable.
+        """
+        d = object_instance
+        n = ENERGY_SAMPLE_N
+        shape = d.shape if d.ndim > 0 else (1, 1)
+
+        mean = np.asarray(d.mean(), dtype=float).reshape(shape)
+        var = np.asarray(d.var(), dtype=float).reshape(shape)
+        checked = np.isfinite(mean).all(axis=1) & np.isfinite(var).all(axis=1)
+        if not np.any(checked):
+            return
+
+        rng_state = np.random.get_state()
+        try:
+            np.random.seed(ENERGY_SAMPLE_SEED)
+            # sample(n) is ordered by sample first, then by row, see test_sample
+            a = np.asarray(d.sample(n), dtype=float).reshape(n, *shape)
+            b = np.asarray(d.sample(n), dtype=float).reshape(n, *shape)
+        finally:
+            np.random.set_state(rng_state)
+
+        # the default energy is a Monte Carlo estimate from approx_energy_spl samples,
+        # for energy(x) only if there is no ppf, otherwise it integrates over the ppf
+        mc_se_sq = 1 / d.get_tag("approx_energy_spl")
+        has_impl = d._has_implementation_of
+        mc_self = not has_impl("_energy_self")
+        mc_x = not has_impl("_energy_x") and not has_impl("_ppf")
+
+        def _check(dist, energy, case, mc):
+            # dist: samples of the distance summed over columns, shape (n, n_rows)
+            energy = np.asarray(energy, dtype=float).ravel()
+            deviation = np.abs(dist.mean(axis=0) - energy)
+            se_sq = 1 / n + (mc_se_sq if mc else 0)
+            std_err = np.sqrt(dist.var(axis=0, ddof=1) * se_sq)
+            tol = ENERGY_SAMPLE_K * std_err + 1e-8
+            failed = checked & (deviation > tol)
+            assert not np.any(failed), (
+                f"{case} of {type(d).__name__} disagrees with the estimate from "
+                f"{n} samples in rows {np.flatnonzero(failed)}: energy "
+                f"{energy[failed]}, sample estimate {dist.mean(axis=0)[failed]}, "
+                f"tolerance {tol[failed]}"
+            )
+
+        _check(np.abs(a - b).sum(axis=2), d.energy(), "energy()", mc_self)
+
+        x_inside = b[0]
+        x_above = np.maximum(a.max(axis=0), b.max(axis=0)) + 1
+        for x, case in [(x_inside, "drawn from d"), (x_above, "above all samples")]:
+            if d.ndim > 0:
+                x_arg = pd.DataFrame(x, index=d.index, columns=d.columns)
+            else:
+                x_arg = x[0, 0]
+            energy_x = d.energy(x_arg)
+            _check(np.abs(a - x).sum(axis=2), energy_x, f"energy(x), x {case}", mc_x)
 
     def test_index_columns_last_args(self, object_class):
         """Test that index and columns are the last arguments in __init__."""
