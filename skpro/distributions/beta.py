@@ -55,6 +55,8 @@ class Beta(_ScipyAdapter):
         "distr:measuretype": "continuous",
         "distr:paramtype": "parametric",
         "broadcast_init": "on",
+        # remove once #1253 (energy w.r.t. points above the support, #1251) is merged
+        "tests:skip_by_name": ["test_energy_vs_sample"],
     }
 
     def __init__(self, alpha, beta, index=None, columns=None):

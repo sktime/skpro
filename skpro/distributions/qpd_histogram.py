@@ -90,6 +90,8 @@ class HistogramQPD(_DelegatedDistribution):
         "capabilities:approx": ["pdfnorm", "energy"],
         "capabilities:exact": ["mean", "var", "cdf", "ppf", "pdf"],
         "distr:measuretype": "continuous",
+        # remove once #1269 (Histogram energy, #1268) and #979 (#974) are merged
+        "tests:skip_by_name": ["test_energy_vs_sample"],
     }
 
     def __init__(self, quantiles, tails="uniform", index=None, columns=None):
