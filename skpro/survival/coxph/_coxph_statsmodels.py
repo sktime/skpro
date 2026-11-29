@@ -180,9 +180,7 @@ class CoxPH(BaseSurvReg):
             # row indices of the prediction set to each stratum in the same order as
             # model.surv.stratum_names (established during fit).
             stratum_names = model.surv.stratum_names
-            stratum_rows = [
-                np.where(strata_vals == sn)[0] for sn in stratum_names
-            ]
+            stratum_rows = [np.where(strata_vals == sn)[0] for sn in stratum_names]
             model.surv.stratum_rows = stratum_rows
             # model.endog length must match n_exog for output allocation
             model.endog = np.zeros(n_exog)
@@ -201,7 +199,6 @@ class CoxPH(BaseSurvReg):
         # convert results to skpro BaseDistribution child instance
         y_pred = empirical_from_rvdf(dist=dist, index=index, columns=columns)
         return y_pred
-
 
     def _get_strata(self, X):
         """Get strata from X.
@@ -248,4 +245,7 @@ class CoxPH(BaseSurvReg):
             "ties": "efron",
         }
 
-        return [params1, params2]
+        # The standard test data has two strata in the sex column.
+        params3 = {"strata": "sex"}
+
+        return [params1, params2, params3]
