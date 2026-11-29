@@ -365,6 +365,10 @@ def test_pmf_support_method():
     assert len(support) == 0
 
 
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
 def test_approx_derivative():
     """Test that ``_approx_derivative`` returns the derivative, not derivative * h."""
     from skpro.distributions.base import BaseDistribution
@@ -375,6 +379,10 @@ def test_approx_derivative():
         np.testing.assert_allclose(res, np.cos(x), rtol=1e-5, atol=1e-6)
 
 
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
 def test_pdf_approximated_from_cdf():
     """Test that the cdf-derivative fallback of ``pdf`` agrees with the exact pdf.
 
