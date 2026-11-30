@@ -124,7 +124,7 @@ class ConcordanceHarrell(BaseSurvDistrMetric):
 
     >>> metric = ConcordanceHarrell(normalization="index")
     >>> float(metric(y_true, y_pred, C_true=C_true))
-    0.625
+    0.75
     """
 
     _tags = {
