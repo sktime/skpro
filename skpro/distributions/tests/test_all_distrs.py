@@ -309,11 +309,17 @@ class TestAllDistributions(PackageConfig, DistributionFixtureGenerator, QuickTes
         One of the tests for dynamic hooked docstring injection of formulae.
         """
         dist_cls = object_class
-        if hasattr(dist_cls, "_formula_docs") and "pdf" in dist_cls._formula_docs:
-            doc = dist_cls.pdf.__doc__
+        if hasattr(dist_cls, "_formula_docs"):
+            if "pdf" in dist_cls._formula_docs:
+                doc = dist_cls.pdf.__doc__
 
-            assert ".. math::" in doc, f"Math missing in {dist_cls.__name__}.pdf"
-            assert "f(x" in doc, f"Formula content missing in {dist_cls.__name__}.pdf"
+                assert ".. math::" in doc, f"Math missing in {dist_cls.__name__}.pdf"
+                assert "f(x" in doc, f"Formula content missing in {dist_cls.__name__}.pdf"
+            elif "pmf" in dist_cls._formula_docs:
+                doc = dist_cls.pmf.__doc__
+
+                assert ".. math::" in doc, f"Math missing in {dist_cls.__name__}.pmf"
+                assert "P(X" in doc or "P(" in doc, f"Formula content missing in {dist_cls.__name__}.pmf"
 
     def test_unhooked_clean_fallback(self, object_class):
         """Verify that unhooked classes remain generic and clean.
