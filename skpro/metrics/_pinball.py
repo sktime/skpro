@@ -13,19 +13,23 @@ class PinballLoss(BaseProbaMetric):
 
     Can be used for both quantile and interval predictions.
 
-    For a quantile prediction :math:`\widehat{y}
-    at quantile point :math:`\alpha`,
-    and a ground truth value :math:`y`, the pinball loss is defined as
-    :math:`L_\alpha(y, \widehat{y}) := (y - \widehat{y}) \cdot (\alpha - H(y - \widehat{y}))`,
-    where :math:`H` is the Heaviside step function defined as
-    :math:`H(x) = 1` if :math:`x \ge 0` and :math:`H(x) = 0` otherwise.
+    For a prediction :math:`\widehat{y}` at quantile level :math:`\alpha`
+    and observed value :math:`y`, let :math:`r = y - \widehat{y}`.
+    The pinball loss is
 
-    For a symmetric prediction interval :math:`I = [\widehat{y}_{\alpha}, \widehat{y}_{1 - \alpha}]`,
-    the pinball loss is defined as
-    :math:`L_\alpha(y, I) := L_\alpha(y, \widehat{y}_{\alpha}) + L_{1 - \alpha}(y, \widehat{y}_{1 - \alpha})`,
-    or, in terms of coverage :math:`c = 1 - 2\alpha`, as
-    :math:`L_c(y, I) := L_{1/2 - c/2}(y, a) + L_{1/2 + c/2}(y, b)`,
-    if we write :math:`I = [a, b]`.
+    .. math::
+
+        L_\alpha(y, \widehat{y}) = \max(\alpha r, (\alpha - 1)r).
+
+    A central prediction interval :math:`[a, b]` with coverage :math:`c` has
+    endpoint quantile levels :math:`\alpha = (1-c)/2` and :math:`1-\alpha`.
+    By default, the score for this interval is the mean of its endpoint losses.
+
+    .. math::
+
+        \frac{L_\alpha(y, a) + L_{1-\alpha}(y, b)}{2}.
+
+    With ``score_average=False``, the two endpoint losses are reported separately.
 
     * ``evaluate`` computes the average test sample loss.
     * ``evaluate_by_index`` produces the loss sample by test data point.
