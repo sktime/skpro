@@ -171,7 +171,7 @@ class _LifelinesAdapter:
         nt = len(times)
         mi = pd.MultiIndex.from_product([X.index, range(nt)]).swaplevel()
 
-        times_val = np.repeat(times, repeats=len(X))
+        times_val = np.tile(times, len(X))
         times_df = pd.DataFrame(times_val, index=mi, columns=self._y_cols)
 
         lifelines_survf_t = np.transpose(lifelines_survf.values)
