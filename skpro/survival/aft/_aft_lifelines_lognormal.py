@@ -179,7 +179,7 @@ class AFTLogNormal(_LifelinesAdapter, BaseSurvReg):
         ll_pred_proba = lifelines_est._prep_inputs_for_prediction_and_return_scores
 
         mu, sigma = ll_pred_proba(df, ancillary)
-        mu = np.expand_dims(mu, axis=1)
+        mu = np.expand_dims(np.log(mu), axis=1)
         sigma = np.expand_dims(sigma, axis=1)
 
         dist = LogNormal(mu=mu, sigma=sigma, index=X.index, columns=self._y_cols)
