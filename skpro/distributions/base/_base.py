@@ -1374,6 +1374,13 @@ class BaseDistribution(BaseObject):
         2D np.ndarray, same shape as ``self``
             energy values w.r.t. the given points
         """
+        # without a mean, E|X| is infinite, and so are E|X - x| and E|X - Y|
+        undefined = self.get_tag("capabilities:undefined", None, raise_error=False)
+        if "mean" in (undefined or []):
+            if self.ndim == 0:
+                return np.float64(np.inf)
+            return np.full(self.shape[0], np.inf)
+
         approx_spl_size = self.get_tag("approx_energy_spl")
         if x is not None and self._has_implementation_of("_ppf"):
             approx_method = (
