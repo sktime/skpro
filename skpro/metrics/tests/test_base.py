@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from skpro.distributions import Normal
-from skpro.metrics import CRPS, IntervalWidth
+from skpro.metrics import CRPS
 from skpro.metrics.base import BaseDistrMetric, BaseProbaMetric
 
 
@@ -74,8 +74,10 @@ def test_evaluate_by_index_fallback_interval_metric():
     assert metric.evaluate(y_true, y_pred).tolist() == [2.5, 0.875]
 
     res = metric.evaluate_by_index(y_true, y_pred)
-    expected = IntervalWidth(multioutput="raw_values", score_average=False)
-    expected = expected.evaluate_by_index(y_true, y_pred)
+    expected = pd.DataFrame(
+        {("a", 0.9): [1.0, 2.0, 3.0, 4.0], ("a", 0.5): [0.5, 1.0, 1.0, 1.0]},
+        index=y_true.index,
+    )
 
     assert isinstance(res, pd.DataFrame)
     pd.testing.assert_index_equal(res.index, y_true.index)
@@ -86,7 +88,7 @@ def test_evaluate_by_index_fallback_interval_metric():
 
     # averaging over scores and variables works as for other metrics
     res_avg = _MeanIntervalWidth().evaluate_by_index(y_true, y_pred)
-    np.testing.assert_allclose(res_avg.to_numpy(), [1.0, 2.0, 3.0, 4.0])
+    np.testing.assert_allclose(res_avg.to_numpy(), [0.75, 1.5, 2.0, 2.5])
 
 
 def test_evaluate_by_index_fallback_distr_metric():
@@ -104,6 +106,46 @@ def test_evaluate_by_index_fallback_distr_metric():
 
     res_avg = _MeanCRPS().evaluate(y_true, y_pred)
     assert res_avg == pytest.approx(CRPS().evaluate(y_true, y_pred))
+
+
+@pytest.mark.parametrize("multioutput", ["raw_values", "uniform_average", [0.25, 0.75]])
+@pytest.mark.parametrize("score_average", [False, True])
+def test_evaluate_by_index_fallback_multioutput(multioutput, score_average):
+    """Apply variable and score aggregation once, after the jackknife fallback."""
+    y_true, y_pred = _make_interval_data()
+    y_true["b"] = 3 * y_true["a"]
+    y_pred_b = (3 * y_pred).rename(columns={"a": "b"}, level=0)
+    y_pred = pd.concat([y_pred, y_pred_b], axis=1)
+    metric = _MeanIntervalWidth(multioutput=multioutput, score_average=score_average)
+
+    # The mean-width pseudo-values are the original widths, before aggregation.
+    widths = pd.DataFrame(
+        {
+            ("a", 0.9): [1.0, 2.0, 3.0, 4.0],
+            ("a", 0.5): [0.5, 1.0, 1.0, 1.0],
+            ("b", 0.9): [3.0, 6.0, 9.0, 12.0],
+            ("b", 0.5): [1.5, 3.0, 3.0, 3.0],
+        },
+        index=y_true.index,
+    )
+    y_true_inner, y_pred_inner, _ = metric._check_ys(y_true, y_pred, multioutput)
+    raw = metric._evaluate_by_index(y_true_inner, y_pred_inner)
+    pd.testing.assert_frame_equal(raw, widths)
+
+    if multioutput == "raw_values":
+        expected = widths.T.groupby(level=0).mean().T if score_average else widths
+    else:
+        weight_a = 0.5 if multioutput == "uniform_average" else 0.25
+        expected = weight_a * widths["a"] + (1 - weight_a) * widths["b"]
+        expected = expected.sort_index(axis=1)
+        if score_average:
+            expected = expected.mean(axis=1)
+
+    result = metric.evaluate_by_index(y_true, y_pred)
+    if isinstance(expected, pd.Series):
+        pd.testing.assert_series_equal(result, expected)
+    else:
+        pd.testing.assert_frame_equal(result, expected)
 
 
 def test_metric_without_evaluate_methods_raises():
