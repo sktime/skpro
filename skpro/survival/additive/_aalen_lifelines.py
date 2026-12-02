@@ -48,6 +48,29 @@ class AalenAdditive(_LifelinesAdapter, BaseSurvReg):
         The lower and upper confidence intervals for the cumulative hazard
     durations: array
         The durations provided
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> import pandas as pd
+    >>> from skpro.survival.additive import AalenAdditive
+    >>> rng = np.random.default_rng(42)
+    >>> n_samples = 60
+    >>> X = pd.DataFrame({
+    ...     "risk_score": rng.normal(0.0, 1.0, size=n_samples),
+    ...     "treated": rng.integers(0, 2, size=n_samples),
+    ... })
+    >>> true_scale = np.exp(1.2 - 0.4 * X["risk_score"] + 0.3 * X["treated"])
+    >>> raw_time = rng.weibull(1.5, size=n_samples) * true_scale
+    >>> observed = (raw_time <= 6.0).astype(int)
+    >>> y = pd.DataFrame({"duration": np.minimum(raw_time, 6.0)})
+    >>> C = pd.DataFrame({"duration": observed})
+    >>> model = AalenAdditive(coef_penalizer=0.1, smoothing_penalizer=0.1)
+    >>> model.fit(X, y, C=C)
+    AalenAdditive(coef_penalizer=0.1, smoothing_penalizer=0.1)
+    >>> n_timeline, n_cols = model.cumulative_hazards_.shape
+    >>> y_pred = model.predict(X.iloc[:5])
+    >>> y_pred_proba = model.predict_proba(X.iloc[:5])
     """
 
     _tags = {
@@ -56,7 +79,6 @@ class AalenAdditive(_LifelinesAdapter, BaseSurvReg):
         #
         # CI and test flags
         # -----------------
-        "tests:skip_by_name": ["test_class_has_doctest_example"],
     }
 
     def __init__(
