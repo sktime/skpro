@@ -55,6 +55,32 @@ class EmpiricalCoverage(BaseProbaMetric):
         Can be specified if no explicit coverages are present in the direct use of
         the metric, for instance in benchmarking via ``evaluate``, or tuning
         via ``ForecastingGridSearchCV``.
+   
+    Examples
+    --------
+    >>> import numpy as np
+    >>> import pandas as pd
+    >>> from skpro.distributions.normal import Normal
+    >>> from skpro.metrics import EmpiricalCoverage
+    >>> rng = np.random.default_rng(42)
+    >>> index = pd.RangeIndex(start=0, stop=50, name="obs")
+    >>> columns = ["y_a", "y_b"]
+    >>> loc = rng.normal(loc=0.0, scale=2.0, size=(50, 2))
+    >>> scale = np.full((50, 2), 1.0)
+    >>> y_true = pd.DataFrame(loc + rng.normal(0.0, 1.0, size=(50, 2)), index=index, columns=columns)
+    >>> y_pred_proba = Normal(loc=loc, scale=scale, index=index, columns=columns)
+    >>> y_pred_interval = y_pred_proba.predict_interval(coverage=[0.5, 0.9])
+    >>> metric = EmpiricalCoverage()
+    >>> cov = float(metric.evaluate(y_true, y_pred_interval))
+    >>> 0.0 <= cov <= 1.0
+    True
+    >>> by_index = metric.evaluate_by_index(y_true, y_pred_interval)
+    >>> by_index.shape
+    (50, 4)
+    >>> raw_metric = EmpiricalCoverage(multioutput="raw_values")
+    >>> raw_scores = raw_metric.evaluate(y_true, y_pred_interval)
+    >>> raw_scores.shape
+    (2,)
     """
 
     _tags = {
@@ -62,7 +88,6 @@ class EmpiricalCoverage(BaseProbaMetric):
         "lower_is_better": False,
         # CI and test flags
         # -----------------
-        "tests:skip_by_name": ["test_class_has_doctest_example"],
     }
 
     def __init__(
