@@ -43,6 +43,51 @@ class Geometric(_ScipyAdapter):
         "broadcast_init": "on",
     }
 
+    # documentation hooks for formula injection
+    _formula_docs = {
+        "pmf": r"""
+    The probability mass function is given by:
+
+    .. math::
+        P(X = k) = p(1 - p)^{k - 1}, \quad k = 1, 2, 3, \ldots
+    """,
+        #
+        "log_pmf": r"""
+    The log-probability mass function is given by:
+
+    .. math::
+        \log P(X = k) = \log p + (k - 1) \log(1 - p)
+    """,
+        #
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(k) = 1 - (1 - p)^k, \quad k = 1, 2, 3, \ldots
+    """,
+        #
+        "ppf": r"""
+    The quantile function (inverse cdf) is:
+
+    .. math::
+        F^{-1}(q; p) = \left\lceil \frac{\log(1 - q)}{\log(1 - p)} \right\rceil
+    """,
+        #
+        "mean": r"""
+    The expected value is:
+
+    .. math::
+        \mathbb{E}[X] = \frac{1}{p}
+    """,
+        #
+        "var": r"""
+    The variance is:
+
+    .. math::
+        \text{Var}(X) = \frac{1 - p}{p^2}
+    """,
+    }
+
     def __init__(self, p, index=None, columns=None):
         self.p = p
 
