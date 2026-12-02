@@ -143,6 +143,30 @@ class CoxPHlifelines(_LifelinesAdapter, BaseSurvReg):
       models for censored survival data, with application to prognostic
       modelling and estimation of treatment effects.
       Statistics in Medicine, 21(15), 2175–2197. doi:10.1002/sim.1203
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> import pandas as pd
+    >>> from skpro.survival.coxph import CoxPHlifelines
+    >>> rng = np.random.default_rng(42)
+    >>> n_samples = 60
+    >>> X = pd.DataFrame({
+    ...     "biomarker": rng.normal(0.0, 1.0, size=n_samples),
+    ...     "arm": rng.integers(0, 2, size=n_samples),
+    ... })
+    >>> hazard_scale = 0.08 * np.exp(0.5 * X["biomarker"] - 0.3 * X["arm"])
+    >>> survival_time = rng.exponential(1.0 / hazard_scale)
+    >>> observed = (survival_time <= 7.0).astype(int)
+    >>> y = pd.DataFrame({"duration": np.minimum(survival_time, 7.0)})
+    >>> C = pd.DataFrame({"duration": observed})
+    >>> model = CoxPHlifelines(penalizer=0.05)
+    >>> model.fit(X, y, C=C)
+    CoxPHlifelines(penalizer=0.05)
+    >>> len(model.hazard_ratios_) == X.shape[1]
+    True
+    >>> y_pred = model.predict(X.iloc[:5])
+    >>> y_pred_proba = model.predict_proba(X.iloc[:5])
     """
 
     _tags = {
@@ -151,7 +175,6 @@ class CoxPHlifelines(_LifelinesAdapter, BaseSurvReg):
         #
         # CI and test flags
         # -----------------
-        "tests:skip_by_name": ["test_class_has_doctest_example"],
     }
 
     def __init__(
