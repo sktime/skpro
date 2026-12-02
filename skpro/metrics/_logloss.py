@@ -36,12 +36,33 @@ class LogLoss(BaseDistrMetric):
           the log-loss is computed for entire row, results one score per row
         * if False, is univariate log-loss:
           the log-loss is computed per variable marginal, results in many scores per row
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> import pandas as pd
+    >>> from skpro.distributions.normal import Normal
+    >>> from skpro.metrics import LogLoss
+    >>> rng = np.random.default_rng(42)
+    >>> idx = pd.RangeIndex(20, name="obs")
+    >>> cols = ["y_a", "y_b"]
+    >>> mu = rng.normal(2.0, 1.0, size=(20, 2))
+    >>> y_true = pd.DataFrame(mu + rng.normal(0.0, 0.5, size=(20, 2)), index=idx, columns=cols)
+    >>> y_pred = Normal(loc=mu, scale=np.ones((20, 2)), index=idx, columns=cols)
+    >>> float(LogLoss().evaluate(y_true, y_pred)) >= 0.0
+    True
+    >>> LogLoss().evaluate_by_index(y_true, y_pred).shape
+    (20, 2)
+    >>> LogLoss(multioutput="raw_values").evaluate(y_true, y_pred).shape
+    (2,)
+    >>> LogLoss(multivariate=True).evaluate_by_index(y_true, y_pred).shape
+    (20, 1)
+    """
     """
 
     _tags = {
         # CI and test flags
         # -----------------
-        "tests:skip_by_name": ["test_class_has_doctest_example"],
     }
 
     def __init__(self, multioutput="uniform_average", multivariate=False):
