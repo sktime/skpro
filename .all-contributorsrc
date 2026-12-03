@@ -351,6 +351,16 @@
         "maintenance",
         "security"
       ]
+    },
+    {
+      "login": "mir-ashiq",
+      "name": "Ashiq Hussain Mir",
+      "avatar_url": "https://avatars.githubusercontent.com/u/128612922?v=4",
+      "profile": "https://github.com/mir-ashiq",
+      "contributions": [
+        "bug",
+        "code"
+      ]
     }
   ]
 }

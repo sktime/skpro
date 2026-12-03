@@ -1,6 +1,11 @@
+import warnings
+
+import numpy as np
 import pandas as pd
 import pytest
+from skbase.utils.dependencies import _check_soft_dependencies
 from sklearn.datasets import make_regression
+from sklearn.ensemble import GradientBoostingRegressor
 from sklearn.linear_model import LinearRegression
 
 from skpro.regression.conformal import (
@@ -129,3 +134,93 @@ def test_mapie_v1_fit_predict(estimator_class):
         lower = y_pred_int[("target", cov, "lower")]
         upper = y_pred_int[("target", cov, "upper")]
         assert (lower <= upper).all()
+
+
+@pytest.mark.skipif(
+    not _check_soft_dependencies("MAPIE", severity="none"),
+    reason="MAPIE soft dependency not present",
+)
+def test_mapie_cqr_predict_var_matches_noise_sd():
+    """CQR variance comes from the trained interval, not an IQR misread. #1313"""
+    # linear signal and Gaussian noise of comparable scale, conditional sd 1.0
+    n = 2000
+    rng = np.random.default_rng(0)
+    X = pd.DataFrame(rng.normal(size=(n, 3)), columns=["a", "b", "c"])
+    y = pd.DataFrame({"y": X @ [1.0, -2.0, 0.5] + rng.normal(size=n)})
+
+    reg = MapieConformalizedQuantileRegressor(
+        estimator=GradientBoostingRegressor(
+            loss="quantile", alpha=0.5, n_estimators=50, random_state=0
+        ),
+        confidence_level=0.9,
+        test_size=0.4,
+        random_state=42,
+    ).fit(X, y)
+
+    # before the fix, the base class read the 0.9 interval as an inter-quartile
+    # range, inflating the sd to ~2.4x the interval-implied sd (about 3.3 here)
+    sd = np.sqrt(reg.predict_var(X).values.ravel())
+    assert 0.5 < np.mean(sd) < 2.0
+
+
+@pytest.mark.skipif(
+    not _check_soft_dependencies("MAPIE", severity="none"),
+    reason="MAPIE soft dependency not present",
+)
+def test_mapie_cqr_predict_interval_warns_on_other_coverage():
+    """Requests for a coverage other than confidence_level warn. #1313"""
+    n_samples = 200
+    X, y = make_regression(
+        n_samples=n_samples, n_features=5, noise=0.1, random_state=42
+    )
+    X = pd.DataFrame(X, columns=[f"col_{i}" for i in range(5)])
+    y = pd.DataFrame(y, columns=["target"])
+
+    reg = MapieConformalizedQuantileRegressor(
+        estimator=GradientBoostingRegressor(loss="quantile", alpha=0.5),
+        confidence_level=0.9,
+        test_size=0.4,
+        random_state=42,
+    ).fit(X, y)
+
+    # a coverage other than the trained confidence level warns,
+    # and still returns the trained interval
+    with pytest.warns(UserWarning, match="confidence_level"):
+        pred_int = reg.predict_interval(X, coverage=0.5)
+    assert pred_int.shape == (n_samples, 2)
+
+    # the trained confidence level itself stays silent
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        reg.predict_interval(X, coverage=0.9)
+    assert not [w for w in caught if "confidence_level" in str(w.message)]
+
+
+@pytest.mark.skipif(
+    not _check_soft_dependencies("MAPIE", severity="none"),
+    reason="MAPIE soft dependency not present",
+)
+def test_mapie_cqr_predict_var_matches_interval_width():
+    """Variance is the interval width rescaled to a normal sd. #1313"""
+    n_samples = 200
+    X, y = make_regression(
+        n_samples=n_samples, n_features=5, noise=0.1, random_state=42
+    )
+    X = pd.DataFrame(X, columns=[f"col_{i}" for i in range(5)])
+    y = pd.DataFrame(y, columns=["target"])
+
+    reg = MapieConformalizedQuantileRegressor(
+        estimator=GradientBoostingRegressor(loss="quantile", alpha=0.5),
+        confidence_level=0.9,
+        test_size=0.4,
+        random_state=42,
+    ).fit(X, y)
+
+    from scipy.stats import norm
+
+    pred_int = reg.predict_interval(X, coverage=0.9)
+    width = pred_int.iloc[:, 1] - pred_int.iloc[:, 0]
+    expected_var = (width / (2 * norm.ppf(0.95))) ** 2
+
+    pred_var = reg.predict_var(X)
+    assert np.allclose(pred_var.values.ravel(), expected_var.values)
