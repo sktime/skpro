@@ -96,8 +96,54 @@ class MapieConformalizedQuantileRegressor(BaseProbaRegressor):
         return pd.DataFrame(y_pred_np, index=X.index, columns=self._y_cols)
 
     def _predict_interval(self, X, coverage):
+        from warnings import warn
+
+        other_coverage = [
+            c for c in coverage if not np.isclose(c, self.confidence_level)
+        ]
+        if other_coverage:
+            warn(
+                f"MapieConformalizedQuantileRegressor was fitted with "
+                f"confidence_level={self.confidence_level}, but coverage "
+                f"{other_coverage} was requested. CQR can only return the interval "
+                "at confidence_level, which is returned for every coverage."
+            )
+
         X = prep_skl_df(X, copy_df=True)
         return _predict_interval_cqr(self, X, coverage)
+
+    def _predict_var(self, X):
+        """Compute/return variance predictions.
+
+        private _predict_var containing the core logic, called from predict_var
+
+        The variance is that of a normal distribution whose central interval
+        at ``confidence_level`` equals the trained CQR interval.
+
+        Parameters
+        ----------
+        X : pandas DataFrame, must have same columns as X in `fit`
+            data to predict labels for
+
+        Returns
+        -------
+        pred_var : pd.DataFrame
+            Column names are exactly those of ``y`` passed in ``fit``.
+            Row index is equal to row index of ``X``.
+            Entries are variance prediction, for var in col index.
+            A variance prediction for given variable and fh index is a predicted
+            variance for that variable and index, given observed data.
+        """
+        from scipy.stats import norm
+
+        X = prep_skl_df(X, copy_df=True)
+        _, intervals = self.mapie_est_.predict_interval(X)
+        width = intervals[:, 1, 0] - intervals[:, 0, 0]
+
+        y_std = width / (2 * norm.ppf((1 + self.confidence_level) / 2))
+        y_std = pd.DataFrame(y_std, index=X.index, columns=self._y_cols)
+        y_var = y_std**2
+        return y_var
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):
@@ -135,7 +181,16 @@ class MapieConformalizedQuantileRegressor(BaseProbaRegressor):
             "test_size": 0.4,
             "random_state": 0,
         }
-        return [params1, params2, params3]
+        # confidence_level other than 0.5, needs enough calibration samples
+        params4 = {
+            "estimator": GradientBoostingRegressor(
+                loss="quantile", alpha=0.5, n_estimators=20, random_state=0
+            ),
+            "confidence_level": 0.9,
+            "test_size": 0.6,
+            "random_state": 0,
+        }
+        return [params1, params2, params3, params4]
 
 
 def _predict_interval_cqr(self, X, coverage):
