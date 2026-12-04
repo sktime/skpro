@@ -82,14 +82,15 @@ class LogGamma(_ScipyAdapter):
         for cc, out in it:
             cc_val = cc.item()
 
-            def cdf(x, cc_val=cc_val):
-                return loggamma.cdf(x, cc_val)
-
-            def integrand(x, cdf=cdf):
-                F = cdf(x)
+            def integrand(x, cc_val=cc_val):
+                F = loggamma.cdf(x, cc_val)
                 return 2 * F * (1 - F)
 
-            val, _ = quad(integrand, -np.inf, np.inf, limit=200)
+            # integrate over the bulk of the mass; with infinite bounds, quad
+            # misses the mass for large c, where it is narrow and far from 0
+            lo, hi = _bulk_bounds(cc_val)
+            med = loggamma.median(cc_val)
+            val, _ = quad(integrand, lo, hi, points=[med], limit=200)
             out[...] = val
         # Always flatten to 1D of length n_rows for DataFrame compatibility
         n_rows = 1 if self.index is None else len(self.index)
@@ -107,6 +108,7 @@ class LogGamma(_ScipyAdapter):
         """
         import numpy as np
         from scipy.integrate import quad
+        from scipy.special import digamma
         from scipy.stats import loggamma
 
         c = np.asarray(self._bc_params["c"])
@@ -122,10 +124,14 @@ class LogGamma(_ScipyAdapter):
             cc_val = cc.item()
             x0_val = x0.item()
 
-            def integrand(t, cc_val=cc_val, x0_val=x0_val):
-                return np.abs(t - x0_val) * loggamma.pdf(t, cc_val)
-
-            val, _ = quad(integrand, -np.inf, np.inf, limit=200)
+            # E|X - x| = E[X] - x + 2 int_{-inf}^x F(t) dt, with E[X] = digamma(c);
+            # F is integrated over the bulk of the mass only, see _energy_self
+            lo, hi = _bulk_bounds(cc_val)
+            val = digamma(cc_val) - x0_val
+            if x0_val > lo:
+                upper = min(x0_val, hi)
+                integral, _ = quad(loggamma.cdf, lo, upper, args=(cc_val,), limit=200)
+                val += 2 * (integral + max(x0_val - hi, 0.0))
             out[...] = val
         # Always flatten to 1D of length n_rows for DataFrame compatibility
         n_rows = 1 if self.index is None else len(self.index)
@@ -150,3 +156,8 @@ class LogGamma(_ScipyAdapter):
         params3 = {"c": 1.5}
 
         return [params1, params2, params3]
+
+
+def _bulk_bounds(c, eps=1e-12):
+    """Return an interval holding all but ``2 * eps`` of the mass of LogGamma(c)."""
+    return loggamma.ppf(eps, c), loggamma.isf(eps, c)

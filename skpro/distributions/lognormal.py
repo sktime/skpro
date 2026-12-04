@@ -196,26 +196,13 @@ class LogNormal(BaseDistribution):
     def _energy_self(self):
         r"""Energy of self, w.r.t. self.
 
-        Uses deterministic 1D quadrature:
-        \mathbb{E}|X-Y| = 2 \int_0^\infty F(t)(1-F(t)) dt,
-        where F is the LogNormal CDF.
+        Closed form, twice the mean times the Gini coefficient:
+        \mathbb{E}|X-Y| = 2 \exp(\mu + \sigma^2/2) \mathrm{erf}(\sigma/2).
         """
         mu = self._bc_params["mu"]
         sigma = self._bc_params["sigma"]
 
-        def self_energy_cell(m, s):
-            def cdf_func(t):
-                if t <= 0:
-                    return 0.0
-                return 0.5 * (1 + erf((np.log(t) - m) / (s * np.sqrt(2))))
-
-            integral, _ = quad(
-                lambda t: cdf_func(t) * (1 - cdf_func(t)), 0, np.inf, limit=200
-            )
-            return 2 * integral
-
-        vec_energy = np.vectorize(self_energy_cell)
-        energy_arr = vec_energy(mu, sigma)
+        energy_arr = 2 * np.exp(mu + sigma**2 / 2) * erf(sigma / 2)
         if np.ndim(energy_arr) > 1:
             energy_arr = energy_arr.sum(axis=1)
         return energy_arr

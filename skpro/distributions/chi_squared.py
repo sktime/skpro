@@ -3,7 +3,7 @@
 
 import numpy as np
 import pandas as pd
-from scipy.integrate import quad
+from scipy.special import gammaln
 from scipy.stats.distributions import chi2
 
 from skpro.distributions.base import BaseDistribution
@@ -204,20 +204,14 @@ class ChiSquared(BaseDistribution):
     def _energy_self(self):
         r"""Energy of self, w.r.t. self.
 
-        Uses deterministic 1D quadrature:
-        \mathbb{E}|X-Y| = 2 \int_0^\infty F(t)(1-F(t)) dt,
-        where F is the ChiSquared CDF.
+        Closed form, for :math:`k` degrees of freedom:
+        \mathbb{E}|X-Y| = \frac{4 \Gamma((k + 1)/2)}{\sqrt{\pi} \Gamma(k/2)}.
         """
         dof = self._bc_params["dof"]
 
-        def self_energy_cell(k):
-            integral, _ = quad(
-                lambda t: chi2.cdf(t, k) * (1 - chi2.cdf(t, k)), 0, np.inf, limit=200
-            )
-            return 2 * integral
-
-        vec_energy = np.vectorize(self_energy_cell)
-        energy_arr = vec_energy(dof)
+        energy_arr = (
+            4 / np.sqrt(np.pi) * np.exp(gammaln((dof + 1) / 2) - gammaln(dof / 2))
+        )
         if np.ndim(energy_arr) > 1:
             energy_arr = energy_arr.sum(axis=1)
         return energy_arr
