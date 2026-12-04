@@ -73,7 +73,7 @@ def all_objects(
         * value str or list of string are tag values
         * condition is "key must be equal to value, or in set(value)"
 
-    exclude_estimators: str, list of str, optional (default=None)
+    exclude_objects: str, list of str, optional (default=None)
         Names of estimators to exclude.
 
     as_dataframe: bool, optional (default=False)
