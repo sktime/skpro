@@ -341,6 +341,25 @@
         "bug",
         "code"
       ]
+    },
+    {
+      "login": "Me-Priyank",
+      "name": "Priyank Verma",
+      "avatar_url": "https://avatars.githubusercontent.com/u/143987856?v=4",
+      "profile": "https://github.com/Me-Priyank",
+      "contributions": [
+        "maintenance",
+        "security"
+      ]
+    },
+    {
+      "login": "pratham-vd",
+      "name": "Pratham V Doyizode",
+      "avatar_url": "https://avatars.githubusercontent.com/u/121844912?v=4",
+      "profile": "https://github.com/pratham-vd",
+      "contributions": [
+        "doc"
+      ]
     }
   ]
 }
