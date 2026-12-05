@@ -313,8 +313,10 @@ class BaseDistribution(BaseObject):
         np.ndarray or slice
             Positional indexer for keys.
         """
+        
         if isinstance(keys, slice):
-            return index.slice_indexer(keys.start, keys.stop, keys.step)
+           slc = index.slice_indexer(keys.start, keys.stop, keys.step)
+           return np.arange(len(index))[slc]
 
         # If keys is already a pd.Index, use get_indexer directly
         if isinstance(keys, pd.Index):
