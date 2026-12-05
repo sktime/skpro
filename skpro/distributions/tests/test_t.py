@@ -206,7 +206,12 @@ def test_t_cdf_far_negative_tail_precision(df, x):
     directly as 0.5 * I_z(df/2, 0.5) in that regime.
     """
     d = TDistribution(mu=0, sigma=1, df=df)
-    np.testing.assert_allclose(float(d.cdf(x)), student_t.cdf(x, df), rtol=1e-9)
+    # atol=0 is set explicitly: all reference values are far below
+    # 1e-8, so the assertions must bind purely through rtol -
+    # an implementation returning exactly 0 has to fail them
+    np.testing.assert_allclose(
+        float(d.cdf(x)), student_t.cdf(x, df), rtol=1e-9, atol=0
+    )
 
 
 @pytest.mark.skipif(
@@ -253,7 +258,9 @@ def test_t_cdf_far_negative_tail_cauchy_closed_form():
     """Far negative Cauchy tail agrees with the closed form 1 / (pi * |x|)."""
     d = TDistribution(mu=0, sigma=1, df=1)
     for x in [-1e12, -1e16, -1e20]:
-        np.testing.assert_allclose(float(d.cdf(x)), 1 / (np.pi * abs(x)), rtol=1e-9)
+        np.testing.assert_allclose(
+            float(d.cdf(x)), 1 / (np.pi * abs(x)), rtol=1e-9, atol=0
+        )
 
 
 @pytest.mark.skipif(
