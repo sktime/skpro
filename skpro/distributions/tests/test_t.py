@@ -1,24 +1,14 @@
 """Tests for the Student's t-distribution."""
 # copyright: skpro developers, BSD-3-Clause License (see LICENSE file)
 
-import subprocess
-import sys
-import textwrap
-
 import numpy as np
 import pytest
-import scipy.special
 from scipy.integrate import quad
 from scipy.stats import norm
 from scipy.stats import t as student_t
 
 from skpro.distributions.t import TDistribution
 from skpro.tests.test_switch import run_test_module_changed
-
-# betaincc exists only since scipy 1.12.0, while skpro allows
-# scipy >= 1.2.0 - the huge-df tail accuracy tests below are
-# only meaningful where it exists
-_HAS_BETAINCC = hasattr(scipy.special, "betaincc")
 
 
 def _energy_by_quadrature(mu, sigma, df, x=None):
@@ -150,15 +140,15 @@ def test_t_cdf_near_median_precision():
     Regression test for #1321: evaluating the incomplete beta function
     only at z = df / (df + x**2) collapses the cdf to exactly 0.5
     near the median, since z rounds to exactly 1 there.
-    The cdf must use the complementary argument x**2 / (df + x**2)
-    in that regime, which stays accurate.
     """
     # Cauchy case, against the closed form 0.5 + arctan(x) / pi -
-    # scipy's cdf is itself off by about 1.6e-9 at this point
+    # scipy's cdf is itself off by about 1.6e-9 at this point, and
+    # TDistribution delegates to scipy, so the tolerance has to
+    # accommodate scipy's own error against the closed form here
     d = TDistribution(mu=0, sigma=1, df=1)
     expected = 0.5 + np.arctan(1e-8) / np.pi
-    np.testing.assert_allclose(float(d.cdf(1e-8)), expected, rtol=0, atol=1e-12)
-    np.testing.assert_allclose(float(d.cdf(-1e-8)), 1 - expected, rtol=0, atol=1e-12)
+    np.testing.assert_allclose(float(d.cdf(1e-8)), expected, rtol=0, atol=2e-9)
+    np.testing.assert_allclose(float(d.cdf(-1e-8)), 1 - expected, rtol=0, atol=2e-9)
 
     # near-median sweep against scipy, for small and large df
     for df in [2, 3, 5, 10, 100, 1e4, 1e8]:
@@ -212,8 +202,7 @@ def test_t_cdf_far_negative_tail_precision(df, x):
     Regression test for #1321: evaluating the negative tail from the
     central probability, as 0.5 - 0.5 * central, rounds central to 1
     in the far tail, so the cdf returned exactly 0 where the true
-    value is small but representable. The tail must be evaluated
-    directly as 0.5 * I_z(df/2, 0.5) in that regime.
+    value is small but representable.
     """
     d = TDistribution(mu=0, sigma=1, df=df)
     # atol=0 is set explicitly: all reference values are far below
@@ -238,7 +227,6 @@ def test_t_cdf_accurate_and_monotone_below_sqrt_df(df):
     to 1 although the tail is still representable - e.g., for
     df = 342, the cdf at x = -15 returned 0 instead of 9.7e-40,
     and dropped from 1e-53 to 0 at x just above -sqrt(342).
-    The tail must be evaluated directly in that regime.
     """
     d = TDistribution(mu=0, sigma=1, df=df)
     # accuracy at points inside the formerly collapsed regime
@@ -277,10 +265,6 @@ def test_t_cdf_accurate_and_monotone_below_sqrt_df(df):
     not run_test_module_changed("skpro.distributions"),
     reason="run only if skpro.distributions has been changed",
 )
-@pytest.mark.skipif(
-    not _HAS_BETAINCC,
-    reason="huge-df tail accuracy requires scipy.special.betaincc (>= 1.12)",
-)
 @pytest.mark.parametrize(
     "df, x",
     [
@@ -308,8 +292,6 @@ def test_t_cdf_huge_df_tail_precision(df, x):
     quantized near 1, and rounds to exactly 1 once df + x**2
     swallows x**2, which returned a cdf of exactly 0.5, e.g.,
     0.5 instead of 9.9e-10 for df = 1e20, x = -6.
-    The tail must be evaluated from the complementary argument
-    zc = x**2 / (df + x**2), which retains full precision.
     """
     d = TDistribution(mu=0, sigma=1, df=df)
     # atol=0 is set explicitly: the assertions must bind purely
@@ -325,10 +307,6 @@ def test_t_cdf_huge_df_tail_precision(df, x):
 @pytest.mark.skipif(
     not run_test_module_changed("skpro.distributions"),
     reason="run only if skpro.distributions has been changed",
-)
-@pytest.mark.skipif(
-    not _HAS_BETAINCC,
-    reason="huge-df tail accuracy requires scipy.special.betaincc (>= 1.12)",
 )
 @pytest.mark.parametrize("df", [1e17, 1e20])
 def test_t_cdf_huge_df_monotone_and_upper_tail(df):
@@ -353,63 +331,6 @@ def test_t_cdf_huge_df_monotone_and_upper_tail(df):
     np.testing.assert_allclose(
         float(d.cdf(8.0)), student_t.cdf(8.0, df), rtol=0, atol=1e-12
     )
-
-
-# Checked in a fresh interpreter by test_t_cdf_without_betaincc_fallback
-# below: betaincc is hidden from scipy.special, then the module is
-# imported and the cdf evaluated. The fallback must stay accurate in
-# the far tail and in the round-4 regime (df = 342), is looser (10%)
-# at df = 1e15, and at df = 1e20 it collapses to 0.5 - the
-# pre-betaincc behaviour - but must stay finite and in [0, 1].
-_NO_BETAINCC_CHECK = """
-    import numpy as np
-    import scipy.special as _sp
-
-    # guard: on scipy < 1.12 betaincc does not exist, and an
-    # unconditional del would raise AttributeError before the
-    # import under test is even attempted
-    if hasattr(_sp, "betaincc"):
-        del _sp.betaincc
-    from skpro.distributions.t import TDistribution
-    from scipy.stats import t as _student_t
-
-    for df, x, rtol in [
-        (342, -15.0, 1e-9),
-        (342, -6.0, 1e-9),
-        (1, -1e12, 1e-9),
-        (5, -1e20, 1e-9),
-        (1e15, -6.0, 0.1),
-    ]:
-        got = float(TDistribution(mu=0, sigma=1, df=df).cdf(x))
-        ref = _student_t.cdf(x, df)
-        assert np.isfinite(got) and 0.0 <= got <= 1.0, (df, x, got)
-        assert abs(got - ref) <= rtol * ref, (df, x, got, ref)
-    got = float(TDistribution(mu=0, sigma=1, df=1e20).cdf(-6.0))
-    assert np.isfinite(got) and 0.0 <= got <= 1.0, got
-    print("FALLBACK_OK")
-    """
-
-
-@pytest.mark.skipif(
-    not run_test_module_changed("skpro.distributions"),
-    reason="run only if skpro.distributions has been changed",
-)
-def test_t_cdf_without_betaincc_fallback():
-    """TDistribution imports and cdfs stay usable without betaincc.
-
-    Regression test for #1321: betaincc exists only since scipy 1.12.0,
-    while skpro allows scipy >= 1.2.0, so importing the module must not
-    fail on older scipy. Simulates the absence of betaincc in a fresh
-    interpreter and checks the fallback behaviour (see _NO_BETAINCC_CHECK).
-    """
-    proc = subprocess.run(
-        [sys.executable, "-c", textwrap.dedent(_NO_BETAINCC_CHECK)],
-        capture_output=True,
-        text=True,
-        timeout=180,
-    )
-    assert proc.returncode == 0, proc.stderr
-    assert "FALLBACK_OK" in proc.stdout
 
 
 @pytest.mark.skipif(
