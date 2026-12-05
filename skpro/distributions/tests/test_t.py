@@ -250,10 +250,15 @@ def test_t_cdf_accurate_and_monotone_below_sqrt_df(df):
     # switch sits between these two adjacent float64 inputs, and the
     # old code returned ~1e-53 on the first and exactly 0 on the second
     if df == 342:
-        for x in [-18.493242008906929, -18.493242008906925]:
-            np.testing.assert_allclose(
-                float(d.cdf(float(x))), student_t.cdf(x, df), rtol=1e-9
-            )
+        pair = [-18.493242008906929, -18.493242008906925]
+        pair_vals = []
+        for x in pair:
+            pair_vals.append(float(d.cdf(float(x))))
+            np.testing.assert_allclose(pair_vals[-1], student_t.cdf(x, df), rtol=1e-9)
+        # accuracy alone does not bind this: the true gap between the
+        # two values (~2e-67) is smaller than the rtol allows, so
+        # assert the cdf does not decrease across the pair directly
+        assert pair_vals[1] >= pair_vals[0]
     # monotonicity on a dense grid spanning the regime boundary
     xs = np.sort(
         np.concatenate(
