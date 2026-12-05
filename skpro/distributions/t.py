@@ -3,8 +3,20 @@
 
 import numpy as np
 import pandas as pd
-from scipy.special import betaincinv, betaln, gamma, hyp2f1, loggamma
+from scipy.special import betainc, betaincinv, betaln, loggamma
 from scipy.stats import t as student_t
+
+try:
+    from scipy.special import betaincc
+except ImportError:  # scipy < 1.12: betaincc was added in scipy 1.12.0
+    # Fall back to the symmetry 1 - I_x(a, b) = I_{1-x}(b, a).
+    # This keeps the cdf accurate in the far tail, but loses the
+    # huge-df corner (df ≳ 1e15), where it degrades as the direct
+    # evaluation at z did before the betaincc fix - up to a
+    # collapse to 0.5 for df ≳ 1e17. The accurate betaincc path
+    # is used whenever it exists.
+    def betaincc(a, b, x):
+        return betainc(b, a, 1 - x)
 
 from skpro.distributions.base import BaseDistribution
 
@@ -192,8 +204,10 @@ class TDistribution(BaseDistribution):
         mu = self._bc_params["mu"]
         sigma = self._bc_params["sigma"]
 
-        pdf_arr = gamma((df + 1) / 2)
-        pdf_arr = pdf_arr / (np.sqrt(np.pi * df) * gamma(df / 2))
+        # gamma ratio is computed in log-space, as in _log_pdf,
+        # since gamma overflows to inf for arguments above ~171.6
+        pdf_arr = np.exp(loggamma((df + 1) / 2) - loggamma(df / 2))
+        pdf_arr = pdf_arr / np.sqrt(np.pi * df)
         pdf_arr = pdf_arr * (1 + ((x - mu) / sigma) ** 2 / df) ** (-(df + 1) / 2)
         pdf_arr = pdf_arr / sigma
         return pdf_arr
@@ -240,9 +254,49 @@ class TDistribution(BaseDistribution):
         sigma = self._bc_params["sigma"]
 
         x_ = (x - mu) / sigma
-        cdf_arr = x_ * gamma((df + 1) / 2)
-        cdf_arr = cdf_arr * hyp2f1(0.5, (df + 1) / 2, 3 / 2, -(x_**2) / df)
-        cdf_arr = 0.5 + cdf_arr / (np.sqrt(np.pi * df) * gamma(df / 2))
+        # via the regularized incomplete beta function, as in the
+        # documented formula - the equivalent hyp2f1 formulation breaks
+        # down for large df, due to gamma overflow and hyp2f1 inaccuracy
+        z = df / (df + x_**2)
+        # complementary beta argument, equal to 1 - z mathematically,
+        # but computed without cancellation: z rounds to exactly 1
+        # if x is close to mu, or if df is so large that df + x**2
+        # swallows x**2, which would collapse the cdf to exactly 0.5
+        zc = x_**2 / (df + x_**2)
+        # central probability P(|X - mu| <= |x - mu|)
+        central = betainc(0.5, df / 2, zc)
+        # one-sided tail probability P(X > mu + |x - mu|), evaluated
+        # without cancellation in each regime, using
+        # I_z(a, b) = 1 - I_{1-z}(b, a):
+        # near the median (zc <= z, central not close to 1), the tail
+        # is obtained from the central probability, as
+        # 0.5 * (1 - central). This is only safe while 1 - central
+        # stays representable: for large df, the tail is already tiny
+        # at x**2 close to df, well inside the zc < z regime, and
+        # there central rounds to exactly 1, which would collapse
+        # the tail to exactly 0.
+        # Wherever the tail is that small, it is evaluated from zc
+        # via the complementary incomplete beta function, as
+        # 0.5 * betaincc(0.5, df/2, zc), which computes 1 - central
+        # directly, without forming it by subtraction. Evaluating at
+        # z instead breaks down in this regime for very large df:
+        # z rounds to exactly 1 once df + x**2 swallows x**2, and is
+        # coarsely quantized well before that, while zc retains full
+        # precision. The complementary evaluation stays accurate
+        # relative to the tail in both cases.
+        # In the far tail (zc > z), the tail is evaluated directly,
+        # as 0.5 * I_z(df/2, 0.5), which stays accurate relative to
+        # the tail, down to the smallest representable values.
+        tail = np.where(
+            (zc <= z) & (central <= 1 - 1e-7),
+            0.5 * (1 - central),
+            np.where(
+                zc <= z,
+                0.5 * betaincc(0.5, df / 2, zc),
+                0.5 * betainc(df / 2, 0.5, z),
+            ),
+        )
+        cdf_arr = np.where(x_ >= 0, 1 - tail, tail)
         return cdf_arr
 
     def _ppf(self, p):
