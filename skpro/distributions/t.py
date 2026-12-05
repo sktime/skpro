@@ -3,7 +3,7 @@
 
 import numpy as np
 import pandas as pd
-from scipy.special import betaincinv, betaln, gamma, hyp2f1, loggamma
+from scipy.special import betainc, betaincinv, betaln, loggamma
 from scipy.stats import t as student_t
 
 from skpro.distributions.base import BaseDistribution
@@ -192,8 +192,10 @@ class TDistribution(BaseDistribution):
         mu = self._bc_params["mu"]
         sigma = self._bc_params["sigma"]
 
-        pdf_arr = gamma((df + 1) / 2)
-        pdf_arr = pdf_arr / (np.sqrt(np.pi * df) * gamma(df / 2))
+        # gamma ratio is computed in log-space, as in _log_pdf,
+        # since gamma overflows to inf for arguments above ~171.6
+        pdf_arr = np.exp(loggamma((df + 1) / 2) - loggamma(df / 2))
+        pdf_arr = pdf_arr / np.sqrt(np.pi * df)
         pdf_arr = pdf_arr * (1 + ((x - mu) / sigma) ** 2 / df) ** (-(df + 1) / 2)
         pdf_arr = pdf_arr / sigma
         return pdf_arr
@@ -240,9 +242,12 @@ class TDistribution(BaseDistribution):
         sigma = self._bc_params["sigma"]
 
         x_ = (x - mu) / sigma
-        cdf_arr = x_ * gamma((df + 1) / 2)
-        cdf_arr = cdf_arr * hyp2f1(0.5, (df + 1) / 2, 3 / 2, -(x_**2) / df)
-        cdf_arr = 0.5 + cdf_arr / (np.sqrt(np.pi * df) * gamma(df / 2))
+        # via the regularized incomplete beta function, as in the
+        # documented formula - the equivalent hyp2f1 formulation breaks
+        # down for large df, due to gamma overflow and hyp2f1 inaccuracy
+        z = df / (df + x_**2)
+        cdf_arr = betainc(df / 2, 0.5, z)
+        cdf_arr = np.where(x_ >= 0, 1 - 0.5 * cdf_arr, 0.5 * cdf_arr)
         return cdf_arr
 
     def _ppf(self, p):

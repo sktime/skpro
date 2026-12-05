@@ -93,6 +93,47 @@ def test_t_energy_vs_quadrature(mu, sigma, df, x):
     not run_test_module_changed("skpro.distributions"),
     reason="run only if skpro.distributions has been changed",
 )
+@pytest.mark.parametrize("df", [341, 342, 342.5, 343, 1000])
+def test_t_pdf_cdf_large_df(df):
+    """pdf and cdf agree with scipy for large df, where gamma overflows.
+
+    Regression test for #1321: pdf and cdf returned 0, 0.5, or nan
+    for df >= 342, since gamma((df + 1) / 2) and gamma(df / 2)
+    overflow to inf above arguments of about 171.6.
+    """
+    d = TDistribution(mu=1, sigma=2, df=df)
+    for x in [-3.0, -1.0, 0.0, 1.0, 2.0, 5.0]:
+        x_std = (x - 1) / 2
+        np.testing.assert_allclose(
+            float(d.pdf(x)), student_t.pdf(x_std, df) / 2, rtol=1e-10
+        )
+        np.testing.assert_allclose(
+            float(d.cdf(x)), student_t.cdf(x_std, df), rtol=1e-10
+        )
+
+    # array case, with df in the overflow region
+    d2 = TDistribution(mu=[[0, 0]], sigma=1, df=[[342, 1000]])
+    expected_pdf = [[student_t.pdf(1.0, 342), student_t.pdf(1.0, 1000)]]
+    expected_cdf = [[student_t.cdf(1.0, 342), student_t.cdf(1.0, 1000)]]
+    np.testing.assert_allclose(d2.pdf(1.0).values, expected_pdf, rtol=1e-10)
+    np.testing.assert_allclose(d2.cdf(1.0).values, expected_cdf, rtol=1e-10)
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+def test_t_pdf_cdf_huge_df_approaches_normal():
+    """pdf and cdf approach the normal distribution for huge df."""
+    d = TDistribution(mu=0, sigma=1, df=1e6)
+    np.testing.assert_allclose(float(d.pdf(1.0)), norm.pdf(1.0), rtol=1e-5)
+    np.testing.assert_allclose(float(d.cdf(1.0)), norm.cdf(1.0), rtol=1e-5)
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
 def test_t_energy_large_df_approaches_normal():
     """Energy for huge df is finite and close to that of the normal distribution."""
     d = TDistribution(mu=100, sigma=0.1, df=1e12)
