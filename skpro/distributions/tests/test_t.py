@@ -213,6 +213,42 @@ def test_t_cdf_far_negative_tail_precision(df, x):
     not run_test_module_changed("skpro.distributions"),
     reason="run only if skpro.distributions has been changed",
 )
+@pytest.mark.parametrize("df", [100, 342, 1000])
+def test_t_cdf_accurate_and_monotone_below_sqrt_df(df):
+    """cdf is accurate and monotone in the lower tail for x**2 close to df.
+
+    Regression test for #1321: forming the tail from the central
+    probability throughout the x**2 < df regime collapses the cdf
+    to exactly 0 for large df, since the central probability rounds
+    to 1 although the tail is still representable - e.g., for
+    df = 342, the cdf at x = -15 returned 0 instead of 9.7e-40,
+    and dropped from 1e-53 to 0 at x just above -sqrt(342).
+    The tail must be evaluated directly in that regime.
+    """
+    d = TDistribution(mu=0, sigma=1, df=df)
+    # accuracy at points inside the formerly collapsed regime
+    for x in [-np.sqrt(df) * 0.999, -np.sqrt(df) * 0.9, -np.sqrt(df) * 0.75]:
+        np.testing.assert_allclose(
+            float(d.cdf(float(x))), student_t.cdf(x, df), rtol=1e-9
+        )
+    # monotonicity on a dense grid spanning the regime boundary
+    xs = np.sort(
+        np.concatenate(
+            [
+                -np.logspace(-3, 2, 100),
+                np.linspace(-np.sqrt(df) * 1.05, -np.sqrt(df) * 0.9, 50),
+                np.linspace(-2, 0, 20),
+            ]
+        )
+    )
+    vals = np.array([float(d.cdf(float(x))) for x in xs])
+    assert np.all(np.diff(vals) >= 0)
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
 def test_t_cdf_far_negative_tail_cauchy_closed_form():
     """Far negative Cauchy tail agrees with the closed form 1 / (pi * |x|)."""
     d = TDistribution(mu=0, sigma=1, df=1)

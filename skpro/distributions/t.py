@@ -251,18 +251,23 @@ class TDistribution(BaseDistribution):
         # if x is close to mu, or if df is so large that df + x**2
         # swallows x**2, which would collapse the cdf to exactly 0.5
         zc = x_**2 / (df + x_**2)
+        # central probability P(|X - mu| <= |x - mu|)
+        central = betainc(0.5, df / 2, zc)
         # one-sided tail probability P(X > mu + |x - mu|), evaluated
         # without cancellation in both regimes, using
-        # I_z(a, b) = 1 - I_{1-z}(b, a): in the far tail, z is small
-        # and the tail is evaluated directly - forming it from the
-        # central probability instead, as 0.5 * (1 - central), would
-        # round central to 1 and collapse the negative tail to
-        # exactly 0. Near the median, the tail is obtained from the
-        # central probability P(|X - mu| <= |x - mu|), via the
-        # complementary argument zc.
+        # I_z(a, b) = 1 - I_{1-z}(b, a): near the median, the tail is
+        # obtained from the central probability, as 0.5 * (1 - central).
+        # This is only safe while 1 - central stays representable:
+        # for large df, the tail is already tiny at x**2 close to df,
+        # well inside the zc < z regime, and there central rounds to
+        # exactly 1, which would collapse the tail to exactly 0.
+        # Wherever the tail is that small, it is therefore evaluated
+        # directly, as 0.5 * I_z(df/2, 0.5), which stays accurate
+        # relative to the tail, down to the smallest representable
+        # values.
         tail = np.where(
-            zc < z,
-            0.5 * (1 - betainc(0.5, df / 2, zc)),
+            (zc <= z) & (central <= 1 - 1e-7),
+            0.5 * (1 - central),
             0.5 * betainc(df / 2, 0.5, z),
         )
         cdf_arr = np.where(x_ >= 0, 1 - tail, tail)
