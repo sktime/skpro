@@ -134,6 +134,55 @@ def test_t_pdf_cdf_huge_df_approaches_normal():
     not run_test_module_changed("skpro.distributions"),
     reason="run only if skpro.distributions has been changed",
 )
+def test_t_cdf_near_median_precision():
+    """cdf is accurate near the median, where df / (df + x**2) rounds to 1.
+
+    Regression test for #1321: evaluating the incomplete beta function
+    only at z = df / (df + x**2) collapses the cdf to exactly 0.5
+    near the median, since z rounds to exactly 1 there.
+    The cdf must use the complementary argument x**2 / (df + x**2)
+    in that regime, which stays accurate.
+    """
+    # Cauchy case, against the closed form 0.5 + arctan(x) / pi -
+    # scipy's cdf is itself off by about 1.6e-9 at this point
+    d = TDistribution(mu=0, sigma=1, df=1)
+    expected = 0.5 + np.arctan(1e-8) / np.pi
+    np.testing.assert_allclose(float(d.cdf(1e-8)), expected, rtol=0, atol=1e-12)
+    np.testing.assert_allclose(float(d.cdf(-1e-8)), 1 - expected, rtol=0, atol=1e-12)
+
+    # near-median sweep against scipy, for small and large df
+    for df in [2, 3, 5, 10, 100, 1e4, 1e8]:
+        d = TDistribution(mu=0, sigma=1, df=df)
+        for x in [-1e-6, -1e-8, 1e-8, 1e-6, 0.01]:
+            np.testing.assert_allclose(
+                float(d.cdf(x)), student_t.cdf(x, df), rtol=0, atol=1e-12
+            )
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+@pytest.mark.parametrize("df", [1e12, 1e16])
+def test_t_cdf_huge_df_precision(df):
+    """cdf approaches the normal cdf for huge df, without collapsing to 0.5.
+
+    Regression test for #1321: for df of about 1e12 and above,
+    df + x**2 rounds to df in floating point, so z = df / (df + x**2)
+    is exactly 1 and the cdf returned exactly 0.5 for all x.
+    """
+    d = TDistribution(mu=0, sigma=1, df=df)
+    for x in [-2.0, -1.0, -0.5, 0.5, 1.0, 2.0]:
+        np.testing.assert_allclose(
+            float(d.cdf(x)), student_t.cdf(x, df), rtol=0, atol=1e-12
+        )
+        np.testing.assert_allclose(float(d.cdf(x)), norm.cdf(x), rtol=0, atol=1e-9)
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
 def test_t_energy_large_df_approaches_normal():
     """Energy for huge df is finite and close to that of the normal distribution."""
     d = TDistribution(mu=100, sigma=0.1, df=1e12)

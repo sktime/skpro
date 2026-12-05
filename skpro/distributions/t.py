@@ -246,8 +246,20 @@ class TDistribution(BaseDistribution):
         # documented formula - the equivalent hyp2f1 formulation breaks
         # down for large df, due to gamma overflow and hyp2f1 inaccuracy
         z = df / (df + x_**2)
-        cdf_arr = betainc(df / 2, 0.5, z)
-        cdf_arr = np.where(x_ >= 0, 1 - 0.5 * cdf_arr, 0.5 * cdf_arr)
+        # complementary beta argument, equal to 1 - z mathematically,
+        # but computed without cancellation: z rounds to exactly 1
+        # if x is close to mu, or if df is so large that df + x**2
+        # swallows x**2, which would collapse the cdf to exactly 0.5
+        zc = x_**2 / (df + x_**2)
+        # central probability P(|X - mu| <= |x - mu|), via whichever
+        # of the two beta arguments is smaller, and therefore the one
+        # computed accurately, using I_z(a, b) = 1 - I_{1-z}(b, a)
+        central = np.where(
+            zc < z,
+            betainc(0.5, df / 2, zc),
+            1 - betainc(df / 2, 0.5, z),
+        )
+        cdf_arr = 0.5 + 0.5 * np.sign(x_) * central
         return cdf_arr
 
     def _ppf(self, p):
