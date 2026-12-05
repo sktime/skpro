@@ -316,7 +316,7 @@ class BaseDistribution(BaseObject):
         
         if isinstance(keys, slice):
            slc = index.slice_indexer(keys.start, keys.stop, keys.step)
-           return np.arange(len(index))[slc]
+           return np.arange(*slc.indices(len(index)))
 
         # If keys is already a pd.Index, use get_indexer directly
         if isinstance(keys, pd.Index):
