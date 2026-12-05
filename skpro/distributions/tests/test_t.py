@@ -183,6 +183,47 @@ def test_t_cdf_huge_df_precision(df):
     not run_test_module_changed("skpro.distributions"),
     reason="run only if skpro.distributions has been changed",
 )
+@pytest.mark.parametrize(
+    "df, x",
+    [
+        (1, -1e8),
+        (1, -1e12),
+        (1, -1e16),
+        (1, -1e20),
+        (5, -1e8),
+        (5, -1e12),
+        (5, -1e20),
+        (30, -1e8),
+    ],
+)
+def test_t_cdf_far_negative_tail_precision(df, x):
+    """cdf is accurate in the far negative tail, without collapsing to 0.
+
+    Regression test for #1321: evaluating the negative tail from the
+    central probability, as 0.5 - 0.5 * central, rounds central to 1
+    in the far tail, so the cdf returned exactly 0 where the true
+    value is small but representable. The tail must be evaluated
+    directly as 0.5 * I_z(df/2, 0.5) in that regime.
+    """
+    d = TDistribution(mu=0, sigma=1, df=df)
+    np.testing.assert_allclose(float(d.cdf(x)), student_t.cdf(x, df), rtol=1e-9)
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+def test_t_cdf_far_negative_tail_cauchy_closed_form():
+    """Far negative Cauchy tail agrees with the closed form 1 / (pi * |x|)."""
+    d = TDistribution(mu=0, sigma=1, df=1)
+    for x in [-1e12, -1e16, -1e20]:
+        np.testing.assert_allclose(float(d.cdf(x)), 1 / (np.pi * abs(x)), rtol=1e-9)
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
 def test_t_energy_large_df_approaches_normal():
     """Energy for huge df is finite and close to that of the normal distribution."""
     d = TDistribution(mu=100, sigma=0.1, df=1e12)
