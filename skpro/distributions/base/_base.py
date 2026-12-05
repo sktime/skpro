@@ -316,7 +316,9 @@ class BaseDistribution(BaseObject):
         
         if isinstance(keys, slice):
            slc = index.slice_indexer(keys.start, keys.stop, keys.step)
-           return np.arange(*slc.indices(len(index)))
+           if isinstance(slc, slice):
+              return np.arange(*slc.indices(len(index)))
+           return np.asarray(slc)  # e.g., DatetimeIndex with time bounds
 
         # If keys is already a pd.Index, use get_indexer directly
         if isinstance(keys, pd.Index):
