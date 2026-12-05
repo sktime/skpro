@@ -310,8 +310,12 @@ class BaseDistribution(BaseObject):
 
         Returns
         -------
-        np.ndarray of positions (integers)
+        np.ndarray or slice
+            Positional indexer for keys.
         """
+        if isinstance(keys, slice):
+            return index.slice_indexer(keys.start, keys.stop, keys.step)
+
         # If keys is already a pd.Index, use get_indexer directly
         if isinstance(keys, pd.Index):
             is_multi_mismatch = isinstance(index, pd.MultiIndex) and not isinstance(
@@ -440,7 +444,7 @@ class BaseDistribution(BaseObject):
 
         def subset_not_none(idx, subs):
             if subs is not None:
-                return idx.take(subs)
+                return idx[subs]
             else:
                 return idx
 

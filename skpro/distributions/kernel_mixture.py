@@ -234,6 +234,8 @@ class KernelMixture(BaseDistribution):
             self._weights_2d = False
         else:
             w = np.asarray(weights, dtype=float)
+            if not np.all(np.isfinite(w)):
+                raise ValueError("All weights must be finite.")
             if w.ndim == 1:
                 if len(w) != n:
                     raise ValueError(

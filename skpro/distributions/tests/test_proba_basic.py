@@ -65,6 +65,52 @@ def test_proba_subsetters_loc_iloc(subsetter):
     not run_test_module_changed("skpro.distributions"),
     reason="run only if skpro.distributions has been changed",
 )
+def test_proba_subsetters_slices():
+    """Test loc and iloc accept pandas-style slices."""
+    from skpro.distributions.histogram import Histogram
+    from skpro.distributions.normal import Normal
+
+    n = Normal(
+        mu=[[0, 1], [2, 3], [4, 5]],
+        sigma=1,
+        index=["a", "b", "c"],
+        columns=["x", "y"],
+    )
+
+    by_rows = n.iloc[0:2]
+    assert by_rows.shape == (2, 2)
+    assert by_rows.index.equals(pd.Index(["a", "b"]))
+
+    by_columns = n.iloc[:, 0:1]
+    assert by_columns.shape == (3, 1)
+    assert by_columns.columns.equals(pd.Index(["x"]))
+
+    by_labels = n.loc["a":"b", "x":"x"]
+    assert by_labels.shape == (2, 1)
+    assert by_labels.index.equals(pd.Index(["a", "b"]))
+    assert by_labels.columns.equals(pd.Index(["x"]))
+
+    h = Histogram(
+        bins=[[[0, 1], [0, 1]], [[0, 1], [0, 1]]],
+        bin_mass=[[[1.0], [1.0]], [[1.0], [1.0]]],
+        index=["a", "b"],
+        columns=["x", "y"],
+    )
+    histogram_slice = h.iloc[0:1, 0:1]
+    assert histogram_slice.shape == (1, 1)
+    assert histogram_slice.index.equals(pd.Index(["a"]))
+    assert histogram_slice.columns.equals(pd.Index(["x"]))
+
+    histogram_label_slice = h.loc["a":"b", "x":"x"]
+    assert histogram_label_slice.shape == (2, 1)
+    assert histogram_label_slice.index.equals(pd.Index(["a", "b"]))
+    assert histogram_label_slice.columns.equals(pd.Index(["x"]))
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
 def test_proba_subsetters_at_iat():
     """Test one subsetting case for BaseDistribution."""
     from skpro.distributions.normal import Normal
