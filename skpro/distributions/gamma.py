@@ -4,6 +4,7 @@
 import numpy as np
 import pandas as pd
 from scipy.integrate import quad
+from scipy.special import gammaln
 from scipy.stats import gamma, rv_continuous
 
 from skpro.distributions.adapters.scipy import _ScipyAdapter
@@ -134,20 +135,16 @@ class Gamma(_ScipyAdapter):
     def _energy_self(self):
         r"""Energy of self, w.r.t. self.
 
-        Uses deterministic 1D quadrature:
-        \\mathbb{E}|X-Y| = 2 \\int_0^\\infty F(t)(1-F(t)) dt,
-        where F is the Gamma CDF.
+        Closed form, for shape :math:`\\alpha` and rate :math:`\\beta`:
+        :math:`\\mathbb{E}|X-Y| = \\frac{2 \\Gamma(\\alpha + 1/2)}
+        {\\beta \\sqrt{\\pi} \\Gamma(\\alpha)}`.
         """
         alpha = self._bc_params["alpha"]
         beta = self._bc_params["beta"]
 
-        def self_energy_cell(a, b):
-            cdf = lambda t: gamma.cdf(t, a=a, scale=1 / b)  # noqa: E731
-            integral, _ = quad(lambda t: cdf(t) * (1 - cdf(t)), 0, np.inf, limit=200)
-            return 2 * integral
-
-        vec_energy = np.vectorize(self_energy_cell)
-        energy_arr = vec_energy(alpha, beta)
+        energy_arr = (
+            2 / (beta * np.sqrt(np.pi)) * np.exp(gammaln(alpha + 0.5) - gammaln(alpha))
+        )
         if np.ndim(energy_arr) > 1:
             energy_arr = energy_arr.sum(axis=1)
         return energy_arr
