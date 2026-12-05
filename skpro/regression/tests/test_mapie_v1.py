@@ -129,3 +129,37 @@ def test_mapie_v1_fit_predict(estimator_class):
         lower = y_pred_int[("target", cov, "lower")]
         upper = y_pred_int[("target", cov, "upper")]
         assert (lower <= upper).all()
+
+
+@pytest.mark.skipif(
+    not run_test_for_class(MAPIE_REGRESSORS),
+    reason="run test only if tested object has changed",
+)
+@pytest.mark.parametrize(
+    "cls",
+    [
+        MapieSplitConformalRegressor,
+        MapieCrossConformalRegressor,
+        MapieJackknifeAfterBootstrapRegressor,
+    ],
+)
+def test_mapie_v1_predict_one_row(cls):
+    """Test that interval-based predictions work for a single row, see #1318."""
+    X, y = make_regression(n_samples=100, n_features=5, noise=0.1, random_state=42)
+    X = pd.DataFrame(X, columns=[f"col_{i}" for i in range(5)])
+    y = pd.DataFrame(y, columns=["target"])
+
+    est = cls(estimator=LinearRegression(), random_state=42).fit(X, y)
+    X1 = X.iloc[[7]]
+
+    y_pred_int = est.predict_interval(X1, coverage=[0.8, 0.9])
+    assert y_pred_int.shape == (1, 4)
+    assert y_pred_int.index.equals(X1.index)
+
+    # a single row must give the same interval as that row within a larger X
+    y_pred_int_many = est.predict_interval(X.iloc[5:10], coverage=[0.8, 0.9])
+    pd.testing.assert_frame_equal(y_pred_int, y_pred_int_many.loc[X1.index])
+
+    assert est.predict_quantiles(X1, alpha=[0.1, 0.9]).shape == (1, 2)
+    assert est.predict_var(X1).shape == (1, 1)
+    assert est.predict_proba(X1).shape == (1, 1)
