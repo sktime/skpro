@@ -3,7 +3,7 @@
 
 import numpy as np
 import pandas as pd
-from scipy.special import betainc, betaincinv, betaln, loggamma
+from scipy.special import betainc, betaincc, betaincinv, betaln, loggamma
 from scipy.stats import t as student_t
 
 from skpro.distributions.base import BaseDistribution
@@ -254,21 +254,35 @@ class TDistribution(BaseDistribution):
         # central probability P(|X - mu| <= |x - mu|)
         central = betainc(0.5, df / 2, zc)
         # one-sided tail probability P(X > mu + |x - mu|), evaluated
-        # without cancellation in both regimes, using
-        # I_z(a, b) = 1 - I_{1-z}(b, a): near the median, the tail is
-        # obtained from the central probability, as 0.5 * (1 - central).
-        # This is only safe while 1 - central stays representable:
-        # for large df, the tail is already tiny at x**2 close to df,
-        # well inside the zc < z regime, and there central rounds to
-        # exactly 1, which would collapse the tail to exactly 0.
-        # Wherever the tail is that small, it is therefore evaluated
-        # directly, as 0.5 * I_z(df/2, 0.5), which stays accurate
-        # relative to the tail, down to the smallest representable
-        # values.
+        # without cancellation in each regime, using
+        # I_z(a, b) = 1 - I_{1-z}(b, a):
+        # near the median (zc <= z, central not close to 1), the tail
+        # is obtained from the central probability, as
+        # 0.5 * (1 - central). This is only safe while 1 - central
+        # stays representable: for large df, the tail is already tiny
+        # at x**2 close to df, well inside the zc < z regime, and
+        # there central rounds to exactly 1, which would collapse
+        # the tail to exactly 0.
+        # Wherever the tail is that small, it is evaluated from zc
+        # via the complementary incomplete beta function, as
+        # 0.5 * betaincc(0.5, df/2, zc), which computes 1 - central
+        # directly, without forming it by subtraction. Evaluating at
+        # z instead breaks down in this regime for very large df:
+        # z rounds to exactly 1 once df + x**2 swallows x**2, and is
+        # coarsely quantized well before that, while zc retains full
+        # precision. The complementary evaluation stays accurate
+        # relative to the tail in both cases.
+        # In the far tail (zc > z), the tail is evaluated directly,
+        # as 0.5 * I_z(df/2, 0.5), which stays accurate relative to
+        # the tail, down to the smallest representable values.
         tail = np.where(
             (zc <= z) & (central <= 1 - 1e-7),
             0.5 * (1 - central),
-            0.5 * betainc(df / 2, 0.5, z),
+            np.where(
+                zc <= z,
+                0.5 * betaincc(0.5, df / 2, zc),
+                0.5 * betainc(df / 2, 0.5, z),
+            ),
         )
         cdf_arr = np.where(x_ >= 0, 1 - tail, tail)
         return cdf_arr

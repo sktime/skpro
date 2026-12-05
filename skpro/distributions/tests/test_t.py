@@ -254,6 +254,80 @@ def test_t_cdf_accurate_and_monotone_below_sqrt_df(df):
     not run_test_module_changed("skpro.distributions"),
     reason="run only if skpro.distributions has been changed",
 )
+@pytest.mark.parametrize(
+    "df, x",
+    [
+        (1e15, -6.0),
+        (1e15, -8.0),
+        (1e16, -6.0),
+        (1e16, -8.0),
+        (1e17, -6.0),
+        (1e17, -8.0),
+        (1e18, -6.0),
+        (1e18, -8.0),
+        (1e20, -6.0),
+        (1e20, -8.0),
+        (1e20, -10.0),
+        (1e308, -6.0),
+    ],
+)
+def test_t_cdf_huge_df_tail_precision(df, x):
+    """cdf is accurate in the tail for huge df, where z rounds to 1.
+
+    Regression test for #1321: for df of about 1e15 and above, the
+    tail at moderate |x| is already too small to be formed from the
+    central probability, and evaluating the incomplete beta function
+    at z = df / (df + x**2) breaks down as well - z is coarsely
+    quantized near 1, and rounds to exactly 1 once df + x**2
+    swallows x**2, which returned a cdf of exactly 0.5, e.g.,
+    0.5 instead of 9.9e-10 for df = 1e20, x = -6.
+    The tail must be evaluated from the complementary argument
+    zc = x**2 / (df + x**2), which retains full precision.
+    """
+    d = TDistribution(mu=0, sigma=1, df=df)
+    # atol=0 is set explicitly: the assertions must bind purely
+    # through rtol - an implementation returning 0.5 has to fail them
+    np.testing.assert_allclose(
+        float(d.cdf(x)), student_t.cdf(x, df), rtol=1e-9, atol=0
+    )
+    # independent check against the normal limit, which the
+    # t-distribution approaches for these df
+    np.testing.assert_allclose(float(d.cdf(x)), norm.cdf(x), rtol=1e-9, atol=0)
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+@pytest.mark.parametrize("df", [1e17, 1e20])
+def test_t_cdf_huge_df_monotone_and_upper_tail(df):
+    """cdf is monotone for huge df, without a plateau at 0.5.
+
+    Companion to test_t_cdf_huge_df_tail_precision, covering the
+    upper tail and the regime in which z = df / (df + x**2)
+    rounds to exactly 1.
+    """
+    d = TDistribution(mu=0, sigma=1, df=df)
+    xs = np.unique(
+        np.concatenate([np.linspace(-10, 10, 401), [-8.0, -6.0, 6.0, 8.0]])
+    )
+    vals = np.array([float(d.cdf(float(x))) for x in xs])
+    assert np.all(np.diff(vals) >= 0)
+    # upper tail at x = 6, recovered from the cdf - recovering it by
+    # subtraction from 1 limits the attainable relative accuracy
+    # to about 1e-7 at a tail of 1e-9, so rtol is set accordingly
+    np.testing.assert_allclose(
+        1 - float(d.cdf(6.0)), student_t.sf(6.0, df), rtol=1e-6, atol=0
+    )
+    np.testing.assert_allclose(
+        float(d.cdf(8.0)), student_t.cdf(8.0, df), rtol=0, atol=1e-12
+    )
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
 def test_t_cdf_far_negative_tail_cauchy_closed_form():
     """Far negative Cauchy tail agrees with the closed form 1 / (pi * |x|)."""
     d = TDistribution(mu=0, sigma=1, df=1)
