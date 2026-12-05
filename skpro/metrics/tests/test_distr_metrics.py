@@ -5,7 +5,7 @@ import pytest
 from skbase.testing import QuickTester
 
 from skpro.distributions import Normal
-from skpro.metrics import SquaredDistrLoss
+from skpro.metrics import AUCalibration, SquaredDistrLoss
 from skpro.tests.test_all_estimators import BaseFixtureGenerator, PackageConfig
 
 TEST_DISTS = [Normal]
@@ -123,3 +123,21 @@ def test_squared_distr_loss_multivariate():
     assert isinstance(result, pd.DataFrame)
     assert list(result.columns) == ["density"]
     assert result.shape == (2, 1)
+
+
+def test_aucalibration_uses_cdf_values():
+    """Test that AUCalibration uses the cdf values of y_true, not only their ranks."""
+    from scipy.stats import norm
+
+    cdf_vals = np.array([0.1, 0.4, 0.3, 0.9])
+    y_true = pd.DataFrame(norm.ppf(cdf_vals), columns=["y"])
+    y_pred = Normal(mu=np.zeros((4, 1)), sigma=1, columns=["y"])
+
+    metric = AUCalibration()
+
+    by_index = metric.evaluate_by_index(y_true, y_pred)
+    np.testing.assert_allclose(by_index.values.ravel(), [0.15, 0.35, 0.2, 0.1])
+    np.testing.assert_allclose(metric(y_true, y_pred), 0.2)
+
+    y_true_sorted = y_true.sort_values("y").reset_index(drop=True)
+    np.testing.assert_allclose(metric(y_true_sorted, y_pred), 0.2)
