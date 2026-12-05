@@ -1,14 +1,24 @@
 """Tests for the Student's t-distribution."""
 # copyright: skpro developers, BSD-3-Clause License (see LICENSE file)
 
+import subprocess
+import sys
+import textwrap
+
 import numpy as np
 import pytest
+import scipy.special
 from scipy.integrate import quad
 from scipy.stats import norm
 from scipy.stats import t as student_t
 
 from skpro.distributions.t import TDistribution
 from skpro.tests.test_switch import run_test_module_changed
+
+# betaincc exists only since scipy 1.12.0, while skpro allows
+# scipy >= 1.2.0 - the huge-df tail accuracy tests below are
+# only meaningful where it exists
+_HAS_BETAINCC = hasattr(scipy.special, "betaincc")
 
 
 def _energy_by_quadrature(mu, sigma, df, x=None):
@@ -254,6 +264,10 @@ def test_t_cdf_accurate_and_monotone_below_sqrt_df(df):
     not run_test_module_changed("skpro.distributions"),
     reason="run only if skpro.distributions has been changed",
 )
+@pytest.mark.skipif(
+    not _HAS_BETAINCC,
+    reason="huge-df tail accuracy requires scipy.special.betaincc (>= 1.12)",
+)
 @pytest.mark.parametrize(
     "df, x",
     [
@@ -299,6 +313,10 @@ def test_t_cdf_huge_df_tail_precision(df, x):
     not run_test_module_changed("skpro.distributions"),
     reason="run only if skpro.distributions has been changed",
 )
+@pytest.mark.skipif(
+    not _HAS_BETAINCC,
+    reason="huge-df tail accuracy requires scipy.special.betaincc (>= 1.12)",
+)
 @pytest.mark.parametrize("df", [1e17, 1e20])
 def test_t_cdf_huge_df_monotone_and_upper_tail(df):
     """cdf is monotone for huge df, without a plateau at 0.5.
@@ -322,6 +340,59 @@ def test_t_cdf_huge_df_monotone_and_upper_tail(df):
     np.testing.assert_allclose(
         float(d.cdf(8.0)), student_t.cdf(8.0, df), rtol=0, atol=1e-12
     )
+
+
+# Checked in a fresh interpreter by test_t_cdf_without_betaincc_fallback
+# below: betaincc is hidden from scipy.special, then the module is
+# imported and the cdf evaluated. The fallback must stay accurate in
+# the far tail and in the round-4 regime (df = 342), is looser (10%)
+# at df = 1e15, and at df = 1e20 it collapses to 0.5 - the
+# pre-betaincc behaviour - but must stay finite and in [0, 1].
+_NO_BETAINCC_CHECK = """
+    import numpy as np
+    import scipy.special as _sp
+
+    del _sp.betaincc
+    from skpro.distributions.t import TDistribution
+    from scipy.stats import t as _student_t
+
+    for df, x, rtol in [
+        (342, -15.0, 1e-9),
+        (342, -6.0, 1e-9),
+        (1, -1e12, 1e-9),
+        (5, -1e20, 1e-9),
+        (1e15, -6.0, 0.1),
+    ]:
+        got = float(TDistribution(mu=0, sigma=1, df=df).cdf(x))
+        ref = _student_t.cdf(x, df)
+        assert np.isfinite(got) and 0.0 <= got <= 1.0, (df, x, got)
+        assert abs(got - ref) <= rtol * ref, (df, x, got, ref)
+    got = float(TDistribution(mu=0, sigma=1, df=1e20).cdf(-6.0))
+    assert np.isfinite(got) and 0.0 <= got <= 1.0, got
+    print("FALLBACK_OK")
+    """
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+def test_t_cdf_without_betaincc_fallback():
+    """TDistribution imports and cdfs stay usable without betaincc.
+
+    Regression test for #1321: betaincc exists only since scipy 1.12.0,
+    while skpro allows scipy >= 1.2.0, so importing the module must not
+    fail on older scipy. Simulates the absence of betaincc in a fresh
+    interpreter and checks the fallback behaviour (see _NO_BETAINCC_CHECK).
+    """
+    proc = subprocess.run(
+        [sys.executable, "-c", textwrap.dedent(_NO_BETAINCC_CHECK)],
+        capture_output=True,
+        text=True,
+        timeout=180,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert "FALLBACK_OK" in proc.stdout
 
 
 @pytest.mark.skipif(

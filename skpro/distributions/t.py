@@ -3,8 +3,20 @@
 
 import numpy as np
 import pandas as pd
-from scipy.special import betainc, betaincc, betaincinv, betaln, loggamma
+from scipy.special import betainc, betaincinv, betaln, loggamma
 from scipy.stats import t as student_t
+
+try:
+    from scipy.special import betaincc
+except ImportError:  # scipy < 1.12: betaincc was added in scipy 1.12.0
+    # Fall back to the symmetry 1 - I_x(a, b) = I_{1-x}(b, a).
+    # This keeps the cdf accurate in the far tail, but loses the
+    # huge-df corner (df ≳ 1e15), where it degrades as the direct
+    # evaluation at z did before the betaincc fix - up to a
+    # collapse to 0.5 for df ≳ 1e17. The accurate betaincc path
+    # is used whenever it exists.
+    def betaincc(a, b, x):
+        return betainc(b, a, 1 - x)
 
 from skpro.distributions.base import BaseDistribution
 
