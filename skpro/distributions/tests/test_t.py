@@ -246,6 +246,14 @@ def test_t_cdf_accurate_and_monotone_below_sqrt_df(df):
         np.testing.assert_allclose(
             float(d.cdf(float(x))), student_t.cdf(x, df), rtol=1e-9
         )
+    # the literal boundary pair from the round-4 review: the branch
+    # switch sits between these two adjacent float64 inputs, and the
+    # old code returned ~1e-53 on the first and exactly 0 on the second
+    if df == 342:
+        for x in [-18.493242008906929, -18.493242008906925]:
+            np.testing.assert_allclose(
+                float(d.cdf(float(x))), student_t.cdf(x, df), rtol=1e-9
+            )
     # monotonicity on a dense grid spanning the regime boundary
     xs = np.sort(
         np.concatenate(
@@ -352,7 +360,11 @@ _NO_BETAINCC_CHECK = """
     import numpy as np
     import scipy.special as _sp
 
-    del _sp.betaincc
+    # guard: on scipy < 1.12 betaincc does not exist, and an
+    # unconditional del would raise AttributeError before the
+    # import under test is even attempted
+    if hasattr(_sp, "betaincc"):
+        del _sp.betaincc
     from skpro.distributions.t import TDistribution
     from scipy.stats import t as _student_t
 
