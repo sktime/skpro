@@ -29,6 +29,9 @@ class _LifelinesAdapter:
         "y_inner_mtype": "pd_DataFrame_Table",
         "C_inner_mtype": "pd_DataFrame_Table",
         "capability:multioutput": False,
+        # CI and test flags
+        # -----------------
+        "tests:vm": True,
     }
 
     # defines the name of the attribute containing the lifelines estimator
