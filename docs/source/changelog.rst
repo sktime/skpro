@@ -35,6 +35,7 @@ Enhancements
 * [ENH] add ``tests:vm`` tag to ``lifelines`` interfaced estimators (:pr:`1328`) :user:`fkiraly`
 * [ENH] tag registry upgrade - full tag documentation, ``user_facing`` field, ``env_marker`` tag (:pr:`1183`) :user:`adity1raut`
 * [ENH] add ``tests:specific`` mechanism for VM-based running of estimator specific tests (:pr:`1179`) :user:`adity1raut`
+* [ENH] Underestimate indicator and overestimate indicator for quantile prediction metrics (:pr:`1255`) :user:`fkiraly`
 * [ENH] for ``scikit-survival`` and ``lifelines`` 3rd party estimators, add private base classes to watched libraries to on-change tests (:pr:`1337`) :user:`fkiraly`
 
 Fixes
