@@ -130,12 +130,11 @@ class Overestimated(BaseProbaMetric):
         if y_true_np.ndim == 1:
             y_true_np = y_true_np.reshape(-1, 1)
         y_true_np = np.repeat(y_true_np, axis=1, repeats=len(alphas))
-        diff = y_true_np - alpha_preds_np
 
         if self.strict:
-            sign = (diff >= 0).astype(diff.dtype)
+            sign = (y_true_np >= alpha_preds_np).astype(y_true_np.dtype)
         else:
-            sign = (diff > 0).astype(diff.dtype)
+            sign = (y_true_np > alpha_preds_np).astype(y_true_np.dtype)
         loss = 1 - sign
 
         out_df = pd.DataFrame(loss, columns=alpha_preds.columns)
