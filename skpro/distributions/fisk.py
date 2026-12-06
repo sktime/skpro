@@ -16,7 +16,7 @@ class Fisk(_ScipyAdapter):
     and a shape parameter :math:`\beta`, such that the cumulative distribution
     function (CDF) is given by:
 
-    .. math:: F(x) = 1 - \left(1 + \frac{x}{\alpha}\right)^{-\beta}\right)^{-1}
+    .. math:: F(x) = \frac{1}{1 + \left(\frac{x}{\alpha}\right)^{-\beta}}, \quad x > 0
 
     Parameters
     ----------
@@ -45,6 +45,72 @@ class Fisk(_ScipyAdapter):
         "distr:measuretype": "continuous",
         "distr:paramtype": "parametric",
         "broadcast_init": "on",
+    }
+
+    # documentation hooks for formula injection
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x) = \frac{\beta}{\alpha}
+        \frac{\left(\frac{x}{\alpha}\right)^{\beta - 1}}
+        {\left(1 + \left(\frac{x}{\alpha}\right)^{\beta}\right)^2},
+        \quad x > 0
+    """,
+        #
+        "log_pdf": r"""
+    The log-density is given by:
+
+    .. math::
+        \log f(x) = \log \beta - \log \alpha
+        + (\beta - 1)(\log x - \log \alpha)
+        - 2 \log\left(1 + \left(\frac{x}{\alpha}\right)^{\beta}\right),
+        \quad x > 0
+
+    Outside the support, i.e. for :math:`x < 0`, the log-density is
+    :math:`-\infty`.
+    """,
+        #
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x) = \frac{1}{1 + \left(\frac{x}{\alpha}\right)^{-\beta}}
+        = \frac{\left(\frac{x}{\alpha}\right)^{\beta}}
+        {1 + \left(\frac{x}{\alpha}\right)^{\beta}},
+        \quad x > 0
+    """,
+        #
+        "ppf": r"""
+    The quantile function (inverse cdf) is:
+
+    .. math::
+        F^{-1}(p; \alpha, \beta) = \alpha
+        \left(\frac{p}{1 - p}\right)^{1 / \beta}
+    """,
+        #
+        "mean": r"""
+    The expected value is, for :math:`\beta > 1`:
+
+    .. math::
+        \mathbb{E}[X] = \alpha
+        \frac{\pi / \beta}{\sin(\pi / \beta)}
+
+    The mean is undefined for :math:`\beta \leq 1`.
+    """,
+        #
+        "var": r"""
+    The variance is, for :math:`\beta > 2`:
+
+    .. math::
+        \text{Var}(X) = \alpha^2 \left[
+        \frac{2\pi / \beta}{\sin(2\pi / \beta)}
+        - \left(\frac{\pi / \beta}{\sin(\pi / \beta)}\right)^2
+        \right]
+
+    The variance is undefined for :math:`\beta \leq 2`.
+    """,
     }
 
     def __init__(self, alpha=1, beta=1, index=None, columns=None):
