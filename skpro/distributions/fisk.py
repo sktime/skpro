@@ -16,7 +16,7 @@ class Fisk(_ScipyAdapter):
     and a shape parameter :math:`\beta`, such that the cumulative distribution
     function (CDF) is given by:
 
-    .. math:: F(x) = \frac{1}{1 + \left(\frac{x}{\alpha}\right)^{-\beta}}
+    .. math:: F(x) = \frac{1}{1 + \left(\frac{x}{\alpha}\right)^{-\beta}}, \quad x > 0
 
     Parameters
     ----------
@@ -65,7 +65,11 @@ class Fisk(_ScipyAdapter):
     .. math::
         \log f(x) = \log \beta - \log \alpha
         + (\beta - 1)(\log x - \log \alpha)
-        - 2 \log\left(1 + \left(\frac{x}{\alpha}\right)^{\beta}\right)
+        - 2 \log\left(1 + \left(\frac{x}{\alpha}\right)^{\beta}\right),
+        \quad x > 0
+
+    Outside the support, i.e. for :math:`x < 0`, the log-density is
+    :math:`-\infty`.
     """,
         #
         "cdf": r"""
