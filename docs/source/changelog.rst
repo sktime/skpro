@@ -79,6 +79,7 @@ Documentation
 * [DOC] add explicit formulae to docstrings of ``Gamma`` distribution (:pr:`1300`) :user:`pratham-vd`
 * [DOC] add explicit formulae to docstrings of ``Erlang`` distribution (:pr:`1320`) :user:`MohamedO6`
 * [DOC] add explicit formulae to docstrings of ``LogNormal``, ``Beta`` and ``Poisson`` distributions (:pr:`1275`) :user:`spearb0lt`
+* [DOC] remove phantom `bound` parameter from `CyclicBoosting` (:pr:`1288`) :user:`dylanpulver`
 * [DOC] add usage example to ``AFTLogNormal`` docstring (:pr:`1301`) :user:`anikethinge`
 * [DOC] add usage example to ``AFTWeibull`` docstring (:pr:`1302`) :user:`anikethinge`
 * [DOC] add explicit formulae to ``_formula_docs`` for ``Binomial``, ``NegativeBinomial`` and ``Skellam`` (:pr:`1329`) :user:`spearb0lt`
@@ -107,6 +108,7 @@ Contributors
 :user:`Ayushagrawal-cse`,
 :user:`bernalalexis-try`,
 :user:`cnYui`,
+:user:`dylanpulver`,
 :user:`fkiraly`,
 :user:`G26karthik`,
 :user:`havinash-007`,
