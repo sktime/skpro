@@ -57,17 +57,16 @@ class Overestimated(BaseProbaMetric):
 
     Examples
     --------
-    >>> import numpy as np
     >>> import pandas as pd
     >>> from skpro.metrics import Overestimated
-    >>> y_true = pd.Series([3, -0.5, 2, 7, 2])
+    >>> y_true = pd.DataFrame({"A": [3, -0.5, 2, 7, 2]})
     >>> y_pred = pd.DataFrame({
-    ...     ('Quantiles', 0.05): [1.25, 0, 1, 4, 0.625],
-    ...     ('Quantiles', 0.5): [2.5, 0, 2, 8, 1.25],
-    ...     ('Quantiles', 0.95): [3.75, 0, 3, 12, 1.875],
+    ...     ('A', 0.05): [1.25, 0, 1, 4, 0.625],
+    ...     ('A', 0.5): [2.5, 0, 2, 8, 1.25],
+    ...     ('A', 0.95): [3.75, 0, 3, 12, 1.875],
     ... })
-    >>> pl = Overestimated()
-    >>> pl(y_true, y_pred)  # doctest: +SKIP
+    >>> ql = Overestimated()
+    >>> ql(y_true, y_pred)  # doctest: +SKIP
     """  # noqa: E501
 
     _tags = {
@@ -130,15 +129,14 @@ class Overestimated(BaseProbaMetric):
         if y_true_np.ndim == 1:
             y_true_np = y_true_np.reshape(-1, 1)
 
-        if not isinstance(y_true, pd.DataFrame):
-            y_true_df = pd.DataFrame(y_true)
-        else:
-            y_true_df = y_true
+        colnames = y_pred.columns.get_level_values(0).unique()
+        y_true_df = pd.DataFrame(y_true, columns=colnames)
 
         # Match y_true columns to the variable names in y_pred
         y_true_indexer = y_true_df.columns.get_indexer(
-            alpha_preds.columns.get_level_values(0).unique()
+            y_pred.columns.get_level_values(0)
         )
+
         if np.any(y_true_indexer < 0):
             raise ValueError("Some variables in y_pred are missing from y_true")
 
