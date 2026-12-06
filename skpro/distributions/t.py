@@ -3,14 +3,17 @@
 
 import numpy as np
 import pandas as pd
-from scipy.special import betaincinv, betaln, gamma, hyp2f1, loggamma
+from scipy.special import betaln
+from scipy.stats import rv_continuous
 from scipy.stats import t as student_t
 
-from skpro.distributions.base import BaseDistribution
+from skpro.distributions.adapters.scipy import _ScipyAdapter
 
 
-class TDistribution(BaseDistribution):
+class TDistribution(_ScipyAdapter):
     """Student's t-distribution.
+
+    Most methods wrap ``scipy.stats.t``.
 
     Parameters
     ----------
@@ -121,161 +124,22 @@ class TDistribution(BaseDistribution):
 
         super().__init__(index=index, columns=columns)
 
-    def _mean(self):
-        """Return expected value of the distribution.
+    def _get_scipy_object(self) -> rv_continuous:
+        return student_t
 
-        Returns
-        -------
-        2D np.ndarray, same shape as ``self``
-            expected value of distribution (entry-wise)
-        """
-        mean_arr = self._bc_params["mu"]
+    def _get_scipy_param(self):
         df = self._bc_params["df"]
-
-        if self.ndim == 0:
-            if df <= 1:
-                return np.inf
-            return mean_arr
-
-        if (df <= 1).any():
-            mean_arr = mean_arr.astype(np.float32)
-            mean_arr[df <= 1] = np.inf
-        return mean_arr
+        mu = self._bc_params["mu"]
+        sigma = self._bc_params["sigma"]
+        return [], {"df": df, "loc": mu, "scale": sigma}
 
     def _var(self):
-        r"""Return element/entry-wise variance of the distribution.
-
-        Let :math:`X` be a random variable with the distribution of `self`.
-        Returns,
-
-        .. math::
-            \mathbb{V}[X] = \begin{cases}
-                \frac{\nu}{\nu - 2} & \text{if} \nu > 2, \\
-                \infty              & \text{if} \nu \le 2, \\
-            \begin{cases}
-
-        Where :math:`\nu` is the degrees of freedom of the t-distribution.
-
-        Returns
-        -------
-        pd.DataFrame with same rows, columns as `self`
-        variance of distribution (entry-wise)
-        """
-        sigma = self._bc_params["sigma"]
+        # scipy's t.var is nan for df <= 1, where the variance is
+        # undefined since the mean does not exist - skpro returns inf
+        # there, consistent with the infinite variance for 1 < df <= 2
+        var_arr = super()._var()
         df = self._bc_params["df"]
-        df_arr = df.astype(np.float32)
-
-        if self.ndim == 0:
-            if df <= 2:
-                return np.inf
-            return sigma**2 * df / (df - 2)
-
-        df_arr[df_arr <= 2] = np.inf
-        mask = (df_arr > 2) & (df_arr != np.inf)
-        df_arr[mask] = sigma[mask] ** 2 * df_arr[mask] / (df_arr[mask] - 2)
-        return df_arr
-
-    def _pdf(self, x):
-        """Probability density function.
-
-        Parameters
-        ----------
-        x : 2D np.ndarray, same shape as ``self``
-            values to evaluate the pdf at
-
-        Returns
-        -------
-        2D np.ndarray, same shape as ``self``
-            pdf values at the given points
-        """
-        df = self._bc_params["df"]
-        mu = self._bc_params["mu"]
-        sigma = self._bc_params["sigma"]
-
-        pdf_arr = gamma((df + 1) / 2)
-        pdf_arr = pdf_arr / (np.sqrt(np.pi * df) * gamma(df / 2))
-        pdf_arr = pdf_arr * (1 + ((x - mu) / sigma) ** 2 / df) ** (-(df + 1) / 2)
-        pdf_arr = pdf_arr / sigma
-        return pdf_arr
-
-    def _log_pdf(self, x):
-        """Logarithmic probability density function.
-
-        Parameters
-        ----------
-        x : 2D np.ndarray, same shape as ``self``
-            values to evaluate the pdf at
-
-        Returns
-        -------
-        2D np.ndarray, same shape as ``self``
-            log pdf values at the given points
-        """
-        df = self._bc_params["df"]
-        mu = self._bc_params["mu"]
-        sigma = self._bc_params["sigma"]
-
-        lpdf_arr = loggamma((df + 1) / 2)
-        lpdf_arr = lpdf_arr - 0.5 * np.log(df * np.pi)
-        lpdf_arr = lpdf_arr - loggamma(df / 2)
-        lpdf_arr = lpdf_arr - ((df + 1) / 2) * np.log(1 + ((x - mu) / sigma) ** 2 / df)
-        lpdf_arr = lpdf_arr - np.log(sigma)
-        return lpdf_arr
-
-    def _cdf(self, x):
-        """Cumulative distribution function.
-
-        Parameters
-        ----------
-        x : 2D np.ndarray, same shape as ``self``
-            values to evaluate the cdf at
-
-        Returns
-        -------
-        2D np.ndarray, same shape as ``self``
-            cdf values at the given points
-        """
-        df = self._bc_params["df"]
-        mu = self._bc_params["mu"]
-        sigma = self._bc_params["sigma"]
-
-        x_ = (x - mu) / sigma
-        cdf_arr = x_ * gamma((df + 1) / 2)
-        cdf_arr = cdf_arr * hyp2f1(0.5, (df + 1) / 2, 3 / 2, -(x_**2) / df)
-        cdf_arr = 0.5 + cdf_arr / (np.sqrt(np.pi * df) * gamma(df / 2))
-        return cdf_arr
-
-    def _ppf(self, p):
-        """Quantile function = percent point function = inverse cdf.
-
-        Parameters
-        ----------
-        p : 2D np.ndarray, same shape as ``self``
-            values to evaluate the ppf at
-
-        Returns
-        -------
-        2D np.ndarray, same shape as ``self``
-            ppf values at the given points
-        """
-        df = self._bc_params["df"]
-        mu = self._bc_params["mu"]
-        sigma = self._bc_params["sigma"]
-
-        ppf_arr = p.copy()
-        ppf_arr[p == 0.5] = 0.0
-        ppf_arr[p <= 0] = -np.inf
-        ppf_arr[p >= 1] = np.inf
-
-        mask1 = (p < 0.5) & (p > 0)
-        mask2 = (p < 1) & (p > 0.5)
-        ppf_arr[mask1] = 1 / betaincinv(0.5 * df[mask1], 0.5, 2 * ppf_arr[mask1])
-        ppf_arr[mask2] = 1 / betaincinv(0.5 * df[mask2], 0.5, 2 * (1 - ppf_arr[mask2]))
-        ppf_arr[mask1 | mask2] = np.sqrt(ppf_arr[mask1 | mask2] - 1)
-        ppf_arr[mask1 | mask2] = np.sqrt(df[mask1 | mask2]) * ppf_arr[mask1 | mask2]
-        ppf_arr[mask1] = -ppf_arr[mask1]
-        ppf_arr = sigma * ppf_arr + mu
-        return ppf_arr
+        return np.where(df <= 1, np.inf, var_arr)
 
     def _energy_self(self):
         r"""Energy of self, w.r.t. self.
