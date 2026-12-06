@@ -53,59 +53,59 @@ class Fisk(_ScipyAdapter):
     The probability density function is given by:
 
     .. math::
-        f(x) = \\frac{\\beta}{\\alpha}
-        \\frac{\\left(\\frac{x}{\\alpha}\\right)^{\\beta - 1}}
-        {\\left(1 + \\left(\\frac{x}{\\alpha}\\right)^{\\beta}\\right)^2},
-        \\quad x > 0
+        f(x) = \frac{\beta}{\alpha}
+        \frac{\left(\frac{x}{\alpha}\right)^{\beta - 1}}
+        {\left(1 + \left(\frac{x}{\alpha}\right)^{\beta}\right)^2},
+        \quad x > 0
     """,
         #
         "log_pdf": r"""
     The log-density is given by:
 
     .. math::
-        \\log f(x) = \\log \\beta - \\log \\alpha
-        + (\\beta - 1)(\\log x - \\log \\alpha)
-        - 2 \\log\\left(1 + \\left(\\frac{x}{\\alpha}\\right)^{\\beta}\\right)
+        \log f(x) = \log \beta - \log \alpha
+        + (\beta - 1)(\log x - \log \alpha)
+        - 2 \log\left(1 + \left(\frac{x}{\alpha}\right)^{\beta}\right)
     """,
         #
         "cdf": r"""
     The cumulative distribution function is given by:
 
     .. math::
-        F(x) = \\frac{1}{1 + \\left(\\frac{x}{\\alpha}\\right)^{-\\beta}}
-        = \\frac{\\left(\\frac{x}{\\alpha}\\right)^{\\beta}}
-        {1 + \\left(\\frac{x}{\\alpha}\\right)^{\\beta}},
-        \\quad x > 0
+        F(x) = \frac{1}{1 + \left(\frac{x}{\alpha}\right)^{-\beta}}
+        = \frac{\left(\frac{x}{\alpha}\right)^{\beta}}
+        {1 + \left(\frac{x}{\alpha}\right)^{\beta}},
+        \quad x > 0
     """,
         #
         "ppf": r"""
     The quantile function (inverse cdf) is:
 
     .. math::
-        F^{-1}(p; \\alpha, \\beta) = \\alpha
-        \\left(\\frac{p}{1 - p}\\right)^{1 / \\beta}
+        F^{-1}(p; \alpha, \beta) = \alpha
+        \left(\frac{p}{1 - p}\right)^{1 / \beta}
     """,
         #
         "mean": r"""
-    The expected value is, for :math:`\\beta > 1`:
+    The expected value is, for :math:`\beta > 1`:
 
     .. math::
-        \\mathbb{E}[X] = \\alpha
-        \\frac{\\pi / \\beta}{\\sin(\\pi / \\beta)}
+        \mathbb{E}[X] = \alpha
+        \frac{\pi / \beta}{\sin(\pi / \beta)}
 
-    The mean is undefined for :math:`\\beta \\leq 1`.
+    The mean is undefined for :math:`\beta \leq 1`.
     """,
         #
         "var": r"""
-    The variance is, for :math:`\\beta > 2`:
+    The variance is, for :math:`\beta > 2`:
 
     .. math::
-        \\text{Var}(X) = \\alpha^2 \\left[
-        \\frac{2\\pi / \\beta}{\\sin(2\\pi / \\beta)}
-        - \\left(\\frac{\\pi / \\beta}{\\sin(\\pi / \\beta)}\\right)^2
-        \\right]
+        \text{Var}(X) = \alpha^2 \left[
+        \frac{2\pi / \beta}{\sin(2\pi / \beta)}
+        - \left(\frac{\pi / \beta}{\sin(\pi / \beta)}\right)^2
+        \right]
 
-    The variance is undefined for :math:`\\beta \\leq 2`.
+    The variance is undefined for :math:`\beta \leq 2`.
     """,
     }
 
