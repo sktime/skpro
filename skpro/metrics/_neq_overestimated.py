@@ -133,9 +133,9 @@ class Overestimated(BaseProbaMetric):
         diff = y_true_np - alpha_preds_np
 
         if self.strict:
-            sign = (diff > 0).astype(diff.dtype)
-        else:
             sign = (diff >= 0).astype(diff.dtype)
+        else:
+            sign = (diff > 0).astype(diff.dtype)
         loss = 1 - sign
 
         out_df = pd.DataFrame(loss, columns=alpha_preds.columns)
