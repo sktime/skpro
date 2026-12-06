@@ -71,7 +71,7 @@ class CoxPH(BaseSurvReg):
     >>> C = pd.DataFrame({"duration": (event_time > censor_time).astype(int)})
     >>> model = CoxPH(method="lpl", ties="breslow")
     >>> model.fit(X, y, C=C)
-    CoxPH(method='lpl', ties='breslow')
+    CoxPH()
     >>> len(model.results_.params) == X.shape[1]
     True
     >>> y_pred = model.predict(X.iloc[:5])
