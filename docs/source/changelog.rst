@@ -56,6 +56,7 @@ Fixes
 * [BUG] fix ``AUCalibration`` comparing cdf ranks to row positions instead of cdf values to ranks (:pr:`1283`) :user:`SajalDevX`
 * [BUG] fix ``test_unhooked_clean_fallback`` and ``test_placeholder_removal_universal`` never failing (:pr:`1331`) :user:`pratham-vd`
 * [BUG] fix incorrect argument in ``GAMRegressor`` tests (:pr:`1336`) :user:`fkiraly`
+* [BUG] fix ``lifelines`` adapter ``predict_proba`` failing on read-only survival function under ``pandas 3`` (:pr:`1317`) :user:`pratham-vd`
 
 Documentation
 ~~~~~~~~~~~~~
