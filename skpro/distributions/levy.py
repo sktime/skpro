@@ -40,6 +40,51 @@ class Levy(_ScipyAdapter):
         "broadcast_init": "on",
     }
 
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x) = \sqrt{\frac{c}{2\pi}}
+        \frac{e^{-c / (2(x - \mu))}}{(x - \mu)^{3/2}},
+        \quad x > \mu
+
+    where :math:`\mu` is ``mu`` and :math:`c` is ``scale``.
+    """,
+        #
+        "log_pdf": r"""
+    The log-density is given by:
+
+    .. math::
+        \log f(x) = \frac{1}{2} \log\left(\frac{c}{2\pi}\right)
+        - \frac{c}{2(x - \mu)} - \frac{3}{2} \log(x - \mu),
+        \quad x > \mu
+    """,
+        #
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x) = \operatorname{erfc}
+        \left(\sqrt{\frac{c}{2(x - \mu)}}\right),
+        \quad x > \mu
+
+    where :math:`\operatorname{erfc}` is the complementary
+    error function.
+    """,
+        #
+        "ppf": r"""
+    The quantile function (inverse cdf) is:
+
+    .. math::
+        F^{-1}(p; \mu, c) = \mu
+        + \frac{c}{2 \left[\operatorname{erfc}^{-1}(p)\right]^2}
+
+    where :math:`\operatorname{erfc}^{-1}` is the inverse
+    complementary error function.
+    """,
+    }
+
     def __init__(self, mu=0.0, scale=1.0, index=None, columns=None):
         self.mu = mu
         self.scale = scale

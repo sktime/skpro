@@ -95,7 +95,7 @@ class LogGamma(_ScipyAdapter):
         n_rows = 1 if self.index is None else len(self.index)
         result = np.asarray(result).reshape(-1)
         if result.shape[0] != n_rows:
-            result = result.reshape(n_rows, -1).mean(axis=1)
+            result = result.reshape(n_rows, -1).sum(axis=1)
         if self.index is None and n_rows == 1:
             return result.item()
         return result
@@ -131,7 +131,7 @@ class LogGamma(_ScipyAdapter):
         n_rows = 1 if self.index is None else len(self.index)
         result = np.asarray(result).reshape(-1)
         if result.shape[0] != n_rows:
-            result = result.reshape(n_rows, -1).mean(axis=1)
+            result = result.reshape(n_rows, -1).sum(axis=1)
         if self.index is None and n_rows == 1:
             return result.item()
         return result
