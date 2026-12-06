@@ -1,5 +1,5 @@
 # copyright: skpro developers, BSD-3-Clause License (see LICENSE file)
-"""Exponential probability distribution."""
+"""Gamma probability distribution."""
 
 import numpy as np
 import pandas as pd
@@ -17,10 +17,10 @@ class Gamma(_ScipyAdapter):
     The Gamma Distribution is parameterized by shape :math:`\alpha` and
     rate :math:`\beta`, such that the pdf is
 
-    .. math:: f(x) = \frac{x^{\alpha-1}\exp\left(-\beta x\right) \beta^{\alpha}}{\tau(\alpha)}
+    .. math:: f(x) = \frac{x^{\alpha-1}\exp\left(-\beta x\right) \beta^{\alpha}}{\Gamma(\alpha)}
 
-    where :math:`\tau(\alpha)` is the Gamma function.
-    For all positive integers, :math:`\tau(\alpha) = (\alpha-1)!`.
+    where :math:`\Gamma(\alpha)` is the Gamma function.
+    For all positive integers, :math:`\Gamma(\alpha) = (\alpha-1)!`.
 
     Parameters
     ----------
@@ -50,6 +50,69 @@ class Gamma(_ScipyAdapter):
         "distr:measuretype": "continuous",
         "distr:paramtype": "parametric",
         "broadcast_init": "on",
+    }
+
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x) = \frac{\beta^{\alpha} x^{\alpha - 1} e^{-\beta x}}{\Gamma(\alpha)},
+        \quad x > 0
+
+    where :math:`\alpha` is the shape ``alpha``, :math:`\beta` is the rate
+    ``beta``, and :math:`\Gamma` is the Gamma function.
+    """,
+        #
+        "log_pdf": r"""
+    The log-density is given by:
+
+    .. math::
+        \log f(x) = \alpha \log \beta + (\alpha - 1) \log x - \beta x
+        - \log \Gamma(\alpha)
+    """,
+        #
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x) = \frac{\gamma(\alpha, \beta x)}{\Gamma(\alpha)}, \quad x \geq 0
+
+    where :math:`\gamma` is the lower incomplete gamma function.
+    """,
+        #
+        "ppf": r"""
+    The quantile function (inverse cdf) is:
+
+    .. math::
+        F^{-1}(p) = \frac{1}{\beta} P^{-1}(\alpha, p)
+
+    where :math:`P^{-1}` is the inverse, in its second argument, of the
+    regularized lower incomplete gamma function
+    :math:`P(a, x) = \gamma(a, x) / \Gamma(a)`.
+    """,
+        #
+        "mean": r"""
+    The expected value is:
+
+    .. math::
+        \mathbb{E}[X] = \frac{\alpha}{\beta}
+    """,
+        #
+        "var": r"""
+    The variance is:
+
+    .. math::
+        \text{Var}(X) = \frac{\alpha}{\beta^2}
+    """,
+        #
+        "energy": r"""
+    The self-energy is:
+
+    .. math::
+        \mathbb{E}[|X - Y|] = \frac{2 \, \Gamma(\alpha + 1/2)}
+        {\sqrt{\pi} \, \beta \, \Gamma(\alpha)}
+    """,
     }
 
     def __init__(self, alpha, beta, index=None, columns=None):
