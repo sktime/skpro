@@ -129,7 +129,16 @@ class Overestimated(BaseProbaMetric):
         y_true_np = np.asarray(y_true)
         if y_true_np.ndim == 1:
             y_true_np = y_true_np.reshape(-1, 1)
-        y_true_np = np.repeat(y_true_np, axis=1, repeats=len(alphas))
+
+        # Match y_true columns to the variable names in y_pred
+        y_true_indexer = y_true.columns.get_indexer(
+            alpha_preds.columns.get_level_values(0).unique()
+        )
+        if np.any(y_true_indexer < 0):
+            raise ValueError("Some variables in y_pred are missing from y_true")
+
+        # Align y_true with the exact ordering of alpha_preds
+        y_true_np = y_true.to_numpy()[:, y_true_indexer]
 
         if self.strict:
             sign = (y_true_np >= alpha_preds_np).astype(y_true_np.dtype)
