@@ -31,6 +31,61 @@ class Binomial(_ScipyAdapter):
     >>> d = Binomial(n=[[10, 10], [20, 30], [40, 50]], p=0.5)
     """
 
+    _formula_docs = {
+        "pmf": r"""
+    For :math:`n` trials and success probability :math:`p`, the probability mass
+    function is
+
+    .. math::
+        \mathbb{P}(X = k) = \binom{n}{k} p^k (1 - p)^{n - k},
+        \quad k = 0, 1, \dots, n
+    """,
+        #
+        "log_pmf": r"""
+    For :math:`n` trials and success probability :math:`p`, the log-pmf is
+
+    .. math::
+        \log \mathbb{P}(X = k)
+        = \log \Gamma(n + 1) - \log \Gamma(k + 1) - \log \Gamma(n - k + 1)
+        + k \log(p) + (n - k) \log(1 - p)
+    """,
+        #
+        "cdf": r"""
+    For :math:`n` trials and success probability :math:`p`, the cumulative
+    distribution function is
+
+    .. math::
+        F(x) = \sum_{i=0}^{\lfloor x \rfloor} \binom{n}{i} p^i (1 - p)^{n - i}
+        = I_{1 - p}(n - \lfloor x \rfloor, \lfloor x \rfloor + 1),
+        \quad 0 \leq x < n
+
+    where :math:`I` is the regularized incomplete beta function.
+    Further, :math:`F(x) = 0` for :math:`x < 0` and :math:`F(x) = 1` for
+    :math:`x \geq n`.
+    """,
+        #
+        "ppf": r"""
+    The quantile function (inverse cdf) is:
+
+    .. math::
+        F^{-1}(q) = \min\{k \in \{0, 1, \dots, n\} : F(k) \geq q\}
+    """,
+        #
+        "mean": r"""
+    The expected value is:
+
+    .. math::
+        \mathbb{E}[X] = n p
+    """,
+        #
+        "var": r"""
+    The variance is:
+
+    .. math::
+        \text{Var}(X) = n p (1 - p)
+    """,
+    }
+
     _tags = {
         # packaging info
         # --------------
