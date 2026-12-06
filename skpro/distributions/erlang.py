@@ -48,6 +48,64 @@ class Erlang(_ScipyAdapter):
         "broadcast_init": "on",
     }
 
+    # documentation hooks for formula injection
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x) = \frac{\lambda^k x^{k - 1} e^{-\lambda x}}{(k - 1)!},
+        \quad x > 0
+
+    where :math:`k` is the shape ``k``, :math:`\lambda` is the rate
+    ``rate``, and :math:`(k - 1)! = \Gamma(k)`.
+    """,
+        #
+        "log_pdf": r"""
+    The log-density is given by:
+
+    .. math::
+        \log f(x) = k \log \lambda + (k - 1) \log x - \lambda x
+        - \log \Gamma(k)
+    """,
+        #
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x) = \frac{\gamma(k, \lambda x)}{\Gamma(k)}
+        = 1 - \sum_{n=0}^{k-1} \frac{e^{-\lambda x} (\lambda x)^n}{n!},
+        \quad x \geq 0
+
+    where :math:`\gamma` is the lower incomplete gamma function.
+    """,
+        #
+        "ppf": r"""
+    The quantile function (inverse cdf) is:
+
+    .. math::
+        F^{-1}(p) = \frac{1}{\lambda} P^{-1}(k, p)
+
+    where :math:`P^{-1}` is the inverse, in its second argument, of the
+    regularized lower incomplete gamma function
+    :math:`P(a, x) = \gamma(a, x) / \Gamma(a)`.
+    """,
+        #
+        "mean": r"""
+    The expected value is:
+
+    .. math::
+        \mathbb{E}[X] = \frac{k}{\lambda}
+    """,
+        #
+        "var": r"""
+    The variance is:
+
+    .. math::
+        \text{Var}(X) = \frac{k}{\lambda^2}
+    """,
+    }
+
     def __init__(self, rate, k=1, index=None, columns=None):
         self.rate = rate
         self.k = k
