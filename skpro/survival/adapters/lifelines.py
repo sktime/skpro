@@ -32,6 +32,7 @@ class _LifelinesAdapter:
         # CI and test flags
         # -----------------
         "tests:vm": True,
+        "tests:libs": ["skpro.survival.adapters.lifelines"],
     }
 
     # defines the name of the attribute containing the lifelines estimator
