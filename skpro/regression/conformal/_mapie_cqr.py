@@ -3,6 +3,8 @@
 
 __author__ = ["Omswastik-11", "vtaquet", "vincentblot28", "TMorzadec", "gmartinonQM"]
 
+from warnings import warn
+
 import numpy as np
 import pandas as pd
 from sklearn.model_selection import train_test_split
@@ -20,7 +22,10 @@ class MapieConformalizedQuantileRegressor(BaseProbaRegressor):
     Note: Unlike other conformal regressors, CQR requires the confidence level
     to be specified at training time because the quantile regressors are trained
     for specific quantiles. The `predict_interval` method will only return
-    valid intervals for the specified `confidence_level`.
+    valid intervals for the specified `confidence_level`: a request for any
+    other `coverage` returns the interval at `confidence_level`, with a warning.
+    `predict_var`, and methods that build on it, derive the variance from the
+    interval at `confidence_level`, assuming a symmetric, central interval.
 
     Parameters
     ----------
@@ -36,6 +41,25 @@ class MapieConformalizedQuantileRegressor(BaseProbaRegressor):
         of the dataset to include in the calibration set.
         If int, represents the absolute number of calibration samples.
     random_state : int, RandomState instance or None, default=None
+
+    Examples
+    --------
+    >>> from skpro.regression.conformal import MapieConformalizedQuantileRegressor
+    >>> from sklearn.ensemble import GradientBoostingRegressor
+    >>> from sklearn.datasets import load_diabetes
+    >>> from sklearn.model_selection import train_test_split
+    >>>
+    >>> X, y = load_diabetes(return_X_y=True, as_frame=True)
+    >>> X_train, X_test, y_train, y_test = train_test_split(X, y)
+    >>>
+    >>> quantile_est = GradientBoostingRegressor(loss="quantile", alpha=0.5)
+    >>> reg_proba = MapieConformalizedQuantileRegressor(
+    ...     quantile_est, confidence_level=0.9
+    ... )
+    >>> reg_proba.fit(X_train, y_train)
+    MapieConformalizedQuantileRegressor(...)
+    >>> y_pred = reg_proba.predict(X_test)
+    >>> y_pred_int = reg_proba.predict_interval(X_test, coverage=0.9)
     """
 
     _tags = {
@@ -97,8 +121,75 @@ class MapieConformalizedQuantileRegressor(BaseProbaRegressor):
         return pd.DataFrame(y_pred_np, index=X.index, columns=self._y_cols)
 
     def _predict_interval(self, X, coverage):
+        """Predict intervals for the trained confidence level.
+
+        CQR trains its quantile regressors for ``confidence_level`` at fit time,
+        so intervals at any other coverage cannot be produced. The interval at
+        ``confidence_level`` is returned for all requested coverages, and a
+        warning is raised if any requested coverage differs from it.
+
+        Parameters
+        ----------
+        X : pandas DataFrame, must have same columns as X in `fit`
+            data to predict labels for
+        coverage : guaranteed list of float of unique values
+            nominal coverage(s) of predictive interval(s)
+
+        Returns
+        -------
+        pred_int : pd.DataFrame
+            Column has multi-index: first level is variable name from ``y`` in fit,
+            second level coverage fractions for which intervals were computed,
+            in the same order as in input `coverage`.
+            Third level is string "lower" or "upper", for lower/upper interval end.
+            Row index is equal to row index of ``X``.
+            Entries are the bounds of the interval at ``confidence_level`` for
+            every requested coverage.
+        """
         X = prep_skl_df(X, copy_df=True)
+        if any(cov != self.confidence_level for cov in coverage):
+            warn(
+                f"Warning from {self.__class__.__name__}: "
+                f"intervals can only be produced at the confidence_level the "
+                f"regressor was fit with, {self.confidence_level}, but "
+                f"coverage {[float(cov) for cov in coverage]} was requested. "
+                f"The interval for "
+                f"confidence_level={self.confidence_level} is returned for all "
+                f"requested coverages. Construct the regressor with a different "
+                f"confidence_level to obtain intervals at other levels.",
+                UserWarning,
+            )
         return _predict_interval_cqr(self, X, coverage)
+
+    def _predict_var(self, X):
+        """Compute/return variance predictions.
+
+        Variance is derived from the interval at the trained ``confidence_level``,
+        assuming a symmetric, central interval: the implied standard deviation
+        is the interval width divided by ``2 * norm.ppf((1 + confidence_level) / 2)``.
+
+        This overrides the base class default, which would read the interval at
+        ``confidence_level`` as an inter-quartile range and inflate the variance
+        for any ``confidence_level`` other than 0.5.
+
+        Parameters
+        ----------
+        X : pandas DataFrame, must have same columns as X in `fit`
+            data to predict labels for
+
+        Returns
+        -------
+        pred_var : pd.DataFrame
+            Column names are exactly those of ``y`` passed in ``fit``.
+            Row index is equal to row index of ``X``.
+            Entries are variance prediction, for var in col index.
+        """
+        from scipy.stats import norm
+
+        pred_int = self._predict_interval(X, [self.confidence_level])
+        width = pred_int.iloc[:, 1] - pred_int.iloc[:, 0]
+        sd = width / (2 * norm.ppf((1 + self.confidence_level) / 2))
+        return pd.DataFrame(sd**2, index=X.index, columns=self._y_cols)
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):
@@ -136,7 +227,18 @@ class MapieConformalizedQuantileRegressor(BaseProbaRegressor):
             "test_size": 0.4,
             "random_state": 0,
         }
-        return [params1, params2, params3]
+        # confidence_level different from the 0.5 the base class and test
+        # scenarios request as coverage: exposes interval-variance consistency
+        # test_size >= 0.6 keeps at least 20 calibration rows for MAPIE
+        params4 = {
+            "estimator": GradientBoostingRegressor(
+                loss="quantile", alpha=0.5, n_estimators=50, random_state=0
+            ),
+            "confidence_level": 0.9,
+            "test_size": 0.7,
+            "random_state": 0,
+        }
+        return [params1, params2, params3, params4]
 
 
 def _predict_interval_cqr(self, X, coverage):
