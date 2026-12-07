@@ -87,9 +87,12 @@ class SPLL(BaseSurvDistrMetric):
             # then all uncensored, Delta = 0
             res = -y_pred.log_pdf(y_true)
         else:
-            cont_term = -y_pred.log_pdf(y_true) * (1 - C_true.to_numpy())
-            disc_term = -np.log(1 - y_pred.cdf(y_true)) * C_true.to_numpy()
-            res = cont_term + disc_term
+            censored = C_true.to_numpy().astype(bool)
+            cont_term = -y_pred.log_pdf(y_true)
+            disc_term = -np.log(1 - y_pred.cdf(y_true))
+            # select the term per entry; weighting both by 0 and 1 would turn
+            # an infinite unused term into nan via 0 * inf
+            res = cont_term.where(~censored, disc_term)
 
         if self.multivariate:
             return pd.DataFrame(res.mean(axis=1), columns=["SPLL"])
