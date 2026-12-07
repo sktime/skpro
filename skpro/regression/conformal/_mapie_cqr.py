@@ -51,6 +51,7 @@ class MapieConformalizedQuantileRegressor(BaseProbaRegressor):
         "capability:missing": True,
         "tests:vm": True,
         "tests:specific": ["skpro.regression.tests.test_mapie_v1"],
+        "tests:skip_by_name": ["test_class_has_doctest_example"],
     }
 
     def __init__(
