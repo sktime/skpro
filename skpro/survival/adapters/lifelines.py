@@ -29,6 +29,10 @@ class _LifelinesAdapter:
         "y_inner_mtype": "pd_DataFrame_Table",
         "C_inner_mtype": "pd_DataFrame_Table",
         "capability:multioutput": False,
+        # CI and test flags
+        # -----------------
+        "tests:vm": True,
+        "tests:libs": ["skpro.survival.adapters.lifelines"],
     }
 
     # defines the name of the attribute containing the lifelines estimator
@@ -174,7 +178,8 @@ class _LifelinesAdapter:
         times_val = np.repeat(times, repeats=len(X))
         times_df = pd.DataFrame(times_val, index=mi, columns=self._y_cols)
 
-        lifelines_survf_t = np.transpose(lifelines_survf.values)
+        # copy: _clip_surv edits the array in place
+        lifelines_survf_t = np.transpose(lifelines_survf.values).copy()
         _, lifelines_survf_t_diff, clipped = _clip_surv(lifelines_survf_t)
 
         if clipped:

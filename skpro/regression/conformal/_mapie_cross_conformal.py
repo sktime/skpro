@@ -45,7 +45,7 @@ class MapieCrossConformalRegressor(BaseProbaRegressor):
         "python_dependencies": ["MAPIE>=1.0"],
         "capability:missing": True,
         "tests:vm": True,
-        "tests:libs": ["skpro.regression.tests.test_mapie_v1"],
+        "tests:specific": ["skpro.regression.tests.test_mapie_v1"],
         "tests:skip_by_name": ["test_class_has_doctest_example"],
     }
 

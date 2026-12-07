@@ -16,6 +16,117 @@ For planned changes and upcoming releases, see roadmap in the
 `issue tracker <https://github.com/sktime/skpro/issues>`_.
 
 
+[2.16.1] - 2026-12-06
+=====================
+
+Feature, bugfix, documentation, and maintenance update. Python 3.10 End-of-life.
+
+Dependency changes
+~~~~~~~~~~~~~~~~~~
+
+* ``skpro`` now no longer supports ``Python 3.10``, after end-of-life.
+* ``skpro`` now supports ``pandas 3.1.X``.
+
+Enhancements
+~~~~~~~~~~~~
+
+* [ENH] skip doctest printout checks in Gumbel distribution doctests due to version inconsistency in printing (:pr:`1273`) :user:`fkiraly`
+* [ENH] stable ``Normal`` survival in upper tail via erfc (:pr:`1258`) :user:`Souravrajvi0`
+* [ENH] add ``tests:vm`` tag to ``lifelines`` interfaced estimators (:pr:`1328`) :user:`fkiraly`
+* [ENH] tag registry upgrade - full tag documentation, ``user_facing`` field, ``env_marker`` tag (:pr:`1183`) :user:`adity1raut`
+* [ENH] add ``tests:specific`` mechanism for VM-based running of estimator specific tests (:pr:`1179`) :user:`adity1raut`
+* [ENH] Underestimate indicator and overestimate indicator for quantile prediction metrics (:pr:`1255`) :user:`fkiraly`
+* [ENH] for ``scikit-survival`` and ``lifelines`` 3rd party estimators, add private base classes to watched libraries to on-change tests (:pr:`1337`) :user:`fkiraly`
+
+Fixes
+~~~~~
+
+* [BUG] fix ``predict_quantiles`` default from ``predict_interval`` mixing up variables for multioutput ``y`` (:pr:`1211`) :user:`VividhDesign`
+* [BUG] fix ``MeanScale.mean`` ignoring the scale parameter (:pr:`1188`) :user:`VividhDesign`
+* [BUG] Fix ``Pareto`` ``_pdf`` and ``_log_pdf`` returning nonzero values outside support (:pr:`968`) :user:`ANANYA542`
+* [BUG] Fix ``ZeroInflated`` capability tags filtering and add ``pdf`` capabilities (:pr:`1244`) :user:`Aadrit555`
+* [BUG] fix scalar ``Mixture`` ignoring weights in ``mean``, ``var``, ``pdf`` and ``cdf`` (:pr:`1193`) :user:`VividhDesign`
+* [BUG] fix ``sksurv`` (``scikit-survival``) adapter failures for newer ``scikit-survival`` versions (:pr:`1226`) :user:`Mr-Neutr0n`
+* [BUG] fix ``TDistribution`` energy for ``df <= 1`` and for small scale (:pr:`1230`) :user:`G26karthik`
+* [BUG] prevent generic ppf fallback from hanging on invalid probabilities (:pr:`1236`) :user:`Sneha72893`
+* [BUG] fix variable order in default ``_predict_quantiles`` from ``_predict_interval`` (:pr:`1213`) :user:`bernalalexis-try`
+* [BUG] fix ``_approx_derivative`` missing division by step size (:pr:`1200`) :user:`havinash-007`
+* [BUG] fix ``InverseGamma``, ``InverseGaussian``, ``LogGamma`` and ``TruncatedNormal`` energy averaging instead of summing over columns (:pr:`1272`) :user:`WeiLiuu`
+* [BUG] fix ``NormalMixture`` energy to use the component means (:pr:`1209`) :user:`Mudassiruddin7`
+* [BUG] fix ``AFTLogNormal`` passing exponentiated ``mu`` to ``LogNormal`` (:pr:`1293`) :user:`sshivanshg`
+* [BUG] fix ``AUCalibration`` comparing cdf ranks to row positions instead of cdf values to ranks (:pr:`1283`) :user:`SajalDevX`
+* [BUG] fix ``test_unhooked_clean_fallback`` and ``test_placeholder_removal_universal`` never failing (:pr:`1331`) :user:`pratham-vd`
+* [BUG] fix incorrect argument in ``GAMRegressor`` tests (:pr:`1336`) :user:`fkiraly`
+* [BUG] fix ``lifelines`` adapter ``predict_proba`` failing on read-only survival function under ``pandas 3`` (:pr:`1317`) :user:`pratham-vd`
+
+Documentation
+~~~~~~~~~~~~~
+
+* [DOC] add usage example to SPLL survival metric docstring (:pr:`1182`) :user:`cnYui`
+* [DOC] improve formatting of metrics docstring for ``multioutput`` output parameter (:pr:`1264`) :user:`fkiraly`
+* [DOC] remove broken Hadlock dissertation links in QPD; replace by literature reference (:pr:`1267`) :user:`fkiraly`
+* [DOC] add explicit formulae to docstrings of ``Triangular`` distribution (:pr:`1144`) :user:`adity1raut`
+* [DOC] add usage example to ``ConcordanceHarrell`` docstring (:pr:`1177`) :user:`SajalDevX`
+* [DOC] explicit formula docs for TDistribution (#1120) (:pr:`1227`) :user:`AliaaNasser7`
+* [DOC] add usage example to AUCalibration docstring (:pr:`1175`) :user:`cnYui`
+* [DOC] add explicit formulae to docstrings of TruncatedPareto distribution (:pr:`1174`) :user:`AliaaNasser7`
+* [DOC] usage example in ``GLMRegressor`` docstring (:pr:`1157`) :user:`cnYui`
+* [DOC] Add docstring examples to some regression estimators (:pr:`1140`) :user:`Ayushagrawal-cse`
+* [DOC] add usage examples to OnlineRefit and OnlineRefitEveryN docstrings (:pr:`1148`) :user:`cnYui`
+* [DOC] add usage examples to ``ConditionUncensored`` and ``FitUncensored`` (:pr:`1198`) :user:`spearb0lt`
+* [DOC] add explicit formulae to docstrings of Delta distribution (:pr:`1197`) :user:`AliaaNasser7`
+* [DOC] usage example in ``LinearizedLogLoss`` docstring (:pr:`1176`) :user:`cnYui`
+* [DOC] add explicit formulae to docstrings of ``ChiSquared`` distribution (:pr:`1206`) :user:`spearb0lt`
+* [DOC] add explicit formulae to docstrings of ``Gamma`` distribution (:pr:`1300`) :user:`pratham-vd`
+* [DOC] add explicit formulae to docstrings of ``Erlang`` distribution (:pr:`1320`) :user:`MohamedO6`
+* [DOC] add explicit formulae to docstrings of ``LogNormal``, ``Beta`` and ``Poisson`` distributions (:pr:`1275`) :user:`spearb0lt`
+* [DOC] remove phantom `bound` parameter from `CyclicBoosting` (:pr:`1288`) :user:`dylanpulver`
+* [DOC] add usage example to ``AFTLogNormal`` docstring (:pr:`1301`) :user:`anikethinge`
+* [DOC] add usage example to ``AFTWeibull`` docstring (:pr:`1302`) :user:`anikethinge`
+* [DOC] add explicit formulae to ``_formula_docs`` for ``Binomial``, ``NegativeBinomial`` and ``Skellam`` (:pr:`1329`) :user:`spearb0lt`
+* [DOC] add explicit formulae to docstrings of ``Levy`` distribution (:pr:`1333`) :user:`MohamedO6`
+* [DOC] add usage example to ``CoxPH`` docstring (:pr:`1306`) :user:`anikethinge`
+
+Maintenance
+~~~~~~~~~~~
+
+* [MNT] [Dependabot](deps-dev): Update ``polars`` requirement from ``<1.45.0`` to ``<2.1.0`` (:pr:`1210`) :user:`dependabot[bot]`
+* [MNT] raise ``pandas`` bound to ``pandas<3.2.0`` (:pr:`1261`) :user:`fkiraly`
+* [MNT] remove support for python 3.10 after end-of-life (:pr:`1262`) :user:`fkiraly`
+* [MNT] raise ``polars`` soft dependency bound to ``polars<2.2.0`` (:pr:`1263`) :user:`fkiraly`
+* [MNT] raise ``polars`` soft dependency bound to ``polars<2.3.0`` (:pr:`1265`) :user:`fkiraly`
+* [MNT] [Dependabot](deps-dev): Update ``sphinx-design`` requirement from ``<0.7.0`` to ``<0.9.0`` (:pr:`1266`) :user:`dependabot[bot]`
+* [MNT] skip linkcheck artifact upload on ``pull_request`` runs (:pr:`1286`) :user:`Me-Priyank`
+
+Contributors
+~~~~~~~~~~~~
+
+:user:`Aadrit555`,
+:user:`adity1raut`,
+:user:`AliaaNasser7`,
+:user:`ANANYA542`,
+:user:`anikethinge`,
+:user:`Ayushagrawal-cse`,
+:user:`bernalalexis-try`,
+:user:`cnYui`,
+:user:`dylanpulver`,
+:user:`fkiraly`,
+:user:`G26karthik`,
+:user:`havinash-007`,
+:user:`Me-Priyank`,
+:user:`MohamedO6`,
+:user:`Mr-Neutr0n`,
+:user:`Mudassiruddin7`,
+:user:`pratham-vd`,
+:user:`SajalDevX`,
+:user:`Sneha72893`,
+:user:`Souravrajvi0`,
+:user:`spearb0lt`,
+:user:`sshivanshg`,
+:user:`VividhDesign`,
+:user:`WeiLiuu`
+
+
 [2.16.0] - 2026-09-27
 =====================
 
