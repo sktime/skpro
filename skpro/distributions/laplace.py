@@ -231,10 +231,8 @@ class Laplace(BaseDistribution):
         mu = self._bc_params["mu"]
         sc = self._bc_params["scale"]
 
-        sgn_arr = np.sign(x - mu)
-        exp_arr = np.exp(-np.abs((x - mu) / sc))
-        cdf_arr = 0.5 + 0.5 * sgn_arr * (1 - exp_arr)
-        return cdf_arr
+        tail = 0.5 * np.exp(-np.abs((x - mu) / sc))
+        return np.where(x <= mu, tail, 1 - tail)
 
     def _ppf(self, p):
         """Quantile function = percent point function = inverse cdf.
@@ -252,9 +250,8 @@ class Laplace(BaseDistribution):
         mu = self._bc_params["mu"]
         sc = self._bc_params["scale"]
 
-        sgn_arr = np.sign(p - 0.5)
-        icdf_arr = mu - sc * sgn_arr * np.log(1 - 2 * np.abs(p - 0.5))
-        return icdf_arr
+        tail_probability = np.minimum(p, 1 - p)
+        return mu - sc * np.sign(p - 0.5) * np.log(2 * tail_probability)
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):
