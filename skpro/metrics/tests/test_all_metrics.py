@@ -43,32 +43,75 @@ def _test_data():
     return reg, reg2, X_test, y_test
 
 
-def _set_score_params(metric, multi_scores):
+def _score_values(pred_format, multi_scores):
+    """Quantile alphas or interval coverages used to build ``y_pred``.
+
+    ``multi_scores`` gives more than one quantile or interval, for the metrics
+    that support it.
+    """
+    if pred_format == "pred_quantiles":
+        return [0.05, 0.5, 0.95] if multi_scores else [0.5]
+    if pred_format == "pred_interval":
+        return [0.7, 0.8, 0.9, 0.99] if multi_scores else 0.9
+    raise ValueError(f"unknown pred_format: {pred_format}")
+
+
+def _set_score_params(metric, multi_scores, pred_format=None):
     """Set the quantile or interval parameters the metric is evaluated at.
 
     ``multi_scores`` gives more than one quantile or interval, for the metrics
     that support it. Metrics that take no such parameter are returned unchanged.
+
+    ``pred_format`` is the format ``y_pred`` is built in. If it differs from
+    the metric's native ``scitype:y_pred`` tag, the parameters are set to
+    values compatible with that format: for a quantile metric evaluated on
+    interval predictions, the ``alpha`` values implied by the interval
+    coverages; for an interval metric evaluated on quantile predictions,
+    the ``coverage`` values implied by the quantile alphas.
     """
+    if pred_format is None:
+        pred_format = metric.get_tag("scitype:y_pred")
+
     params = {}
     if "alpha" in metric.get_params():
-        params["alpha"] = [0.05, 0.5, 0.95] if multi_scores else [0.5]
+        if pred_format == "pred_interval":
+            coverages = _score_values("pred_interval", multi_scores)
+            if not isinstance(coverages, list):
+                coverages = [coverages]
+            params["alpha"] = sorted(
+                {0.5 - 0.5 * c for c in coverages} | {0.5 + 0.5 * c for c in coverages}
+            )
+        else:
+            params["alpha"] = _score_values("pred_quantiles", multi_scores)
     if "coverage" in metric.get_params():
-        params["coverage"] = [0.7, 0.8, 0.9, 0.99] if multi_scores else 0.9
+        if pred_format == "pred_quantiles":
+            alphas = _score_values("pred_quantiles", multi_scores)
+            coverages = sorted({2 * abs(0.5 - a) for a in alphas} - {0.0})
+            params["coverage"] = coverages if coverages else None
+        else:
+            params["coverage"] = _score_values("pred_interval", multi_scores)
     if not params:
         return metric
     return metric.clone().set_params(**params)
 
 
-def _make_y_pred(metric, multivariate, multi_scores):
+def _make_y_pred(metric, multivariate, multi_scores, pred_format=None):
     """Build ``y_true`` and ``y_pred`` of the kind the metric expects.
 
     ``multivariate`` gives predictions on two variables, ``multi_scores`` gives
     more than one quantile or interval, for the metrics that support it.
+
+    ``pred_format`` is the format of ``y_pred`` to build, one of
+    ``"pred_quantiles"``, ``"pred_interval"`` or ``"pred_proba"``.
+    If None, the format named by the metric's ``scitype:y_pred`` tag is used.
+    Passing a format different from the metric's native tag exercises the
+    cross-format conversion in ``BaseProbaMetric._check_ys``.
     """
     reg, reg2, X_test, y_test = _test_data()
-    scitype = metric.get_tag("scitype:y_pred")
+    if pred_format is None:
+        pred_format = metric.get_tag("scitype:y_pred")
 
-    if scitype == "pred_proba":  # distribution predictions
+    if pred_format == "pred_proba":  # distribution predictions
         cols = ["y"] if not multivariate else ["y", "foo"]
         n = len(y_test)
         mu = pd.DataFrame(
@@ -77,8 +120,8 @@ def _make_y_pred(metric, multivariate, multi_scores):
         y_pred = Normal(mu=mu, sigma=1.0)
         return y_pred.sample(), y_pred
 
-    if scitype == "pred_quantiles":
-        alphas = metric.get_params().get("alpha", [0.5])
+    if pred_format == "pred_quantiles":
+        alphas = _score_values("pred_quantiles", multi_scores)
         y_pred = reg.predict_quantiles(X_test, alpha=alphas)
         y_true = y_test
         if multivariate:
@@ -89,8 +132,8 @@ def _make_y_pred(metric, multivariate, multi_scores):
             y_true = pd.concat([y_true2, y_test], axis=1)
         return y_true, y_pred
 
-    if scitype == "pred_interval":
-        coverage = metric.get_params().get("coverage", 0.9)
+    if pred_format == "pred_interval":
+        coverage = _score_values("pred_interval", multi_scores)
         y_pred = reg.predict_interval(X_test, coverage=coverage)
         y_true = y_test
         if multivariate:
@@ -101,7 +144,7 @@ def _make_y_pred(metric, multivariate, multi_scores):
             y_true = pd.concat([y_true2, y_test], axis=1)
         return y_true, y_pred
 
-    raise ValueError(f"unknown scitype:y_pred tag: {scitype}")
+    raise ValueError(f"unknown pred_format: {pred_format}")
 
 
 class TestAllProbaMetrics(PackageConfig, BaseFixtureGenerator, QuickTester):
@@ -121,8 +164,15 @@ class TestAllProbaMetrics(PackageConfig, BaseFixtureGenerator, QuickTester):
     @pytest.mark.parametrize("multi_scores", [True, False])
     @pytest.mark.parametrize("multioutput", ["uniform_average", "raw_values"])
     @pytest.mark.parametrize("score_average", [True, False])
+    @pytest.mark.parametrize("pred_format", ["native", "cross"])
     def test_output(
-        self, object_instance, score_average, multioutput, multi_scores, multivariate
+        self,
+        object_instance,
+        score_average,
+        multioutput,
+        multi_scores,
+        multivariate,
+        pred_format,
     ):
         """Test output is correct class and shape for given data."""
         metric = object_instance
@@ -132,9 +182,24 @@ class TestAllProbaMetrics(PackageConfig, BaseFixtureGenerator, QuickTester):
             params["score_average"] = score_average
         else:
             score_average = True
-        metric = _set_score_params(metric.clone().set_params(**params), multi_scores)
+        # "cross" builds y_pred in the other of the quantile/interval formats,
+        # so the cross-format conversion in BaseProbaMetric._check_ys is tested;
+        # distribution metrics have no cross-format conversion to test
+        native_format = metric.get_tag("scitype:y_pred")
+        if pred_format == "cross":
+            if native_format == "pred_quantiles":
+                pred_format = "pred_interval"
+            elif native_format == "pred_interval":
+                pred_format = "pred_quantiles"
+            else:
+                pytest.skip("cross-format does not apply to distribution metrics")
+        else:
+            pred_format = native_format
+        metric = _set_score_params(
+            metric.clone().set_params(**params), multi_scores, pred_format
+        )
 
-        y_true, y_pred = _make_y_pred(metric, multivariate, multi_scores)
+        y_true, y_pred = _make_y_pred(metric, multivariate, multi_scores, pred_format)
 
         eval_loss = metric(y_true, y_pred)
         index_loss = metric.evaluate_by_index(y_true, y_pred)
