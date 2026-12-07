@@ -59,7 +59,7 @@ class AalenAdditive(_LifelinesAdapter, BaseSurvReg):
     >>> X, y = load_diabetes(return_X_y=True, as_frame=True)
     >>> y = pd.DataFrame(y)
     >>> X_train, X_test, y_train, _ = train_test_split(X, y, random_state=42)
-    >>> C_train = pd.DataFrame(1, index=y_train.index, columns=y_train.columns)
+    >>> C_train = (y_train > y_train.median()).astype(int)
     >>> model = AalenAdditive(coef_penalizer=0.1, smoothing_penalizer=0.1)
     >>> model.fit(X_train, y_train, C=C_train)
     AalenAdditive(coef_penalizer=0.1, smoothing_penalizer=0.1)
