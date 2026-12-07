@@ -4,6 +4,7 @@
 __author__ = ["Ashish-Kumar-Dash"]
 __all__ = ["StackingProbaRegressor"]
 
+import numpy as np
 import pandas as pd
 
 from skpro.base import BaseMetaEstimator
@@ -156,7 +157,16 @@ class StackingProbaRegressor(BaseMetaEstimator, BaseProbaRegressor):
 
         oof_dists = {name: [] for name, _ in est_list}
 
-        for tr_idx, tt_idx in cv.split(X):
+        splits = list(cv.split(X))
+        test_idx = np.concatenate([tt_idx for _, tt_idx in splits])
+        if not np.array_equal(np.sort(test_idx), np.arange(len(X))):
+            raise ValueError(
+                "StackingProbaRegressor requires a cv splitter whose test folds "
+                "form a partition of the data, i.e., every sample is in exactly "
+                "one test fold, for example KFold."
+            )
+
+        for tr_idx, tt_idx in splits:
             X_train = X.iloc[tr_idx]
             X_test = X.iloc[tt_idx]
             y_train = y.iloc[tr_idx]
@@ -167,7 +177,8 @@ class StackingProbaRegressor(BaseMetaEstimator, BaseProbaRegressor):
                 dist = fitted.predict_proba(X_test)
                 oof_dists[name].append(dist)
 
-        X_meta = self._build_meta_features(oof_dists)
+        # out-of-fold rows come in fold order, restore the original row order
+        X_meta = self._build_meta_features(oof_dists).iloc[np.argsort(test_idx)]
 
         if self.passthrough:
             X_meta = pd.concat([X, X_meta], axis=1)
