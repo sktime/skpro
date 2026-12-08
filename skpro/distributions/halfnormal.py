@@ -71,6 +71,8 @@ class HalfNormal(_ScipyAdapter):
     .. math::
         \log f(x) = \frac{1}{2} \log\left(\frac{2}{\pi}\right) - \log(\sigma)
         - \frac{x^2}{2\sigma^2}, \quad x \geq 0
+
+    where :math:`\sigma` is ``sigma``.
     """,
         #
         "cdf": r"""
@@ -80,7 +82,8 @@ class HalfNormal(_ScipyAdapter):
         F(x; \sigma) = \operatorname{erf}\left(\frac{x}{\sigma\sqrt{2}}\right),
         \quad x \geq 0
 
-    and :math:`F(x; \sigma) = 0` for :math:`x < 0`.
+    and :math:`F(x; \sigma) = 0` for :math:`x < 0`,
+    where :math:`\sigma` is ``sigma``.
     """,
         #
         "ppf": r"""
@@ -88,6 +91,8 @@ class HalfNormal(_ScipyAdapter):
 
     .. math::
         F^{-1}(p; \sigma) = \sigma \sqrt{2} \operatorname{erf}^{-1}(p)
+
+    where :math:`p \in [0, 1)` and :math:`\sigma` is ``sigma``.
     """,
         #
         "mean": r"""
@@ -95,6 +100,8 @@ class HalfNormal(_ScipyAdapter):
 
     .. math::
         \mathbb{E}[X] = \sigma \sqrt{\frac{2}{\pi}}
+
+    where :math:`\sigma` is ``sigma``.
     """,
         #
         "var": r"""
@@ -102,6 +109,8 @@ class HalfNormal(_ScipyAdapter):
 
     .. math::
         \text{Var}(X) = \sigma^2 \left(1 - \frac{2}{\pi}\right)
+
+    where :math:`\sigma` is ``sigma``.
     """,
     }
 

@@ -19,15 +19,15 @@ class Cauchy(_ScipyAdapter):
     used in robust statistics and as a prior in Bayesian inference. It has
     heavy tails and no finite moments (mean and variance are undefined).
 
-    The Cauchy distribution is parametrized by location :math:`x_0` and
+    The Cauchy distribution is parametrized by location :math:`\mu` and
     scale :math:`\gamma`, such that the pdf is
 
     .. math::
 
         f(x) = \frac{1}{\pi \gamma \left[1 +
-                \left(\frac{x - x_0}{\gamma}\right)^2\right]}
+                \left(\frac{x - \mu}{\gamma}\right)^2\right]}
 
-    The location parameter :math:`x_0` is represented by ``mu``,
+    The location parameter :math:`\mu` is represented by ``mu``,
     and the scale parameter :math:`\gamma` by ``scale``.
 
     Parameters
@@ -62,9 +62,9 @@ class Cauchy(_ScipyAdapter):
 
     .. math::
         f(x) = \frac{1}{\pi \gamma \left[1 +
-        \left(\frac{x - x_0}{\gamma}\right)^2\right]}
+        \left(\frac{x - \mu}{\gamma}\right)^2\right]}
 
-    where :math:`x_0` is ``mu`` and :math:`\gamma` is ``scale``.
+    where :math:`\mu` is ``mu`` and :math:`\gamma` is ``scale``.
     """,
         #
         "log_pdf": r"""
@@ -72,7 +72,9 @@ class Cauchy(_ScipyAdapter):
 
     .. math::
         \log f(x) = -\log(\pi \gamma)
-        - \log\left(1 + \left(\frac{x - x_0}{\gamma}\right)^2\right)
+        - \log\left(1 + \left(\frac{x - \mu}{\gamma}\right)^2\right)
+
+    where :math:`\mu` is ``mu`` and :math:`\gamma` is ``scale``.
     """,
         #
         "cdf": r"""
@@ -80,14 +82,19 @@ class Cauchy(_ScipyAdapter):
 
     .. math::
         F(x) = \frac{1}{2} + \frac{1}{\pi}
-        \arctan\left(\frac{x - x_0}{\gamma}\right)
+        \arctan\left(\frac{x - \mu}{\gamma}\right)
+
+    where :math:`\mu` is ``mu`` and :math:`\gamma` is ``scale``.
     """,
         #
         "ppf": r"""
     The quantile function (inverse cdf) is:
 
     .. math::
-        F^{-1}(p) = x_0 - \gamma \cot(\pi p)
+        F^{-1}(p) = \mu - \gamma \cot(\pi p)
+
+    where :math:`p \in (0, 1)`, :math:`\mu` is ``mu``
+    and :math:`\gamma` is ``scale``.
     """,
         #
         "mean": r"""
