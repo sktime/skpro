@@ -10,7 +10,7 @@ class GumbelL(_ScipyAdapter):
     r"""Gumbel Left probability distribution.
 
     The Gumbel Left distribution is a continuous probability distribution with two
-    parameters: location parameter $\mu$ and scale parameter $\sigma > 0$.
+    parameters: location parameter :math:`\mu` and scale parameter :math:`\sigma > 0`.
     Its probability density function (PDF) is:
 
     .. math::
@@ -45,6 +45,56 @@ class GumbelL(_ScipyAdapter):
         "distr:measuretype": "continuous",
         "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf"],
         "broadcast_init": "on",
+    }
+
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x) = \frac{1}{\sigma} \exp\left(z - e^{z}\right)
+
+    where :math:`z = (x - \mu)/\sigma`.
+    """,
+        #
+        "log_pdf": r"""
+    The log-density is given by:
+
+    .. math::
+        \log f(x) = -\log \sigma + z - e^{z}
+
+    where :math:`z = (x - \mu)/\sigma`.
+    """,
+        #
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x) = 1 - \exp\left(-e^{(x - \mu)/\sigma}\right)
+    """,
+        #
+        "ppf": r"""
+    The quantile function (inverse cdf) is:
+
+    .. math::
+        F^{-1}(p) = \mu + \sigma \log(-\log(1 - p))
+    """,
+        #
+        "mean": r"""
+    The expected value is:
+
+    .. math::
+        \mathbb{E}[X] = \mu - \sigma \gamma
+
+    where :math:`\gamma \approx 0.5772` is the Euler-Mascheroni constant.
+    """,
+        #
+        "var": r"""
+    The variance is:
+
+    .. math::
+        \text{Var}(X) = \frac{\pi^2 \sigma^2}{6}
+    """,
     }
 
     def __init__(self, mu=0.0, sigma=1.0, index=None, columns=None):
