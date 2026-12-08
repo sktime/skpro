@@ -2,14 +2,13 @@
 import numpy as np
 import pandas as pd
 import pytest
+from skbase.testing import QuickTester
 from sklearn.datasets import load_diabetes
 from sklearn.model_selection import train_test_split
-from skbase.testing import QuickTester
 
 from skpro.distributions import Normal
 from skpro.regression.residual import ResidualDouble
 from skpro.tests.test_all_estimators import BaseFixtureGenerator, PackageConfig
-
 
 _TEST_DATA = {}
 
@@ -26,9 +25,7 @@ def _test_data():
 
     X, y = load_diabetes(return_X_y=True, as_frame=True)
     y = pd.DataFrame(y)
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, random_state=0
-    )
+    X_train, X_test, y_train, y_test = train_test_split(X, y, random_state=0)
 
     reg = ResidualDouble.create_test_instance()
     reg.fit(X_train, y_train)
@@ -114,9 +111,7 @@ def _make_y_pred(metric, multivariate, multi_scores, pred_format=None):
     if pred_format == "pred_proba":  # distribution predictions
         cols = ["y"] if not multivariate else ["y", "foo"]
         n = len(y_test)
-        mu = pd.DataFrame(
-            np.zeros((n, len(cols))), columns=cols, index=y_test.index
-        )
+        mu = pd.DataFrame(np.zeros((n, len(cols))), columns=cols, index=y_test.index)
         y_pred = Normal(mu=mu, sigma=1.0)
         return y_pred.sample(), y_pred
 
