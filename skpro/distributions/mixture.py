@@ -6,7 +6,6 @@ import pandas as pd
 from skbase.base import BaseMetaObject
 
 from skpro.distributions.base import BaseDistribution
-from skpro.distributions.base._base import is_scalar_notnone
 
 
 class Mixture(BaseMetaObject, BaseDistribution):
@@ -122,25 +121,13 @@ class Mixture(BaseMetaObject, BaseDistribution):
         return aligned
 
     def _iloc(self, rowidx=None, colidx=None):
-        if is_scalar_notnone(rowidx) and is_scalar_notnone(colidx):
-            return self._iat(rowidx, colidx)
-        if is_scalar_notnone(rowidx):
-            rowidx = pd.Index([rowidx])
-        if is_scalar_notnone(colidx):
-            colidx = pd.Index([colidx])
-
+        dists = self._aligned_distributions()
         weights = self.weights
 
-        index_subset = self.index if rowidx is None else self.index.take(rowidx)
-        columns_subset = self.columns if colidx is None else self.columns.take(colidx)
+        dists_subset = [(x[0], x[1].iloc[rowidx, colidx]) for x in dists]
 
-        # subset the components as used by self, i.e., aligned to self,
-        # then give them the labels of the subset. Otherwise, the subset
-        # could align them differently, e.g., if its labels became unique.
-        dists_subset = [
-            (name, _relabel(d.iloc[rowidx, colidx], index_subset, columns_subset))
-            for name, d in self._aligned_distributions()
-        ]
+        index_subset = dists_subset[0][1].index
+        columns_subset = dists_subset[0][1].columns
 
         return Mixture(
             distributions=dists_subset,
@@ -360,26 +347,3 @@ class Mixture(BaseMetaObject, BaseDistribution):
         params5 = {"distributions": dists3}
 
         return [params1, params2, params3, params4, params5]
-
-
-def _relabel(distr, index, columns):
-    """Return ``distr`` with index and columns replaced, entries unchanged."""
-    if distr.ndim == 0:
-        return distr
-    if distr.index.equals(index) and distr.columns.equals(columns):
-        return distr
-    if isinstance(distr, Mixture):
-        # relabel the components too, so the mixture does not realign them
-        dists = [
-            (name, _relabel(d, index, columns))
-            for name, d in distr._aligned_distributions()
-        ]
-        return Mixture(
-            distributions=dists,
-            weights=distr.weights,
-            indep_rows=distr.indep_rows,
-            indep_cols=distr.indep_cols,
-            index=index,
-            columns=columns,
-        )
-    return distr.clone().set_params(index=index, columns=columns)

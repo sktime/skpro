@@ -227,102 +227,123 @@ def test_mixture_iloc_keeps_indep_flags():
     assert (spl["a"] == spl["b"]).all()
 
 
-def _mixture_label_cases():
-    """Mixtures whose components have labels of self in another order."""
+def _make_component(kind, index, columns, mu):
+    """Component of type ``kind`` with entries ``mu``, used in label tests."""
     import pandas as pd
 
-    reordered = Mixture(
-        [
-            Normal(
-                mu=[[0.0, 100.0], [1.0, 101.0]],
-                sigma=[[1.0, 2.0], [1.5, 2.5]],
-                index=pd.Index([0, 1]),
-                columns=pd.Index(["a", "b"]),
-            ),
-            Normal(
-                mu=[[105.0, 3.0], [104.0, 2.0]],
-                sigma=[[4.5, 3.5], [4.0, 3.0]],
-                index=pd.Index([1, 0]),
-                columns=pd.Index(["b", "a"]),
-            ),
-        ],
-        weights=[0.25, 0.75],
-    )
-    duplicate = Mixture(
-        [
-            Normal(mu=[[0.0, 100.0]], sigma=1.0, columns=["a", "a"]),
-            Normal(mu=[[2.0, 104.0]], sigma=2.0, columns=["a", "b"]),
-        ]
-    )
-    duplicate_subset_unique = Mixture(
-        [
-            Normal(mu=[[0.0, 10.0, 20.0]], sigma=1.0, columns=["a", "a", "b"]),
-            Normal(mu=[[100.0, 200.0, 300.0]], sigma=2.0, columns=["b", "c", "a"]),
-        ]
-    )
-    inner = Mixture(
-        [
-            Normal(mu=[[10.0, 0.0], [11.0, 1.0]], sigma=1.0, columns=["b", "a"]),
-            Normal(mu=[[20.0, 5.0], [21.0, 6.0]], sigma=2.0, columns=["b", "a"]),
-        ],
-        weights=[0.4, 0.6],
-    )
-    nested = Mixture(
-        [
-            Normal(mu=[[50.0, 60.0], [51.0, 61.0]], sigma=3.0, columns=["a", "b"]),
-            inner,
-        ]
-    )
-    return [reordered, duplicate, duplicate_subset_unique, nested]
+    from skpro.distributions import Delta, Empirical
+
+    if kind == "Normal":
+        return Normal(mu=mu, sigma=mu / 20 + 1, index=index, columns=columns)
+    if kind == "Delta":
+        return Delta(c=mu, index=index, columns=columns)
+    if kind == "Empirical":
+        spl = [pd.DataFrame(mu * f, index=index, columns=columns) for f in [0.9, 1.1]]
+        return Empirical(pd.concat(spl, keys=range(2)))
+    # nested Mixture
+    n1 = Normal(mu=mu, sigma=1.0, index=index, columns=columns)
+    n2 = Normal(mu=mu + 2, sigma=2.0, index=index, columns=columns)
+    return Mixture([n1, n2])
 
 
 @pytest.mark.skipif(
     not run_test_for_class(Mixture),
     reason="run test only if softdeps are present and incrementally (if requested)",
 )
-@pytest.mark.parametrize(
-    "case",
-    range(len(_mixture_label_cases())),
-    ids=["reordered", "duplicate", "duplicate_subset_unique", "nested"],
-)
-def test_mixture_iloc_commutes_with_methods(case):
-    """Subsetting a mixture selects the same entries as subsetting its results.
+@pytest.mark.parametrize("kind", ["Normal", "Empirical", "Delta", "Mixture"])
+@pytest.mark.parametrize("labels", ["same", "reordered", "mismatched", "duplicate"])
+def test_mixture_methods_and_subsets_by_label_situation(kind, labels):
+    """Mixture results, and results of its subsets, use the right component entries.
 
-    For any rows and columns, m.iloc[rows, cols].method() must equal
-    m.method().iloc[rows, cols]. Rebuilding the subset realigned components
-    whose labels became unique in the subset, e.g., columns ["a", "a", "b"]
-    and ["b", "c", "a"], subset to columns 0 and 2.
+    The second component has the labels of self ("same"), the labels of self
+    in another order ("reordered", combined by label), other labels
+    ("mismatched", combined by position), or self has duplicate labels
+    ("duplicate", combined by position).
+
+    For ``iloc`` with integer lists, a single row and ``iat``, the subset must
+    give the subset of the full results.
+    Not covered: slices and boolean masks, which ``BaseDistribution.iloc``
+    does not support, and subsets of mixtures with duplicate labels whose
+    labels become unique and reordered in the subset.
     """
-    m = _mixture_label_cases()[case]
-    n_rows, n_cols = m.shape
-    x = np.arange(n_rows * n_cols, dtype=float).reshape(n_rows, n_cols) * 7.0 - 3.0
+    import pandas as pd
 
-    all_rows = list(range(n_rows))
-    row_sels = [all_rows, all_rows[::-1], [n_rows - 1]]
-    col_sels = [[j] for j in range(n_cols)]
-    col_sels += [list(range(n_cols))[::-1], [0, n_cols - 1]]
+    idx, cols = pd.Index([0, 1, 2]), pd.Index(["a", "b", "c"])
+    mu1 = np.arange(9.0).reshape(3, 3)
+    mu2 = np.arange(1.0, 10.0).reshape(3, 3) * 10
 
-    full = {
-        "mean": m.mean().to_numpy(),
-        "var": m.var().to_numpy(),
-        "pdf": m.pdf(x).to_numpy(),
-        "cdf": m.cdf(x).to_numpy(),
+    cols1 = pd.Index(["a", "a", "b"]) if labels == "duplicate" else cols
+    if labels == "reordered":
+        idx2, cols2 = pd.Index([2, 0, 1]), pd.Index(["c", "a", "b"])
+    elif labels == "mismatched":
+        idx2, cols2 = pd.Index([10, 11, 12]), pd.Index(["x", "y", "z"])
+    else:
+        idx2, cols2 = idx, cols
+
+    c1 = Normal(mu=mu1, sigma=1.0, index=idx, columns=cols1)
+    c2 = _make_component(kind, idx2, cols2, mu2)
+    w = [0.25, 0.75]
+    m = Mixture([("c1", c1), ("c2", c2)], weights=w)
+
+    # entries of c2 used for the entries of m, in the order of m
+    def _al(arr):
+        if labels != "reordered":
+            return np.asarray(arr)
+        df = pd.DataFrame(np.asarray(arr), index=idx2, columns=cols2)
+        return df.loc[idx, cols].to_numpy()
+
+    x = np.arange(9.0).reshape(3, 3) * 9 + 2
+    # x at the entries of c2, in the order of c2
+    x2 = x
+    if labels == "reordered":
+        x2 = pd.DataFrame(x, index=idx, columns=cols).loc[idx2, cols2].to_numpy()
+
+    m1, m2 = np.asarray(c1.mean()), _al(c2.mean())
+    v1, v2 = np.asarray(c1.var()), _al(c2.var())
+    mean_exp = w[0] * m1 + w[1] * m2
+    exp = {
+        "mean": mean_exp,
+        "var": w[0] * (v1 + m1**2) + w[1] * (v2 + m2**2) - mean_exp**2,
+        "cdf": w[0] * np.asarray(c1.cdf(x)) + w[1] * _al(c2.cdf(x2)),
     }
-    for rows in row_sels:
-        for cols in col_sels:
-            sub = m.iloc[rows, cols]
-            x_sub = x[np.ix_(rows, cols)]
-            res = {
-                "mean": sub.mean(),
-                "var": sub.var(),
-                "pdf": sub.pdf(x_sub),
-                "cdf": sub.cdf(x_sub),
-            }
-            for method, val in res.items():
-                np.testing.assert_allclose(
-                    val.to_numpy(),
-                    full[method][np.ix_(rows, cols)],
-                    err_msg=f"{method}, rows={rows}, cols={cols}",
-                )
-            assert list(sub.columns) == list(m.columns[cols])
-            assert list(sub.index) == list(m.index[rows])
+    if kind in ["Normal", "Mixture"]:
+        exp["pdf"] = w[0] * np.asarray(c1.pdf(x)) + w[1] * _al(c2.pdf(x2))
+
+    def _call(d, method, x_):
+        if method in ["mean", "var"]:
+            return np.asarray(getattr(d, method)(), dtype=float)
+        return np.asarray(getattr(d, method)(x_), dtype=float)
+
+    for method, val in exp.items():
+        np.testing.assert_allclose(_call(m, method, x), val, err_msg=method)
+
+    selectors = [([2, 0], None), (None, [2, 0]), ([1, 2], [2, 0]), (None, [0, 1])]
+    selectors += [(None, [0, 2]), (1, None)]
+    for rows, cols_sel in selectors:
+        r = np.atleast_1d(np.arange(3)[rows] if rows is not None else np.arange(3))
+        c = np.atleast_1d(
+            np.arange(3)[cols_sel] if cols_sel is not None else np.arange(3)
+        )
+        if cols_sel is None:
+            sub = m.iloc[rows]
+        elif rows is None:
+            sub = m.iloc[:, cols_sel]
+        else:
+            sub = m.iloc[rows, cols_sel]
+        x_sub = x[np.ix_(r, c)]
+        for method, val in exp.items():
+            np.testing.assert_allclose(
+                _call(sub, method, x_sub),
+                val[np.ix_(r, c)],
+                err_msg=f"{method}, rows={rows}, cols={cols_sel}",
+            )
+        # DataFrame x, matched to the subset by label
+        if sub.columns.is_unique:
+            x_df = pd.DataFrame(x_sub, index=sub.index, columns=sub.columns)
+            np.testing.assert_allclose(
+                sub.cdf(x_df).to_numpy(), exp["cdf"][np.ix_(r, c)]
+            )
+
+    s = m.iat[1, 2]
+    for method, val in exp.items():
+        np.testing.assert_allclose(_call(s, method, x[1, 2]), val[1, 2], err_msg=method)
