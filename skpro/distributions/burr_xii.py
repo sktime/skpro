@@ -62,6 +62,10 @@ class BurrXII(_ScipyAdapter):
         + (c - 1) \log\left(\frac{x}{s}\right)
         - (d + 1) \log\left[1 + \left(\frac{x}{s}\right)^c\right],
         \quad x > 0
+
+    where :math:`c` and :math:`d` are the shape parameters
+    ``c`` and ``d``, and :math:`s` is the scale parameter
+    ``scale``.
     """,
         #
         "cdf": r"""
@@ -70,6 +74,10 @@ class BurrXII(_ScipyAdapter):
     .. math::
         F(x) = 1 - \left[1 + \left(\frac{x}{s}\right)^c\right]^{-d},
         \quad x \geq 0
+
+    where :math:`c` and :math:`d` are the shape parameters
+    ``c`` and ``d``, and :math:`s` is the scale parameter
+    ``scale``.
     """,
         #
         "ppf": r"""
@@ -78,6 +86,10 @@ class BurrXII(_ScipyAdapter):
     .. math::
         F^{-1}(p) = s \left[(1 - p)^{-1 / d} - 1\right]^{1 / c},
         \quad 0 \leq p < 1
+
+    where :math:`c` and :math:`d` are the shape parameters
+    ``c`` and ``d``, and :math:`s` is the scale parameter
+    ``scale``.
     """,
         #
         "mean": r"""
@@ -89,7 +101,9 @@ class BurrXII(_ScipyAdapter):
         \Gamma\left(d - \frac{1}{c}\right)}{\Gamma(d)},
         \quad c d > 1
 
-    where :math:`\Gamma` is the gamma function.
+    where :math:`\Gamma` is the gamma function, :math:`c` and :math:`d`
+    are the shape parameters ``c`` and ``d``, and :math:`s` is the scale
+    parameter ``scale``.
     """,
         #
         "var": r"""
@@ -104,6 +118,10 @@ class BurrXII(_ScipyAdapter):
         \Gamma\left(d - \frac{1}{c}\right)}{\Gamma(d)}
         \right)^2 \right],
         \quad c d > 2
+
+    where :math:`c` and :math:`d` are the shape parameters
+    ``c`` and ``d``, and :math:`s` is the scale parameter
+    ``scale``.
     """,
     }
 
