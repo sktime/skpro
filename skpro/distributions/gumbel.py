@@ -54,6 +54,82 @@ class Gumbel(_ScipyAdapter):
         "broadcast_init": "on",
     }
 
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x) = \frac{1}{\beta} \exp\left(-z - e^{-z}\right)
+
+    for ``skew="right"``, and by
+
+    .. math::
+        f(x) = \frac{1}{\beta} \exp\left(z - e^{z}\right)
+
+    for ``skew="left"``, where :math:`z = (x - \mu)/\beta`.
+    """,
+        #
+        "log_pdf": r"""
+    The log-density is given by:
+
+    .. math::
+        \log f(x) = -\log \beta - z - e^{-z}
+
+    for ``skew="right"``, and by
+
+    .. math::
+        \log f(x) = -\log \beta + z - e^{z}
+
+    for ``skew="left"``, where :math:`z = (x - \mu)/\beta`.
+    """,
+        #
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x) = \exp\left(-e^{-(x - \mu)/\beta}\right)
+
+    for ``skew="right"``, and by
+
+    .. math::
+        F(x) = 1 - \exp\left(-e^{(x - \mu)/\beta}\right)
+
+    for ``skew="left"``.
+    """,
+        #
+        "ppf": r"""
+    The quantile function (inverse cdf) is:
+
+    .. math::
+        F^{-1}(p) = \mu - \beta \log(-\log p)
+
+    for ``skew="right"``, and
+
+    .. math::
+        F^{-1}(p) = \mu + \beta \log(-\log(1 - p))
+
+    for ``skew="left"``.
+    """,
+        #
+        "mean": r"""
+    The expected value is:
+
+    .. math::
+        \mathbb{E}[X] = \mu + \beta \gamma
+
+    for ``skew="right"``, and :math:`\mathbb{E}[X] = \mu - \beta \gamma`
+    for ``skew="left"``, where :math:`\gamma \approx 0.5772` is the
+    Euler-Mascheroni constant.
+    """,
+        #
+        "var": r"""
+    The variance is, for both values of ``skew``:
+
+    .. math::
+        \text{Var}(X) = \frac{\pi^2 \beta^2}{6}
+    """,
+    }
+
     def __init__(self, mu=0.0, beta=1.0, skew="right", index=None, columns=None):
         self.mu = mu
         self.beta = beta
