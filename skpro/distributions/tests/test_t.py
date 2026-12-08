@@ -208,9 +208,7 @@ def test_t_cdf_far_negative_tail_precision(df, x):
     # atol=0 is set explicitly: all reference values are far below
     # 1e-8, so the assertions must bind purely through rtol -
     # an implementation returning exactly 0 has to fail them
-    np.testing.assert_allclose(
-        float(d.cdf(x)), student_t.cdf(x, df), rtol=1e-9, atol=0
-    )
+    np.testing.assert_allclose(float(d.cdf(x)), student_t.cdf(x, df), rtol=1e-9, atol=0)
 
 
 @pytest.mark.skipif(
@@ -296,9 +294,7 @@ def test_t_cdf_huge_df_tail_precision(df, x):
     d = TDistribution(mu=0, sigma=1, df=df)
     # atol=0 is set explicitly: the assertions must bind purely
     # through rtol - an implementation returning 0.5 has to fail them
-    np.testing.assert_allclose(
-        float(d.cdf(x)), student_t.cdf(x, df), rtol=1e-9, atol=0
-    )
+    np.testing.assert_allclose(float(d.cdf(x)), student_t.cdf(x, df), rtol=1e-9, atol=0)
     # independent check against the normal limit, which the
     # t-distribution approaches for these df
     np.testing.assert_allclose(float(d.cdf(x)), norm.cdf(x), rtol=1e-9, atol=0)
@@ -317,9 +313,7 @@ def test_t_cdf_huge_df_monotone_and_upper_tail(df):
     rounds to exactly 1.
     """
     d = TDistribution(mu=0, sigma=1, df=df)
-    xs = np.unique(
-        np.concatenate([np.linspace(-10, 10, 401), [-8.0, -6.0, 6.0, 8.0]])
-    )
+    xs = np.unique(np.concatenate([np.linspace(-10, 10, 401), [-8.0, -6.0, 6.0, 8.0]]))
     vals = np.array([float(d.cdf(float(x))) for x in xs])
     assert np.all(np.diff(vals) >= 0)
     # upper tail at x = 6, recovered from the cdf - recovering it by
