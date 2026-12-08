@@ -27,7 +27,9 @@ class HalfLogistic(_ScipyAdapter):
 
         f(x) = \frac{2 \exp\left(-\frac{x}{\beta}\right)}
                 {\beta \left(1 + \exp\left(-\frac{x}{\beta}\right)\right)^2},
-                x>0 otherwise 0
+                \quad x \geq 0
+
+    and :math:`f(x) = 0` for :math:`x < 0`.
 
     The scale parameter :math:`\beta` is represented by the parameter ``beta``.
 
