@@ -165,9 +165,11 @@ class Pareto(BaseDistribution):
         """
         alpha = self._bc_params["alpha"]
         scale = self._bc_params["scale"]
-        x_in_support = np.maximum(x, scale)
-        pdf_arr = (alpha / x_in_support) * np.power(scale / x_in_support, alpha)
-        return np.where(x >= scale, pdf_arr, 0.0)
+        in_support = x >= scale
+        x_eval = np.where(in_support, x, 1.0)
+        scale_eval = np.where(in_support, scale, 1.0)
+        pdf_arr = (alpha / x_eval) * np.power(scale_eval / x_eval, alpha)
+        return np.where(in_support, pdf_arr, 0.0)
 
     def _log_pdf(self, x):
         """Logarithmic probability density function.

@@ -39,3 +39,11 @@ def test_pareto_pdf_array_integer_inputs():
         pareto.pdf(data, alpha, scale=scale), index=index, columns=columns
     )
     pd.testing.assert_frame_equal(result, expected)
+
+
+def test_pareto_pdf_below_tiny_scale():
+    """An out-of-support point has zero density even for tiny scales."""
+    distribution = Pareto(scale=1e-310, alpha=1.0)
+
+    with np.errstate(over="raise", invalid="raise", divide="raise"):
+        assert distribution.pdf(-1.0) == 0.0
