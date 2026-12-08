@@ -46,3 +46,72 @@ def test_mixture_iat_matches_array_entry():
     np.testing.assert_allclose(s.var(), m.var().iloc[1, 0])
     np.testing.assert_allclose(s.cdf(4.0), m.cdf(x).iloc[1, 0])
     np.testing.assert_allclose(s.pdf(4.0), m.pdf(x).iloc[1, 0])
+
+
+@pytest.mark.skipif(
+    not run_test_for_class(Mixture),
+    reason="run test only if softdeps are present and incrementally (if requested)",
+)
+def test_mixture_array_keeps_column_order():
+    """Array mixture methods must return the columns of self, in the same order.
+
+    The weighted average was computed by a groupby over column labels,
+    which sorted the columns, e.g., ["b", "a"] came back as ["a", "b"].
+    """
+    import pandas as pd
+
+    cols = pd.Index(["b", "a"])
+    n1 = Normal(
+        mu=[[0.0, 100.0], [1.0, 101.0]], sigma=[[1.0, 2.0], [1.5, 2.5]], columns=cols
+    )
+    n2 = Normal(
+        mu=[[2.0, 104.0], [3.0, 105.0]], sigma=[[3.0, 4.0], [3.5, 4.5]], columns=cols
+    )
+    w = [0.25, 0.75]
+    m = Mixture([n1, n2], weights=w)
+
+    mu1, mu2 = n1.mean().to_numpy(), n2.mean().to_numpy()
+    v1, v2 = n1.var().to_numpy(), n2.var().to_numpy()
+    mean_exp = w[0] * mu1 + w[1] * mu2
+    var_exp = w[0] * (v1 + mu1**2) + w[1] * (v2 + mu2**2) - mean_exp**2
+
+    x = pd.DataFrame([[0.5, 101.0], [2.0, 103.0]], columns=cols)
+    pdf_exp = w[0] * n1.pdf(x).to_numpy() + w[1] * n2.pdf(x).to_numpy()
+    cdf_exp = w[0] * n1.cdf(x).to_numpy() + w[1] * n2.cdf(x).to_numpy()
+
+    for res, exp in [
+        (m.mean(), mean_exp),
+        (m.var(), var_exp),
+        (m.pdf(x), pdf_exp),
+        (m.cdf(x), cdf_exp),
+        (m.log_pdf(x), np.log(pdf_exp)),
+    ]:
+        assert isinstance(res, pd.DataFrame)
+        assert list(res.columns) == ["b", "a"]
+        np.testing.assert_allclose(res.to_numpy(), exp)
+
+
+@pytest.mark.skipif(
+    not run_test_for_class(Mixture),
+    reason="run test only if softdeps are present and incrementally (if requested)",
+)
+def test_mixture_array_propagates_nan_like_scalar():
+    """An undefined component mean makes the mixture mean undefined.
+
+    For array distributions, nan in a component was treated as 0 in the weighted
+    sum, so a mixture of Cauchy and Normal(10, 1) had mean 5 instead of nan,
+    unlike the scalar case.
+    """
+    from skpro.distributions import Cauchy
+
+    m_arr = Mixture(
+        [Cauchy(mu=[[0.0]], scale=1.0), Normal(mu=[[10.0]], sigma=1.0)],
+    )
+    m_scalar = Mixture([Cauchy(mu=0.0, scale=1.0), Normal(mu=10.0, sigma=1.0)])
+
+    assert np.isnan(m_scalar.mean())
+    assert np.isnan(m_arr.mean().iloc[0, 0])
+
+    # one component with infinite variance, so the mixture variance is infinite
+    assert np.isposinf(m_scalar.var())
+    assert np.isposinf(m_arr.var().iloc[0, 0])

@@ -143,7 +143,9 @@ class Mixture(BaseMetaObject, BaseDistribution):
         else:
             var_mean_var = np.average(mean_var, weights=weights)
 
-        return var_mean + var_mean_var
+        # if a component has infinite variance, so has the mixture,
+        # even if the mean, hence var_mean_var, is undefined
+        return np.where(np.isposinf(var_mean), np.inf, var_mean + var_mean_var)
 
     def _average(self, method, x=None, weights=None):
         """Average a method over the mixture components."""
@@ -169,11 +171,15 @@ class Mixture(BaseMetaObject, BaseDistribution):
         elif weights is None:
             weights = np.ones(len(df_list)) / len(df_list)
 
-        n_df = len(df_list)
-        df_weighted = [df * w for df, w in zip(df_list, weights)]
-        df_concat = pd.concat(df_weighted, axis=1, keys=range(n_df))
-        df_res = df_concat.T.groupby(level=-1).sum().T
-        return df_res
+        # weighted sum by position, entries of the components refer to the
+        # same entries of self. Returns a numpy array, the public methods add
+        # index and columns of self.
+        # A label based sum, e.g., via groupby, would sort the columns,
+        # and would treat nan in a component as 0.
+        arr_weighted = [
+            np.asarray(df, dtype=float) * w for df, w in zip(df_list, weights)
+        ]
+        return np.sum(arr_weighted, axis=0)
 
     def _pdf(self, x):
         """Probability density function."""
