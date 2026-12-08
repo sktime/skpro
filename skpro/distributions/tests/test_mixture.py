@@ -115,3 +115,68 @@ def test_mixture_array_propagates_nan_like_scalar():
     # one component with infinite variance, so the mixture variance is infinite
     assert np.isposinf(m_scalar.var())
     assert np.isposinf(m_arr.var().iloc[0, 0])
+
+
+@pytest.mark.skipif(
+    not run_test_for_class(Mixture),
+    reason="run test only if softdeps are present and incrementally (if requested)",
+)
+def test_mixture_array_components_with_different_label_order():
+    """Components with index or columns of self in another order are aligned.
+
+    The weighted average is computed by position, so a component with
+    columns ["b", "a"] in a mixture with columns ["a", "b"] was averaged
+    with the wrong entries, e.g., mean [52, 51] instead of [1, 102].
+    """
+    import pandas as pd
+
+    idx = pd.Index([0, 1])
+    cols = pd.Index(["a", "b"])
+    n1 = Normal(
+        mu=[[0.0, 100.0], [1.0, 101.0]],
+        sigma=[[1.0, 2.0], [1.5, 2.5]],
+        index=idx,
+        columns=cols,
+    )
+    # same entries as n1 labels, but rows and columns in another order
+    n2 = Normal(
+        mu=[[105.0, 3.0], [104.0, 2.0]],
+        sigma=[[4.5, 3.5], [4.0, 3.0]],
+        index=pd.Index([1, 0]),
+        columns=pd.Index(["b", "a"]),
+    )
+    w = [0.25, 0.75]
+    m = Mixture([n1, n2], weights=w)
+
+    # expected values, computed label-wise in the order of self
+    def _al(df):
+        return df.loc[idx, cols].to_numpy()
+
+    mu1, mu2 = _al(n1.mean()), _al(n2.mean())
+    v1, v2 = _al(n1.var()), _al(n2.var())
+    mean_exp = w[0] * mu1 + w[1] * mu2
+    var_exp = w[0] * (v1 + mu1**2) + w[1] * (v2 + mu2**2) - mean_exp**2
+    np.testing.assert_allclose(mean_exp, [[1.5, 103.0], [2.5, 104.0]])
+
+    x = pd.DataFrame([[0.5, 101.0], [2.0, 103.0]], index=idx, columns=cols)
+    pdf_exp = w[0] * _al(n1.pdf(x)) + w[1] * _al(n2.pdf(x))
+    cdf_exp = w[0] * _al(n1.cdf(x)) + w[1] * _al(n2.cdf(x))
+
+    for res, exp in [
+        (m.mean(), mean_exp),
+        (m.var(), var_exp),
+        (m.pdf(x), pdf_exp),
+        (m.cdf(x), cdf_exp),
+        (m.log_pdf(x), np.log(pdf_exp)),
+        (m.pdf(x.to_numpy()), pdf_exp),
+        (m.cdf(x.to_numpy()), cdf_exp),
+    ]:
+        assert list(res.index) == list(idx)
+        assert list(res.columns) == list(cols)
+        np.testing.assert_allclose(res.to_numpy(), exp)
+
+    # subsetting by label selects the same entry in every component
+    np.testing.assert_allclose(m.loc[1, "b"].mean(), mean_exp[1, 1])
+    np.testing.assert_allclose(m.iat[0, 1].var(), var_exp[0, 1])
+    x_sub = x.loc[[1], ["b"]]
+    np.testing.assert_allclose(m.cdf(x_sub).to_numpy(), cdf_exp[[1]][:, [1]])

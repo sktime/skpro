@@ -83,8 +83,45 @@ class Mixture(BaseMetaObject, BaseDistribution):
 
         super().__init__(index=index, columns=columns)
 
-    def _iloc(self, rowidx=None, colidx=None):
+    def _aligned_distributions(self):
+        """Return the components, with index and columns in the order of self.
+
+        Components may have the same index or columns as self, in a different
+        order. Methods of the mixture combine the components by position,
+        so each such component is reordered to the index and columns of self.
+        Components whose labels are not a reordering of the labels of self
+        are returned as they are.
+        """
         dists = self._distributions
+        if self.ndim == 0:
+            return dists
+
+        def _indexer(labels, target):
+            if labels.equals(target) or len(labels) != len(target):
+                return None
+            if not labels.is_unique:
+                return None
+            ix = labels.get_indexer(target)
+            if (ix < 0).any():
+                return None
+            return ix
+
+        aligned = []
+        for name, d in dists:
+            if d.ndim > 0:
+                row_ix = _indexer(d.index, self.index)
+                col_ix = _indexer(d.columns, self.columns)
+                if row_ix is not None or col_ix is not None:
+                    if row_ix is None:
+                        row_ix = np.arange(len(d.index))
+                    if col_ix is None:
+                        col_ix = np.arange(len(d.columns))
+                    d = d.iloc[row_ix, col_ix]
+            aligned.append((name, d))
+        return aligned
+
+    def _iloc(self, rowidx=None, colidx=None):
+        dists = self._aligned_distributions()
         weights = self.weights
 
         dists_subset = [(x[0], x[1].iloc[rowidx, colidx]) for x in dists]
@@ -100,7 +137,7 @@ class Mixture(BaseMetaObject, BaseDistribution):
         )
 
     def _iat(self, rowidx=None, colidx=None):
-        dists = self._distributions
+        dists = self._aligned_distributions()
         weights = self.weights
 
         dists_subset = [(x[0], x[1].iat[rowidx, colidx]) for x in dists]
@@ -135,7 +172,7 @@ class Mixture(BaseMetaObject, BaseDistribution):
         var_mean = self._average("var")
         mixture_mean = self._average("mean")
 
-        means = [d.mean() for _, d in self._distributions]
+        means = [d.mean() for _, d in self._aligned_distributions()]
         mean_var = [(m - mixture_mean) ** 2 for m in means]
 
         if self.ndim > 0:
@@ -154,7 +191,7 @@ class Mixture(BaseMetaObject, BaseDistribution):
         else:
             args = (x,)
 
-        vals = [getattr(d, method)(*args) for _, d in self._distributions]
+        vals = [getattr(d, method)(*args) for _, d in self._aligned_distributions()]
 
         if weights is None:
             weights = self._weights
@@ -172,8 +209,8 @@ class Mixture(BaseMetaObject, BaseDistribution):
             weights = np.ones(len(df_list)) / len(df_list)
 
         # weighted sum by position, entries of the components refer to the
-        # same entries of self. Returns a numpy array, the public methods add
-        # index and columns of self.
+        # same entries of self, see _aligned_distributions.
+        # Returns a numpy array, the public methods add index and columns of self.
         # A label based sum, e.g., via groupby, would sort the columns,
         # and would treat nan in a component as 0.
         arr_weighted = [
@@ -240,7 +277,7 @@ class Mixture(BaseMetaObject, BaseDistribution):
         indicators = [selector == i for i in range(n_dist)]
         indicators = [np.broadcast_to(ind, full_size) for ind in indicators]
 
-        dists = [d[1] for d in self._distributions]
+        dists = [d[1] for d in self._aligned_distributions()]
         raw_samples = [d.sample(N).values for d in dists]
         masked_samples = [ind * raw for ind, raw in zip(indicators, raw_samples)]
         masked_samples = np.array(masked_samples)
@@ -265,7 +302,8 @@ class Mixture(BaseMetaObject, BaseDistribution):
 
         selector = np.random.choice(n_dist, size=N, p=self._weights)
 
-        samples = [self._distributions[i][1].sample() for i in selector]
+        dists = self._aligned_distributions()
+        samples = [dists[i][1].sample() for i in selector]
 
         if n_samples is None:
             return samples[0]
