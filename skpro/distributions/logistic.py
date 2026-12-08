@@ -14,7 +14,7 @@ class Logistic(BaseDistribution):
     The logistic distribution is parametrized by a mean parameter :math:`\mu`,
     and scale parameter :math:`s`, such that the cdf is given by:
 
-    .. math:: F(x) = \frac{1}{1 + \exp\left(\frac{x - \mu}{s}\right)}
+    .. math:: F(x) = \frac{1}{1 + \exp\left(-\frac{x - \mu}{s}\right)}
 
     The scale parameter :math:`s` is represented by the parameter ``scale``,
     and the mean parameter :math:`\mu` by the parameter ``mu``.
@@ -198,8 +198,8 @@ class Logistic(BaseDistribution):
         mu = self._bc_params["mu"]
         scale = self._bc_params["scale"]
 
-        cdf_arr = (1 + np.tanh((x - mu) / (2 * scale))) / 2
-        return cdf_arr
+        z = (x - mu) / scale
+        return np.exp(-np.logaddexp(0, -z))
 
     def _ppf(self, p):
         """Quantile function = percent point function = inverse cdf.
