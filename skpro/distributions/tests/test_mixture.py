@@ -225,3 +225,104 @@ def test_mixture_iloc_keeps_indep_flags():
     spl = outer.sample(200)
     assert spl["a"].nunique() == 2
     assert (spl["a"] == spl["b"]).all()
+
+
+def _mixture_label_cases():
+    """Mixtures whose components have labels of self in another order."""
+    import pandas as pd
+
+    reordered = Mixture(
+        [
+            Normal(
+                mu=[[0.0, 100.0], [1.0, 101.0]],
+                sigma=[[1.0, 2.0], [1.5, 2.5]],
+                index=pd.Index([0, 1]),
+                columns=pd.Index(["a", "b"]),
+            ),
+            Normal(
+                mu=[[105.0, 3.0], [104.0, 2.0]],
+                sigma=[[4.5, 3.5], [4.0, 3.0]],
+                index=pd.Index([1, 0]),
+                columns=pd.Index(["b", "a"]),
+            ),
+        ],
+        weights=[0.25, 0.75],
+    )
+    duplicate = Mixture(
+        [
+            Normal(mu=[[0.0, 100.0]], sigma=1.0, columns=["a", "a"]),
+            Normal(mu=[[2.0, 104.0]], sigma=2.0, columns=["a", "b"]),
+        ]
+    )
+    duplicate_subset_unique = Mixture(
+        [
+            Normal(mu=[[0.0, 10.0, 20.0]], sigma=1.0, columns=["a", "a", "b"]),
+            Normal(mu=[[100.0, 200.0, 300.0]], sigma=2.0, columns=["b", "c", "a"]),
+        ]
+    )
+    inner = Mixture(
+        [
+            Normal(mu=[[10.0, 0.0], [11.0, 1.0]], sigma=1.0, columns=["b", "a"]),
+            Normal(mu=[[20.0, 5.0], [21.0, 6.0]], sigma=2.0, columns=["b", "a"]),
+        ],
+        weights=[0.4, 0.6],
+    )
+    nested = Mixture(
+        [
+            Normal(mu=[[50.0, 60.0], [51.0, 61.0]], sigma=3.0, columns=["a", "b"]),
+            inner,
+        ]
+    )
+    return [reordered, duplicate, duplicate_subset_unique, nested]
+
+
+@pytest.mark.skipif(
+    not run_test_for_class(Mixture),
+    reason="run test only if softdeps are present and incrementally (if requested)",
+)
+@pytest.mark.parametrize(
+    "case",
+    range(len(_mixture_label_cases())),
+    ids=["reordered", "duplicate", "duplicate_subset_unique", "nested"],
+)
+def test_mixture_iloc_commutes_with_methods(case):
+    """Subsetting a mixture selects the same entries as subsetting its results.
+
+    For any rows and columns, m.iloc[rows, cols].method() must equal
+    m.method().iloc[rows, cols]. Rebuilding the subset realigned components
+    whose labels became unique in the subset, e.g., columns ["a", "a", "b"]
+    and ["b", "c", "a"], subset to columns 0 and 2.
+    """
+    m = _mixture_label_cases()[case]
+    n_rows, n_cols = m.shape
+    x = np.arange(n_rows * n_cols, dtype=float).reshape(n_rows, n_cols) * 7.0 - 3.0
+
+    all_rows = list(range(n_rows))
+    row_sels = [all_rows, all_rows[::-1], [n_rows - 1]]
+    col_sels = [[j] for j in range(n_cols)]
+    col_sels += [list(range(n_cols))[::-1], [0, n_cols - 1]]
+
+    full = {
+        "mean": m.mean().to_numpy(),
+        "var": m.var().to_numpy(),
+        "pdf": m.pdf(x).to_numpy(),
+        "cdf": m.cdf(x).to_numpy(),
+    }
+    for rows in row_sels:
+        for cols in col_sels:
+            sub = m.iloc[rows, cols]
+            x_sub = x[np.ix_(rows, cols)]
+            res = {
+                "mean": sub.mean(),
+                "var": sub.var(),
+                "pdf": sub.pdf(x_sub),
+                "cdf": sub.cdf(x_sub),
+            }
+            for method, val in res.items():
+                np.testing.assert_allclose(
+                    val.to_numpy(),
+                    full[method][np.ix_(rows, cols)],
+                    err_msg=f"{method}, rows={rows}, cols={cols}",
+                )
+            assert list(sub.columns) == list(m.columns[cols])
+            assert list(sub.index) == list(m.index[rows])
