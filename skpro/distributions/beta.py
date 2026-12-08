@@ -57,6 +57,59 @@ class Beta(_ScipyAdapter):
         "broadcast_init": "on",
     }
 
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x) = \frac{x^{\alpha - 1} (1 - x)^{\beta - 1}}{B(\alpha, \beta)},
+        \quad 0 < x < 1
+
+    where :math:`B(\alpha, \beta)` is the beta function.
+    """,
+        #
+        "log_pdf": r"""
+    The log-density is given by:
+
+    .. math::
+        \log f(x) = (\alpha - 1) \log x + (\beta - 1) \log(1 - x)
+        - \log B(\alpha, \beta)
+    """,
+        #
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x) = I_x(\alpha, \beta), \quad 0 \leq x \leq 1
+
+    where :math:`I_x(\alpha, \beta)` is the regularized incomplete beta function.
+    """,
+        #
+        "ppf": r"""
+    The quantile function (inverse cdf) is:
+
+    .. math::
+        F^{-1}(p) = I^{-1}_p(\alpha, \beta)
+
+    where :math:`I^{-1}_p(\alpha, \beta)` is the inverse, in :math:`x`, of the
+    regularized incomplete beta function :math:`I_x(\alpha, \beta)`.
+    """,
+        #
+        "mean": r"""
+    The expected value is:
+
+    .. math::
+        \mathbb{E}[X] = \frac{\alpha}{\alpha + \beta}
+    """,
+        #
+        "var": r"""
+    The variance is:
+
+    .. math::
+        \text{Var}(X) = \frac{\alpha \beta}{(\alpha + \beta)^2 (\alpha + \beta + 1)}
+    """,
+    }
+
     def __init__(self, alpha, beta, index=None, columns=None):
         self.alpha = alpha
         self.beta = beta

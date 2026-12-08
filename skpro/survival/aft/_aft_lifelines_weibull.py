@@ -89,30 +89,24 @@ class AFTWeibull(_LifelinesAdapter, BaseSurvReg):
     --------
     >>> import numpy as np
     >>> import pandas as pd
-    >>> from sklearn.datasets import load_diabetes
-    >>> from sklearn.model_selection import train_test_split
     >>> from skpro.survival.aft import AFTWeibull
-    >>>
-    >>> X, y = load_diabetes(return_X_y=True, as_frame=True)
-    >>> y = pd.DataFrame(y)
-    >>> X_train, X_test, y_train, _ = train_test_split(X, y, random_state=42)
-
-    Censoring indicator, 0 = uncensored, 1 = right censored:
-
-    >>> C_train = pd.DataFrame(
-    ...     (np.arange(len(y_train)) % 4 == 0).astype(int),
-    ...     index=y_train.index,
-    ...     columns=y_train.columns,
-    ... )
-    >>> reg = AFTWeibull()
-    >>> reg.fit(X_train, y_train, C=C_train)
-    AFTWeibull(...)
-    >>> y_pred_proba = reg.predict_proba(X_test)
+    >>> rng = np.random.default_rng(42)
+    >>> X = pd.DataFrame({"x0": rng.normal(size=30), "x1": rng.normal(size=30)})
+    >>> y = pd.DataFrame({"time": rng.uniform(1.0, 10.0, size=30)})
+    >>> C = pd.DataFrame({"time": rng.integers(0, 2, size=30)})
+    >>> model = AFTWeibull()
+    >>> model.fit(X, y, C=C)
+    AFTWeibull()
+    >>> y_pred = model.predict(X.iloc[:5])
+    >>> y_pred_proba = model.predict_proba(X.iloc[:5])
     """
 
     _tags = {
         "authors": ["CamDavidsonPilon", "fkiraly"],
         # CamDavidsonPilon, credit for interfaced estimator
+        #
+        # CI and test flags
+        # -----------------
     }
 
     def __init__(

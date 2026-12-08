@@ -34,6 +34,7 @@ class _SksurvAdapter:
         # CI and test flags
         # -----------------
         "tests:vm": True,  # requires its own test VM to run
+        "tests:libs": ["skpro.survival.adapters.sksurv"],
     }
 
     # defines the name of the attribute containing the sksurv estimator

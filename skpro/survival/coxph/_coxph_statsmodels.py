@@ -57,31 +57,33 @@ class CoxPH(BaseSurvReg):
     --------
     >>> import numpy as np
     >>> import pandas as pd
-    >>> from sklearn.datasets import load_diabetes
-    >>> from sklearn.model_selection import train_test_split
     >>> from skpro.survival.coxph import CoxPH
-    >>>
-    >>> X, y = load_diabetes(return_X_y=True, as_frame=True)
-    >>> y = pd.DataFrame(y)
-    >>> X_train, X_test, y_train, _ = train_test_split(X, y, random_state=42)
-
-    Censoring indicator, 0 = uncensored, 1 = right censored:
-
-    >>> C_train = pd.DataFrame(
-    ...     (np.arange(len(y_train)) % 4 == 0).astype(int),
-    ...     index=y_train.index,
-    ...     columns=y_train.columns,
-    ... )
-    >>> reg = CoxPH()
-    >>> reg.fit(X_train, y_train, C=C_train)
-    CoxPH(...)
-    >>> y_pred_proba = reg.predict_proba(X_test)
+    >>> rng = np.random.default_rng(42)
+    >>> n_samples = 60
+    >>> X = pd.DataFrame({
+    ...     "x1": rng.normal(0.0, 1.0, size=n_samples),
+    ...     "x2": rng.normal(0.0, 1.0, size=n_samples),
+    ... })
+    >>> hazard_scale = 0.1 * np.exp(0.4 * X["x1"] - 0.25 * X["x2"])
+    >>> event_time = rng.exponential(1.0 / hazard_scale)
+    >>> censor_time = 6.0
+    >>> y = pd.DataFrame({"duration": np.minimum(event_time, censor_time)})
+    >>> C = pd.DataFrame({"duration": (event_time > censor_time).astype(int)})
+    >>> model = CoxPH(method="lpl", ties="breslow")
+    >>> model.fit(X, y, C=C)
+    CoxPH()
+    >>> len(model.results_.params) == X.shape[1]
+    True
+    >>> y_pred = model.predict(X.iloc[:5])
+    >>> y_pred_proba = model.predict_proba(X.iloc[:5])
     """
 
     _tags = {
         "capability:missing": False,
         "capability:survival": True,
         "python_dependencies": ["statsmodels"],
+        # CI and test flags
+        # -----------------
     }
 
     def __init__(
