@@ -99,7 +99,7 @@ class Mixture(BaseMetaObject, BaseDistribution):
         def _indexer(labels, target):
             if labels.equals(target) or len(labels) != len(target):
                 return None
-            if not labels.is_unique:
+            if not labels.is_unique or not target.is_unique:
                 return None
             ix = labels.get_indexer(target)
             if (ix < 0).any():
@@ -132,6 +132,8 @@ class Mixture(BaseMetaObject, BaseDistribution):
         return Mixture(
             distributions=dists_subset,
             weights=weights,
+            indep_rows=self.indep_rows,
+            indep_cols=self.indep_cols,
             index=index_subset,
             columns=columns_subset,
         )

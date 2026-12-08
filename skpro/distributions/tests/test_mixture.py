@@ -180,3 +180,48 @@ def test_mixture_array_components_with_different_label_order():
     np.testing.assert_allclose(m.iat[0, 1].var(), var_exp[0, 1])
     x_sub = x.loc[[1], ["b"]]
     np.testing.assert_allclose(m.cdf(x_sub).to_numpy(), cdf_exp[[1]][:, [1]])
+
+
+@pytest.mark.skipif(
+    not run_test_for_class(Mixture),
+    reason="run test only if softdeps are present and incrementally (if requested)",
+)
+def test_mixture_duplicate_columns_stay_positional():
+    """With duplicate column labels in self, components are combined by position.
+
+    Aligning by label would map both columns ["a", "a"] of self to column "a"
+    of a component with columns ["a", "b"], and drop its column "b".
+    """
+    n1 = Normal(mu=[[0.0, 100.0]], sigma=1, columns=["a", "a"])
+    n2 = Normal(mu=[[2.0, 104.0]], sigma=1, columns=["a", "b"])
+    m = Mixture([n1, n2])
+
+    np.testing.assert_allclose(m.mean().to_numpy(), [[1.0, 102.0]])
+
+
+@pytest.mark.skipif(
+    not run_test_for_class(Mixture),
+    reason="run test only if softdeps are present and incrementally (if requested)",
+)
+def test_mixture_iloc_keeps_indep_flags():
+    """Subsetting or aligning a Mixture keeps its indep_rows and indep_cols.
+
+    A nested Mixture with columns in another order is aligned via iloc,
+    which rebuilt it with indep_rows=indep_cols=True, changing how it samples.
+    """
+    from skpro.distributions import Delta
+
+    d1 = Delta(c=[[0.0, 0.0]], columns=["b", "a"])
+    d2 = Delta(c=[[10.0, 10.0]], columns=["b", "a"])
+    inner = Mixture([d1, d2], indep_rows=False, indep_cols=False)
+
+    sub = inner.iloc[:, [1, 0]]
+    assert sub.get_params()["indep_rows"] is False
+    assert sub.get_params()["indep_cols"] is False
+
+    # blocked sampling picks a component per draw, so the draws vary,
+    # with probability 1 - 2 ** -199
+    outer = Mixture([inner], columns=["a", "b"])
+    spl = outer.sample(200)
+    assert spl["a"].nunique() == 2
+    assert (spl["a"] == spl["b"]).all()
