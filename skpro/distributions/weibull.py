@@ -5,12 +5,15 @@ import numpy as np
 import pandas as pd
 from scipy.integrate import quad
 from scipy.special import gamma
+from scipy.stats import rv_continuous, weibull_min
 
-from skpro.distributions.base import BaseDistribution
+from skpro.distributions.adapters.scipy import _ScipyAdapter
 
 
-class Weibull(BaseDistribution):
+class Weibull(_ScipyAdapter):
     r"""Weibull distribution.
+
+    Most methods wrap ``scipy.stats.weibull_min``.
 
     The Weibull distribution is parametrized by scale parameter :math:`\lambda`,
     and shape parameter :math:`k`, such that the cdf is given by:
@@ -120,119 +123,14 @@ class Weibull(BaseDistribution):
 
         super().__init__(index=index, columns=columns)
 
-    def _mean(self):
-        r"""Return expected value of the distribution.
+    def _get_scipy_object(self) -> rv_continuous:
+        return weibull_min
 
-        For Weibull distribution, expectation is given by,
-        :math:`\lambda \Gamma (1+\frac{1}{k})`
-
-        Returns
-        -------
-        2D np.ndarray, same shape as ``self``
-            expected value of distribution (entry-wise)
-        """
-        scale = self._bc_params["scale"]
-        k = self._bc_params["k"]
-        mean_arr = scale * gamma(1 + 1 / k)
-        return mean_arr
-
-    def _var(self):
-        r"""Return element/entry-wise variance of the distribution.
-
-        For Weibull distribution, variance is given by
-        :math:`\lambda^2 \left( \Gamma(1+\frac{2}{k}) - \Gamma^2(1+\frac{1}{k}) \right)`
-
-        Returns
-        -------
-        2D np.ndarray, same shape as ``self``
-            pdf values at the given points
-        """
+    def _get_scipy_param(self):
         scale = self._bc_params["scale"]
         k = self._bc_params["k"]
 
-        left_gamma = gamma(1 + 2 / k)
-        right_gamma = gamma(1 + 1 / k) ** 2
-        var_arr = scale**2 * (left_gamma - right_gamma)
-        return var_arr
-
-    def _pdf(self, x):
-        """Probability density function.
-
-        Parameters
-        ----------
-        x : 2D np.ndarray, same shape as ``self``
-            values to evaluate the pdf at
-
-        Returns
-        -------
-        2D np.ndarray, same shape as ``self``
-            pdf values at the given points
-        """
-        k = self._bc_params["k"]
-        scale = self._bc_params["scale"]
-
-        pdf_arr = (k / scale) * (x / scale) ** (k - 1) * np.exp(-((x / scale) ** k))
-        pdf_arr = pdf_arr * (x >= 0)  # if x < 0, pdf = 0
-        return pdf_arr
-
-    def _log_pdf(self, x):
-        """Logarithmic probability density function.
-
-        Parameters
-        ----------
-        x : 2D np.ndarray, same shape as ``self``
-            values to evaluate the pdf at
-
-        Returns
-        -------
-        2D np.ndarray, same shape as ``self``
-            log pdf values at the given points
-        """
-        k = self._bc_params["k"]
-        scale = self._bc_params["scale"]
-
-        lpdf_arr = np.log(k / scale) + (k - 1) * np.log(x / scale) - (x / scale) ** k
-        lpdf_arr = lpdf_arr + np.log(x >= 0)  # if x < 0, pdf = 0, so log pdf = -inf
-        return lpdf_arr
-
-    def _cdf(self, x):
-        """Cumulative distribution function.
-
-        Parameters
-        ----------
-        x : 2D np.ndarray, same shape as ``self``
-            values to evaluate the cdf at
-
-        Returns
-        -------
-        2D np.ndarray, same shape as ``self``
-            cdf values at the given points
-        """
-        k = self._bc_params["k"]
-        scale = self._bc_params["scale"]
-
-        cdf_arr = 1 - np.exp(-((x / scale) ** k))
-        cdf_arr = cdf_arr * (x >= 0)  # if x < 0, cdf = 0
-        return cdf_arr
-
-    def _ppf(self, p):
-        """Quantile function = percent point function = inverse cdf.
-
-        Parameters
-        ----------
-        p : 2D np.ndarray, same shape as ``self``
-            values to evaluate the ppf at
-
-        Returns
-        -------
-        2D np.ndarray, same shape as ``self``
-            ppf values at the given points
-        """
-        k = self._bc_params["k"]
-        scale = self._bc_params["scale"]
-
-        ppf_arr = scale * (-np.log(1 - p)) ** (1 / k)
-        return ppf_arr
+        return [], {"c": k, "scale": scale}
 
     def _energy_self(self):
         r"""Energy of self, w.r.t. self.
