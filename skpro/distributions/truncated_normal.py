@@ -56,6 +56,78 @@ class TruncatedNormal(_ScipyAdapter):
         "broadcast_init": "on",
     }
 
+    # documentation hooks for formula injection
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x) = \frac{\phi(z)}{\sigma \left(\Phi(b) - \Phi(a)\right)},
+        \quad z = \frac{x - \mu}{\sigma},
+        \quad l \leq x \leq r
+
+    where :math:`\mu` is the location parameter ``mu``, :math:`\sigma`
+    is the scale parameter ``sigma``, :math:`l` and :math:`r` are the
+    truncation bounds ``l_trunc`` and ``r_trunc``,
+    :math:`a = (l - \mu) / \sigma`, :math:`b = (r - \mu) / \sigma`,
+    and :math:`\phi` and :math:`\Phi` are the pdf and cdf of the
+    standard normal distribution.
+    """,
+        #
+        "log_pdf": r"""
+    The log-density is given by:
+
+    .. math::
+        \log f(x) = \log \phi(z) - \log \sigma
+        - \log\left(\Phi(b) - \Phi(a)\right),
+        \quad z = \frac{x - \mu}{\sigma},
+        \quad l \leq x \leq r
+
+    where :math:`a = (l - \mu) / \sigma` and
+    :math:`b = (r - \mu) / \sigma` for truncation bounds :math:`l`
+    and :math:`r`.
+    """,
+        #
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x) = \frac{\Phi(z) - \Phi(a)}{\Phi(b) - \Phi(a)},
+        \quad z = \frac{x - \mu}{\sigma},
+        \quad l \leq x \leq r
+    """,
+        #
+        "ppf": r"""
+    The quantile function (inverse cdf) is:
+
+    .. math::
+        F^{-1}(p) = \mu + \sigma \Phi^{-1}\left(\Phi(a)
+        + p \left(\Phi(b) - \Phi(a)\right)\right),
+        \quad 0 \leq p \leq 1
+
+    where :math:`\Phi^{-1}` is the quantile function of the standard
+    normal distribution.
+    """,
+        #
+        "mean": r"""
+    The expected value is:
+
+    .. math::
+        \mathbb{E}[X] = \mu + \sigma
+        \frac{\phi(a) - \phi(b)}{\Phi(b) - \Phi(a)}
+    """,
+        #
+        "var": r"""
+    The variance is:
+
+    .. math::
+        \text{Var}(X) = \sigma^2 \left[1
+        + \frac{a \phi(a) - b \phi(b)}{\Phi(b) - \Phi(a)}
+        - \left(\frac{\phi(a) - \phi(b)}{\Phi(b) - \Phi(a)}\right)^2
+        \right]
+    """,
+    }
+
     def __init__(self, mu, sigma, l_trunc, r_trunc, index=None, columns=None):
         self.mu = mu
         self.sigma = sigma
