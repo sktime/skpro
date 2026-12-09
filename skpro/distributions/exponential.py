@@ -152,13 +152,12 @@ class Exponential(_ScipyAdapter):
         - if x >= 0: x - 1/λ + 2 e^{-λ x}/λ
         """
         rate = self._bc_params["rate"]
-        mean = 1 / rate
-        positive_x = np.maximum(x, 0)
-        energy_arr = np.where(
-            x < 0,
-            mean - x,
-            x - mean + 2 * mean * np.exp(-rate * positive_x),
-        )
+        positive_x = np.maximum(x, 0.0)
+        # A product too large to represent gives zero exponential decay.
+        with np.errstate(over="ignore"):
+            decay = np.exp(-rate * positive_x)
+        correction = np.where(np.isinf(x), 0.0, 2 * decay - 1)
+        energy_arr = positive_x - np.minimum(x, 0.0) + correction / rate
         if energy_arr.ndim > 0:
             energy_arr = energy_arr.sum(axis=1)
         return energy_arr

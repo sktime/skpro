@@ -27,3 +27,19 @@ def test_exponential_energy_at_point(x, expected):
         actual = dist.energy(x)
 
     assert_allclose(actual, expected, equal_nan=True)
+
+
+@pytest.mark.parametrize(
+    "rate, x, expected",
+    [
+        (1e-308, 0.0, 1e308),
+        (1e-308, 1e308, 2 * np.exp(-1) * 1e308),
+        (2.0, 1e308, 1e308),
+    ],
+)
+def test_exponential_energy_at_point_extreme_finite_inputs(rate, x, expected):
+    """Intermediate expressions must not overflow when the result is finite."""
+    with np.errstate(over="raise", invalid="raise"):
+        actual = Exponential(rate=rate).energy(x)
+
+    assert_allclose(actual, expected, rtol=1e-14)
