@@ -95,6 +95,11 @@ class TruncatedNormal(_ScipyAdapter):
         F(x) = \frac{\Phi(z) - \Phi(a)}{\Phi(b) - \Phi(a)},
         \quad z = \frac{x - \mu}{\sigma},
         \quad l \leq x \leq r
+
+    where :math:`a = (l - \mu) / \sigma` and
+    :math:`b = (r - \mu) / \sigma` for truncation bounds
+    :math:`l` and :math:`r`, and :math:`\Phi` is the cdf of the
+    standard normal distribution.
     """,
         #
         "ppf": r"""
@@ -106,7 +111,10 @@ class TruncatedNormal(_ScipyAdapter):
         \quad 0 \leq p \leq 1
 
     where :math:`\Phi^{-1}` is the quantile function of the standard
-    normal distribution.
+    normal distribution, :math:`a = (l - \mu) / \sigma` and
+    :math:`b = (r - \mu) / \sigma` are the standardized truncation
+    bounds for :math:`l` and :math:`r`, and :math:`\Phi` is the cdf of
+    the standard normal distribution.
     """,
         #
         "mean": r"""
@@ -115,6 +123,11 @@ class TruncatedNormal(_ScipyAdapter):
     .. math::
         \mathbb{E}[X] = \mu + \sigma
         \frac{\phi(a) - \phi(b)}{\Phi(b) - \Phi(a)}
+
+    where :math:`a = (l - \mu) / \sigma` and
+    :math:`b = (r - \mu) / \sigma` for truncation bounds
+    :math:`l` and :math:`r`, and :math:`\phi` is the pdf of the
+    standard normal distribution.
     """,
         #
         "var": r"""
@@ -125,6 +138,11 @@ class TruncatedNormal(_ScipyAdapter):
         + \frac{a \phi(a) - b \phi(b)}{\Phi(b) - \Phi(a)}
         - \left(\frac{\phi(a) - \phi(b)}{\Phi(b) - \Phi(a)}\right)^2
         \right]
+
+    where :math:`a = (l - \mu) / \sigma` and
+    :math:`b = (r - \mu) / \sigma` for truncation bounds
+    :math:`l` and :math:`r`, and :math:`\phi` is the pdf of the
+    standard normal distribution.
     """,
     }
 
