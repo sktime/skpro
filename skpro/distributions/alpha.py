@@ -57,6 +57,53 @@ class Alpha(_ScipyAdapter):
         "broadcast_init": "on",
     }
 
+    # documentation hooks for formula injection
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x) = \frac{1}{x^2 \Phi(a) \sqrt{2 \pi}}
+        \exp\left(-\frac{1}{2} \left(a - \frac{1}{x}\right)^2\right),
+        \quad x > 0
+
+    where :math:`a` is the shape parameter ``a`` and :math:`\Phi` is
+    the cumulative distribution function of the standard normal
+    distribution.
+    """,
+        #
+        "log_pdf": r"""
+    The log-density is given by:
+
+    .. math::
+        \log f(x) = -2 \log x - \log \Phi(a) - \frac{1}{2} \log(2 \pi)
+        - \frac{1}{2} \left(a - \frac{1}{x}\right)^2,
+        \quad x > 0
+    """,
+        #
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x) = \frac{\Phi\left(a - \frac{1}{x}\right)}{\Phi(a)},
+        \quad x > 0
+
+    where :math:`\Phi` is the cumulative distribution function of the
+    standard normal distribution.
+    """,
+        #
+        "ppf": r"""
+    The quantile function (inverse cdf) is:
+
+    .. math::
+        F^{-1}(p) = \frac{1}{a - \Phi^{-1}\left(p \, \Phi(a)\right)},
+        \quad 0 \leq p < 1
+
+    where :math:`\Phi^{-1}` is the quantile function of the standard
+    normal distribution.
+    """,
+    }
+
     def __init__(self, a, index=None, columns=None):
         self.a = a
 
