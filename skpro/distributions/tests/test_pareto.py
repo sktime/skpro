@@ -1,6 +1,8 @@
 """Tests for the Pareto distribution."""
 # copyright: skpro developers, BSD-3-Clause License (see LICENSE file)
 
+from decimal import Decimal
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -47,3 +49,18 @@ def test_pareto_pdf_below_tiny_scale():
 
     with np.errstate(over="raise", invalid="raise", divide="raise"):
         assert distribution.pdf(-1.0) == 0.0
+
+
+@pytest.mark.parametrize(
+    "scale, alpha, x", [(1e-320, 0.04, 2e-310), (1e-300, 0.01, 1e300)]
+)
+def test_pareto_pdf_extreme_intermediate_values(scale, alpha, x):
+    """The density remains representable when intermediate ratios do not."""
+    expected = (
+        Decimal(alpha) / Decimal(x) * (Decimal(scale) / Decimal(x)) ** Decimal(alpha)
+    )
+    distribution = Pareto(scale=scale, alpha=alpha)
+
+    with np.errstate(over="raise", invalid="raise", divide="raise"):
+        assert_allclose(distribution.pdf(x), float(expected), rtol=1e-12, atol=0)
+        assert_allclose(distribution.log_pdf(x), float(expected.ln()), rtol=1e-12)
