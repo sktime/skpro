@@ -552,6 +552,8 @@ class Histogram(_BaseArrayDistribution):
 
         if self._check_single_array_distr(bins, bin_mass):
             bins = np.array(bins)
+            if p == 1:
+                return bins[-1]
             bin_mass = np.array(bin_mass)
             cum_sum_mass = np.cumsum(bin_mass)
             # print(cum_sum_mass)
@@ -581,6 +583,9 @@ class Histogram(_BaseArrayDistribution):
             for j in range(len(bins[0])):
                 P = p[i][j]
                 bins_hist = bins[i][j]
+                if P == 1:
+                    ppf_row.append(bins_hist[-1])
+                    continue
                 bin_mass_hist = bin_mass[i][j]
                 cum_sum_mass = np.cumsum(bin_mass_hist)
                 # manually finding pdf of 1D array at all bin edges
@@ -601,7 +606,7 @@ class Histogram(_BaseArrayDistribution):
                     ppf_row.append(np.NaN)
                 elif len(cum_bin_index_P) == 0:
                     X = bins_hist[0] + P / pdf_bins[len(cum_bin_index_P)]
-                    ppf_row.append(round(X, 4))
+                    ppf_row.append(min(round(X, 4), bins_hist[-1]))
                 elif len(cum_bin_index_P) > 0:
                     if P - cum_sum_mass[cum_bin_index_P[-1]] > 0:
                         X = (
@@ -611,7 +616,7 @@ class Histogram(_BaseArrayDistribution):
                         )
                     else:
                         X = bins_hist[cum_bin_index_P[-1] + 1]
-                    ppf_row.append(round(X, 4))
+                    ppf_row.append(min(round(X, 4), bins_hist[-1]))
             ppf.append(ppf_row)
         ppf = np.array(ppf)
         return ppf
