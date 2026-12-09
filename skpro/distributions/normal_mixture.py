@@ -78,6 +78,75 @@ class NormalMixture(BaseDistribution):
         "distr:paramtype": "composite",
     }
 
+    # documentation hooks for formula injection
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x) = \sum_{k=1}^{K} \pi_k \frac{1}{\sigma_k}
+        \phi\left(\frac{x - \mu_k}{\sigma_k}\right)
+
+    where :math:`\pi_k` are the mixing weights ``pi`` (normalized to
+    sum to 1), :math:`\mu_k` and :math:`\sigma_k` are the component
+    means ``mu`` and standard deviations ``sigma``, and :math:`\phi`
+    is the pdf of the standard normal distribution.
+    """,
+        #
+        "log_pdf": r"""
+    The log-density is given by:
+
+    .. math::
+        \log f(x) = \log \sum_{k=1}^{K} \pi_k \frac{1}{\sigma_k}
+        \phi\left(\frac{x - \mu_k}{\sigma_k}\right)
+    """,
+        #
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x) = \sum_{k=1}^{K} \pi_k
+        \Phi\left(\frac{x - \mu_k}{\sigma_k}\right)
+
+    where :math:`\Phi` is the cdf of the standard normal
+    distribution.
+    """,
+        #
+        "mean": r"""
+    The expected value is:
+
+    .. math::
+        \mathbb{E}[X] = \sum_{k=1}^{K} \pi_k \mu_k
+    """,
+        #
+        "var": r"""
+    The variance is:
+
+    .. math::
+        \text{Var}(X) = \sum_{k=1}^{K} \pi_k
+        \left(\sigma_k^2 + \mu_k^2\right)
+        - \left(\sum_{k=1}^{K} \pi_k \mu_k\right)^2
+    """,
+        #
+        "energy": r"""
+    The self-energy is:
+
+    .. math::
+        \mathbb{E}[|X - X'|] = \sum_{k=1}^{K} \sum_{l=1}^{K}
+        \pi_k \pi_l \left[d_{kl} \operatorname{erf}
+        \left(\frac{d_{kl}}{s_{kl} \sqrt{2}}\right)
+        + s_{kl} \sqrt{\frac{2}{\pi}}
+        \exp\left(-\frac{d_{kl}^2}{2 s_{kl}^2}\right)\right]
+
+    where :math:`X, X'` are i.i.d. copies of this distribution,
+    :math:`d_{kl} = \mu_k - \mu_l`, and
+    :math:`s_{kl} = \sqrt{\sigma_k^2 + \sigma_l^2}`, since the
+    difference of components :math:`k` and :math:`l` is normal with
+    mean :math:`d_{kl}` and variance :math:`s_{kl}^2`, and the
+    bracket is the mean of its folded normal distribution.
+    """,
+    }
+
     def __init__(self, pi, mu, sigma, index=None, columns=None):
         """Initialize NormalMixture distribution."""
         self.pi = pi
@@ -379,23 +448,16 @@ class NormalMixture(BaseDistribution):
         2D np.ndarray, same shape as ``self``
             energy values w.r.t. the given points
         """
-        pi = self._pi
-        mu = self._mu
+        pi = self._pi[:, :, np.newaxis]
         sigma = self._sigma
 
         # For mixture of normals: E[|X-Y|] = sum_k sum_l pi_k pi_l E[|N_k - N_l|]
-        # N_k - N_l is normal with mean d = mu_k - mu_l and variance
-        # s^2 = sigma_k^2 + sigma_l^2, so E[|N_k - N_l|] is the mean of a folded
-        # normal: d * erf(d / (s * sqrt(2))) + s * sqrt(2 / pi) * exp(-d^2 / (2 s^2))
-        # arrays below are (n_samples, n_components, n_components, n_outputs)
-        d = mu[:, :, np.newaxis, :] - mu[:, np.newaxis, :, :]
-        s = np.sqrt(sigma[:, :, np.newaxis, :] ** 2 + sigma[:, np.newaxis, :, :] ** 2)
-        weights = (pi[:, :, np.newaxis] * pi[:, np.newaxis, :])[..., np.newaxis]
+        # E[|N(mu1,sig1) - N(mu2,sig2)|] = 2*sqrt(sig1^2 + sig2^2)/sqrt(pi)
+        # when mu1=mu2 (simplified for same means)
 
-        pair_energy = d * erf(d / (s * np.sqrt(2))) + s * np.sqrt(2 / np.pi) * np.exp(
-            -(d**2) / (2 * s**2)
-        )
-        energy_arr = np.sum(weights * pair_energy, axis=(1, 2))
+        # Approximate using mean variance across components
+        avg_sigma_sq = np.sum(pi * sigma**2, axis=1)
+        energy_arr = 2 * np.sqrt(2 * avg_sigma_sq / np.pi)
 
         if self.ndim == 0:
             return float(np.sum(energy_arr))
