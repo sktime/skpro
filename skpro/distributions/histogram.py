@@ -606,7 +606,7 @@ class Histogram(_BaseArrayDistribution):
                     ppf_row.append(np.NaN)
                 elif len(cum_bin_index_P) == 0:
                     X = bins_hist[0] + P / pdf_bins[len(cum_bin_index_P)]
-                    ppf_row.append(round(X, 4))
+                    ppf_row.append(min(round(X, 4), bins_hist[-1]))
                 elif len(cum_bin_index_P) > 0:
                     if P - cum_sum_mass[cum_bin_index_P[-1]] > 0:
                         X = (
@@ -616,7 +616,7 @@ class Histogram(_BaseArrayDistribution):
                         )
                     else:
                         X = bins_hist[cum_bin_index_P[-1] + 1]
-                    ppf_row.append(round(X, 4))
+                    ppf_row.append(min(round(X, 4), bins_hist[-1]))
             ppf.append(ppf_row)
         ppf = np.array(ppf)
         return ppf

@@ -28,3 +28,21 @@ def test_histogram_ppf_one_returns_last_edge(array):
             actual = hist.ppf(1.0)
 
     assert actual == bins[-1]
+
+
+@pytest.mark.parametrize(
+    "bins, mass",
+    [([0, 1.00006], [1.0]), ([0, 0.5, 1.00006], [0.5, 0.5])],
+    ids=["one-bin", "two-bins"],
+)
+def test_histogram_ppf_does_not_decrease_at_upper_edge(bins, mass):
+    """Rounding an interior quantile must not put it above the upper edge."""
+    index = pd.Index(["row"])
+    columns = pd.Index(["column"])
+    hist = Histogram(bins=[[bins]], bin_mass=[[mass]], index=index, columns=columns)
+    near_upper = pd.DataFrame([[0.999999]], index=index, columns=columns)
+    upper = pd.DataFrame([[1.0]], index=index, columns=columns)
+
+    actual_upper = hist.ppf(upper).iat[0, 0]
+    assert actual_upper == bins[-1]
+    assert hist.ppf(near_upper).iat[0, 0] <= actual_upper
