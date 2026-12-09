@@ -31,6 +31,19 @@ class MapieCrossConformalRegressor(BaseProbaRegressor):
     verbose : int, default=0
         The verbosity level.
     random_state : int, RandomState instance or None, default=None
+
+    Examples
+    --------
+    >>> from sklearn.datasets import load_diabetes
+    >>> from sklearn.linear_model import LinearRegression
+    >>> from sklearn.model_selection import train_test_split
+    >>> from skpro.regression.conformal import MapieCrossConformalRegressor
+    >>> X, y = load_diabetes(return_X_y=True, as_frame=True)
+    >>> X_train, X_test, y_train, y_test = train_test_split(X, y, random_state=42)
+    >>> reg = MapieCrossConformalRegressor(LinearRegression(), cv=5)
+    >>> reg = reg.fit(X_train, y_train)
+    >>> y_pred_int = reg.predict_interval(X_test, coverage=0.9)
+    >>> y_pred_proba = reg.predict_proba(X_test)
     """
 
     _tags = {
