@@ -71,7 +71,6 @@ class LogGamma(_ScipyAdapter):
         """Energy of self, w.r.t. self (expected |X-Y| for i.i.d. X,Y ~ LogGamma)."""
         import numpy as np
         from scipy.integrate import quad
-        from scipy.stats import loggamma
 
         c = np.asarray(self._bc_params["c"])
         c_b = np.broadcast_to(c, c.shape)
@@ -85,14 +84,15 @@ class LogGamma(_ScipyAdapter):
             cc_val = cc.item()
 
             def integrand(x, cc_val=cc_val):
-                F = loggamma.cdf(x, cc_val)
+                F = _cdf(x, cc_val)
                 return 2 * F * (1 - F)
 
             # integrate over the bulk of the mass; with infinite bounds, quad
             # misses the mass for large c, where it is narrow and far from 0
             lo, hi = _bulk_bounds(cc_val)
-            med = _lower_ppf(0.5, cc_val)
-            val, _ = quad(integrand, lo, hi, points=[med], limit=200)
+            val, _ = quad(
+                integrand, lo, hi, points=_break_points(cc_val, lo, hi), limit=200
+            )
             out[...] = val
         # Always flatten to 1D of length n_rows for DataFrame compatibility
         n_rows = 1 if self.index is None else len(self.index)
@@ -111,7 +111,6 @@ class LogGamma(_ScipyAdapter):
         import numpy as np
         from scipy.integrate import quad
         from scipy.special import digamma
-        from scipy.stats import loggamma
 
         c = np.asarray(self._bc_params["c"])
         x = np.asarray(x)
@@ -132,7 +131,14 @@ class LogGamma(_ScipyAdapter):
             val = digamma(cc_val) - x0_val
             if x0_val > lo:
                 upper = min(x0_val, hi)
-                integral, _ = quad(loggamma.cdf, lo, upper, args=(cc_val,), limit=200)
+                integral, _ = quad(
+                    _cdf,
+                    lo,
+                    upper,
+                    args=(cc_val,),
+                    points=_break_points(cc_val, lo, upper),
+                    limit=200,
+                )
                 val += 2 * (integral + max(x0_val - hi, 0.0))
             out[...] = val
         # Always flatten to 1D of length n_rows for DataFrame compatibility
@@ -176,3 +182,26 @@ def _lower_ppf(p, c):
     if not np.isfinite(q):
         q = (np.log(p) + gammaln(c + 1)) / c
     return q
+
+
+def _break_points(c, lo, hi):
+    """Return break points for quad on ``[lo, hi]``: the median, and -40.
+
+    -40 is where ``_cdf`` switches to the lower-tail asymptote; for small ``c``, the
+    cdf there is still far from 0, and its shape changes from there to 0.
+    """
+    return [p for p in (_lower_ppf(0.5, c), -40.0) if lo < p < hi] or None
+
+
+def _cdf(x, c):
+    """Return the cdf of LogGamma(c) at ``x``, also in the far lower tail.
+
+    Older scipy versions compute the cdf as ``gammainc(c, exp(x))``, which is 0 for
+    ``x`` below about -745, where ``exp(x)`` underflows, though for small ``c`` much
+    of the mass lies there. For ``x < -40``, the lower-tail asymptote
+    ``exp(c * x) / Gamma(c + 1)`` is used instead, its relative error is about
+    ``exp(x)``, below double precision.
+    """
+    if x < -40:
+        return np.exp(c * x - gammaln(c + 1))
+    return loggamma.cdf(x, c)

@@ -243,8 +243,9 @@ class Weibull(BaseDistribution):
         k = self._bc_params["k"]
         scale = self._bc_params["scale"]
 
-        # 1 - 2^(-1/k), via expm1 to keep precision for large k
-        energy_arr = 2 * scale * gamma(1 + 1 / k) * -np.expm1(-np.log(2) / k)
+        # 1 - 2^(-1/k), via expm1 to keep precision for large k; it is applied
+        # to scale before the other factors, so that 2 * scale cannot overflow
+        energy_arr = 2 * (scale * -np.expm1(-np.log(2) / k)) * gamma(1 + 1 / k)
         if np.ndim(energy_arr) > 1:
             energy_arr = energy_arr.sum(axis=1)
         return energy_arr

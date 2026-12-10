@@ -106,6 +106,7 @@ def test_energy_concentrated_far_from_zero(cls, params, scipy_distr):
         # 2 scale Gamma(1 + 1/k) (1 - 2^(-1/k)) -> 2 scale log(2) / k for large k
         (Weibull(scale=1e17, k=1e17), 2 * np.log(2)),
         (Weibull(scale=1e15, k=1e15), 2 * np.log(2)),
+        (Weibull(scale=1e308, k=1e308), 2 * np.log(2)),
     ],
 )
 def test_energy_large_shape(distr, expected):
@@ -113,28 +114,58 @@ def test_energy_large_shape(distr, expected):
     assert distr.energy() == pytest.approx(expected, rel=1e-10)
 
 
+def _loggamma_energy_x_pdf(c, x):
+    """E|X-x| for X ~ LogGamma(c), from the log-space pdf, stable for any scipy."""
+    from scipy.special import gammaln
+
+    def pdf(t):
+        with np.errstate(over="ignore"):
+            return np.exp(c * t - np.exp(t) - gammaln(c))
+
+    below, _ = quad(lambda t: (x - t) * pdf(t), -np.inf, x, limit=200)
+    above, _ = quad(lambda t: (t - x) * pdf(t), x, np.inf, limit=200)
+    return below + above
+
+
 @pytest.mark.skipif(
     not run_test_module_changed("skpro.distributions"),
     reason="run only if skpro.distributions has been changed",
 )
-def test_energy_loggamma_small_c_infinite_lower_quantile(monkeypatch):
-    """LogGamma energy for small c, where older scipy returns -inf lower quantiles.
+# E|X-Y| for X, Y ~ LogGamma(c), as 2 int_0^1 (2p - 1) ppf(p) dp with scipy 1.17
+@pytest.mark.parametrize(
+    "c, expected_self",
+    [
+        (1e-4, 10000.000164451345),
+        (1e-3, 1000.0016407361284),
+        (0.01, 100.01603771053078),
+    ],
+)
+def test_energy_loggamma_small_c_old_scipy(monkeypatch, c, expected_self):
+    """LogGamma energy for small c, with the quantile and cdf of older scipy.
 
     scipy < 1.10 computes the LogGamma quantile as log(gammaincinv(c, p)), which is
-    -inf for small c and p; this is emulated here, since the test env may be newer.
+    -inf for small c and p, and the cdf as gammainc(c, exp(x)), which is 0 below
+    about x = -745, where much of the mass lies for small c. Both are emulated here,
+    since the test env may be newer.
     """
-    from scipy.special import gammaincinv
+    from scipy.special import gammainc, gammaincinv
 
-    d = LogGamma(c=0.01)
-    expected_self = d.energy()
-    expected_x = d.energy(0.0)
+    d = LogGamma(c=c)
+    xs = [0.0, -1000.0]
+    expected_x = [_loggamma_energy_x_pdf(c, x) for x in xs]
 
     def old_ppf(q, c):
         with np.errstate(divide="ignore"):
             return np.log(gammaincinv(c, q))
 
-    monkeypatch.setattr(stats.loggamma, "ppf", old_ppf)
-    assert not np.isfinite(stats.loggamma.ppf(1e-12, 0.01))
+    def old_cdf(x, c):
+        return gammainc(c, np.exp(x))
 
-    assert d.energy() == pytest.approx(expected_self, rel=1e-8)
-    assert d.energy(0.0) == pytest.approx(expected_x, rel=1e-8)
+    monkeypatch.setattr(stats.loggamma, "ppf", old_ppf)
+    monkeypatch.setattr(stats.loggamma, "cdf", old_cdf)
+    assert not np.isfinite(stats.loggamma.ppf(1e-12, c))
+    assert stats.loggamma.cdf(-1000.0, c) == 0.0
+
+    for x, expected in zip(xs, expected_x):
+        assert d.energy(x) == pytest.approx(expected, rel=1e-9)
+    assert d.energy() == pytest.approx(expected_self, rel=1e-9)
