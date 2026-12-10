@@ -3,7 +3,7 @@
 
 import numpy as np
 import pandas as pd
-from scipy.special import gammaln
+from scipy.special import poch
 from scipy.stats.distributions import chi2
 
 from skpro.distributions.base import BaseDistribution
@@ -209,9 +209,8 @@ class ChiSquared(BaseDistribution):
         """
         dof = self._bc_params["dof"]
 
-        energy_arr = (
-            4 / np.sqrt(np.pi) * np.exp(gammaln((dof + 1) / 2) - gammaln(dof / 2))
-        )
+        # poch(a, 1/2) = Gamma(a + 1/2) / Gamma(a), stable also for large a
+        energy_arr = 4 / np.sqrt(np.pi) * poch(dof / 2, 0.5)
         if np.ndim(energy_arr) > 1:
             energy_arr = energy_arr.sum(axis=1)
         return energy_arr

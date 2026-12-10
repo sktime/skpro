@@ -4,7 +4,7 @@
 import numpy as np
 import pandas as pd
 from scipy.integrate import quad
-from scipy.special import gammaln
+from scipy.special import poch
 from scipy.stats import gamma, rv_continuous
 
 from skpro.distributions.adapters.scipy import _ScipyAdapter
@@ -79,9 +79,8 @@ class Gamma(_ScipyAdapter):
         alpha = self._bc_params["alpha"]
         beta = self._bc_params["beta"]
 
-        energy_arr = (
-            2 / (beta * np.sqrt(np.pi)) * np.exp(gammaln(alpha + 0.5) - gammaln(alpha))
-        )
+        # poch(a, 1/2) = Gamma(a + 1/2) / Gamma(a), stable also for large a
+        energy_arr = 2 / (beta * np.sqrt(np.pi)) * poch(alpha, 0.5)
         if np.ndim(energy_arr) > 1:
             energy_arr = energy_arr.sum(axis=1)
         return energy_arr

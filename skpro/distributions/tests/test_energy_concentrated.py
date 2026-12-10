@@ -90,3 +90,51 @@ def test_energy_concentrated_far_from_zero(cls, params, scipy_distr):
     expected_x = sum(_entry_energy(f, x[0, j]) for j, f in enumerate(frozen))
     np.testing.assert_allclose(d.energy().values[:, 0], [expected_self], rtol=1e-5)
     np.testing.assert_allclose(d.energy(x_df).values[:, 0], [expected_x], rtol=1e-5)
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+@pytest.mark.parametrize(
+    "distr, expected",
+    [
+        # 2 Gamma(a + 1/2) / (sqrt(pi) Gamma(a)), with Gamma(a + 1/2) / Gamma(a)
+        # = sqrt(a) (1 - 1 / (8 a) + ...) for large a
+        (Gamma(alpha=1e16, beta=1.0), 2 / np.sqrt(np.pi) * 1e8),
+        (ChiSquared(dof=2e16), 4 / np.sqrt(np.pi) * 1e8),
+        # 2 scale Gamma(1 + 1/k) (1 - 2^(-1/k)) -> 2 scale log(2) / k for large k
+        (Weibull(scale=1e17, k=1e17), 2 * np.log(2)),
+        (Weibull(scale=1e15, k=1e15), 2 * np.log(2)),
+    ],
+)
+def test_energy_large_shape(distr, expected):
+    """Closed-form energy keeps its precision for very large shape parameters."""
+    assert distr.energy() == pytest.approx(expected, rel=1e-10)
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+def test_energy_loggamma_small_c_infinite_lower_quantile(monkeypatch):
+    """LogGamma energy for small c, where older scipy returns -inf lower quantiles.
+
+    scipy < 1.10 computes the LogGamma quantile as log(gammaincinv(c, p)), which is
+    -inf for small c and p; this is emulated here, since the test env may be newer.
+    """
+    from scipy.special import gammaincinv
+
+    d = LogGamma(c=0.01)
+    expected_self = d.energy()
+    expected_x = d.energy(0.0)
+
+    def old_ppf(q, c):
+        with np.errstate(divide="ignore"):
+            return np.log(gammaincinv(c, q))
+
+    monkeypatch.setattr(stats.loggamma, "ppf", old_ppf)
+    assert not np.isfinite(stats.loggamma.ppf(1e-12, 0.01))
+
+    assert d.energy() == pytest.approx(expected_self, rel=1e-8)
+    assert d.energy(0.0) == pytest.approx(expected_x, rel=1e-8)

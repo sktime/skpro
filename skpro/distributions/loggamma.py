@@ -1,7 +1,9 @@
 # copyright: skpro developers, BSD-3-Clause License (see LICENSE file)
 """Log-Gamma probability distribution."""
 
+import numpy as np
 import pandas as pd
+from scipy.special import gammaln
 from scipy.stats import loggamma, rv_continuous
 
 from skpro.distributions.adapters.scipy import _ScipyAdapter
@@ -89,7 +91,7 @@ class LogGamma(_ScipyAdapter):
             # integrate over the bulk of the mass; with infinite bounds, quad
             # misses the mass for large c, where it is narrow and far from 0
             lo, hi = _bulk_bounds(cc_val)
-            med = loggamma.median(cc_val)
+            med = _lower_ppf(0.5, cc_val)
             val, _ = quad(integrand, lo, hi, points=[med], limit=200)
             out[...] = val
         # Always flatten to 1D of length n_rows for DataFrame compatibility
@@ -160,4 +162,17 @@ class LogGamma(_ScipyAdapter):
 
 def _bulk_bounds(c, eps=1e-12):
     """Return an interval holding all but ``2 * eps`` of the mass of LogGamma(c)."""
-    return loggamma.ppf(eps, c), loggamma.isf(eps, c)
+    return _lower_ppf(eps, c), loggamma.isf(eps, c)
+
+
+def _lower_ppf(p, c):
+    """Return the ``p``-quantile of LogGamma(c), finite also for small ``c``.
+
+    Older scipy versions compute the quantile as ``log(gammaincinv(c, p))``, which
+    is ``-inf`` for small ``c``, where ``gammaincinv`` underflows. In that case, the
+    lower-tail asymptote ``F(x) ~ exp(c * x) / Gamma(c + 1)`` is inverted instead.
+    """
+    q = loggamma.ppf(p, c)
+    if not np.isfinite(q):
+        q = (np.log(p) + gammaln(c + 1)) / c
+    return q
