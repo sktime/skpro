@@ -237,20 +237,15 @@ class Weibull(BaseDistribution):
     def _energy_self(self):
         r"""Energy of self, w.r.t. self.
 
-        Deterministic quadrature: \mathbb{E}|X-Y| = 2 \int_0^\infty F(t)(1-F(t)) dt.
+        Closed form, twice the mean times the Gini coefficient:
+        \mathbb{E}|X-Y| = 2 \lambda \Gamma(1 + 1/k) (1 - 2^{-1/k}).
         """
         k = self._bc_params["k"]
         scale = self._bc_params["scale"]
 
-        def self_energy_cell(kk, ss):
-            cdf = lambda t: (  # noqa: E731
-                (1 - np.exp(-((t / ss) ** kk))) if t >= 0 else 0
-            )
-            integral, _ = quad(lambda t: cdf(t) * (1 - cdf(t)), 0, np.inf, limit=200)
-            return 2 * integral
-
-        vec_energy = np.vectorize(self_energy_cell)
-        energy_arr = vec_energy(k, scale)
+        # 1 - 2^(-1/k), via expm1 to keep precision for large k; it is applied
+        # to scale before the other factors, so that 2 * scale cannot overflow
+        energy_arr = 2 * (scale * -np.expm1(-np.log(2) / k)) * gamma(1 + 1 / k)
         if np.ndim(energy_arr) > 1:
             energy_arr = energy_arr.sum(axis=1)
         return energy_arr
