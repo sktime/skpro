@@ -27,6 +27,8 @@ class QPD_Empirical(Empirical):
     In vernacular terms, the quantile function agrees with the quantiles prescribed by
     :math:`q_i` at the quantile points :math:`p_i`, and for other quantile points
     agrees with the value at the nearest quantile point.
+    This holds if the :math:`q_i` are non-decreasing in :math:`p_i`. If they cross,
+    the :math:`q_i` are input values only, and are sorted together with their weights.
 
     In explicit terms, the distribution is an empirical distribution (sum-of-diracs),
     supported at the quantiles :math:`q_1, q_2, \dots, q_N`,
@@ -85,7 +87,7 @@ class QPD_Empirical(Empirical):
 
     _formula_docs = {
         "cdf": r"""
-    Let :math:`q_i` be the quantile of an instance at quantile point :math:`p_i`,
+    Let :math:`q_i` be the input value of an instance at quantile point :math:`p_i`,
     where :math:`p_1 < \dots < p_N` are shared by all instances (the :math:`q_i`
     need not be sorted), with weights :math:`w_i = (p_{i+1} - p_{i-1}) / 2`,
     where :math:`p_0 = -p_1` and :math:`p_{N+1} = 2 - p_N`.
@@ -96,7 +98,7 @@ class QPD_Empirical(Empirical):
     """,
         #
         "ppf": r"""
-    Let :math:`q_i` be the quantile of an instance at quantile point :math:`p_i`,
+    Let :math:`q_i` be the input value of an instance at quantile point :math:`p_i`,
     where :math:`p_1 < \dots < p_N` are shared by all instances (the :math:`q_i`
     need not be sorted), with weights :math:`w_i = (p_{i+1} - p_{i-1}) / 2`,
     where :math:`p_0 = -p_1` and :math:`p_{N+1} = 2 - p_N`.
@@ -110,7 +112,7 @@ class QPD_Empirical(Empirical):
     """,
         #
         "mean": r"""
-    Let :math:`q_i` be the quantile of an instance at quantile point :math:`p_i`,
+    Let :math:`q_i` be the input value of an instance at quantile point :math:`p_i`,
     where :math:`p_1 < \dots < p_N` are shared by all instances (the :math:`q_i`
     need not be sorted), with weights :math:`w_i = (p_{i+1} - p_{i-1}) / 2`,
     where :math:`p_0 = -p_1` and :math:`p_{N+1} = 2 - p_N`. The expected value is:
@@ -120,7 +122,7 @@ class QPD_Empirical(Empirical):
     """,
         #
         "var": r"""
-    Let :math:`q_i` be the quantile of an instance at quantile point :math:`p_i`,
+    Let :math:`q_i` be the input value of an instance at quantile point :math:`p_i`,
     where :math:`p_1 < \dots < p_N` are shared by all instances (the :math:`q_i`
     need not be sorted), with weights :math:`w_i = (p_{i+1} - p_{i-1}) / 2`,
     where :math:`p_0 = -p_1` and :math:`p_{N+1} = 2 - p_N`.
@@ -131,7 +133,7 @@ class QPD_Empirical(Empirical):
     """,
         #
         "energy": r"""
-    Let :math:`q_i` be the quantile of an instance at quantile point :math:`p_i`,
+    Let :math:`q_i` be the input value of an instance at quantile point :math:`p_i`,
     where :math:`p_1 < \dots < p_N` are shared by all instances (the :math:`q_i`
     need not be sorted), with weights :math:`w_i = (p_{i+1} - p_{i-1}) / 2`,
     where :math:`p_0 = -p_1` and :math:`p_{N+1} = 2 - p_N`.
