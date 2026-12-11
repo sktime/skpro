@@ -85,7 +85,8 @@ class QPD_Empirical(Empirical):
 
     _formula_docs = {
         "cdf": r"""
-    Let :math:`q_1 \le \dots \le q_N` be the quantiles, with weights
+    Let :math:`q_1 \le \dots \le q_N` be the quantiles of an instance, at
+    quantile points :math:`p_1 < \dots < p_N` shared by all instances, with weights
     :math:`w_i = (p_{i+1} - p_{i-1}) / 2`, where :math:`p_0 = -p_1`
     and :math:`p_{N+1} = 2 - p_N`. The cumulative distribution function is:
 
@@ -94,7 +95,8 @@ class QPD_Empirical(Empirical):
     """,
         #
         "ppf": r"""
-    Let :math:`q_1 \le \dots \le q_N` be the quantiles, with weights
+    Let :math:`q_1 \le \dots \le q_N` be the quantiles of an instance, at
+    quantile points :math:`p_1 < \dots < p_N` shared by all instances, with weights
     :math:`w_i = (p_{i+1} - p_{i-1}) / 2`, where :math:`p_0 = -p_1`
     and :math:`p_{N+1} = 2 - p_N`.
     The quantile function is a step function. At a jump, it returns the lowest
@@ -106,7 +108,8 @@ class QPD_Empirical(Empirical):
     """,
         #
         "mean": r"""
-    Let :math:`q_1 \le \dots \le q_N` be the quantiles, with weights
+    Let :math:`q_1 \le \dots \le q_N` be the quantiles of an instance, at
+    quantile points :math:`p_1 < \dots < p_N` shared by all instances, with weights
     :math:`w_i = (p_{i+1} - p_{i-1}) / 2`, where :math:`p_0 = -p_1`
     and :math:`p_{N+1} = 2 - p_N`. The expected value is:
 
@@ -115,7 +118,8 @@ class QPD_Empirical(Empirical):
     """,
         #
         "var": r"""
-    Let :math:`q_1 \le \dots \le q_N` be the quantiles, with weights
+    Let :math:`q_1 \le \dots \le q_N` be the quantiles of an instance, at
+    quantile points :math:`p_1 < \dots < p_N` shared by all instances, with weights
     :math:`w_i = (p_{i+1} - p_{i-1}) / 2`, where :math:`p_0 = -p_1`
     and :math:`p_{N+1} = 2 - p_N`.
     With :math:`\mu = \mathbb{E}[X]`, the variance is:
@@ -125,15 +129,17 @@ class QPD_Empirical(Empirical):
     """,
         #
         "energy": r"""
-    Let :math:`q_1 \le \dots \le q_N` be the quantiles, with weights
+    Let :math:`q_1 \le \dots \le q_N` be the quantiles of an instance, at
+    quantile points :math:`p_1 < \dots < p_N` shared by all instances, with weights
     :math:`w_i = (p_{i+1} - p_{i-1}) / 2`, where :math:`p_0 = -p_1`
     and :math:`p_{N+1} = 2 - p_N`. For one column, the self-energy is:
 
     .. math::
         \mathbb{E}[|X - Y|] = \sum_i \sum_j w_i w_j \lvert q_i - q_j \rvert
 
-    For several columns, the returned value is the sum of the per-column
-    self-energies.
+    For several columns, ``energy()`` returns the sum of the per-column
+    self-energies. If ``x`` is passed, it returns instead the sum over columns
+    of :math:`\mathbb{E}[|X - x|]`.
     """,
     }
 
