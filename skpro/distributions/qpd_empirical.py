@@ -94,6 +94,9 @@ class QPD_Empirical(Empirical):
     """,
         #
         "ppf": r"""
+    Let :math:`q_1 \le \dots \le q_N` be the quantiles, with weights
+    :math:`w_i = (p_{i+1} - p_{i-1}) / 2`, where :math:`p_0 = -p_1`
+    and :math:`p_{N+1} = 2 - p_N`.
     The quantile function is a step function. At a jump, it returns the lowest
     quantile, i.e., the smallest :math:`q_i` with cumulative weight
     at least :math:`p`:
@@ -103,13 +106,18 @@ class QPD_Empirical(Empirical):
     """,
         #
         "mean": r"""
-    The expected value is:
+    Let :math:`q_1 \le \dots \le q_N` be the quantiles, with weights
+    :math:`w_i = (p_{i+1} - p_{i-1}) / 2`, where :math:`p_0 = -p_1`
+    and :math:`p_{N+1} = 2 - p_N`. The expected value is:
 
     .. math::
         \mathbb{E}[X] = \sum_i w_i q_i
     """,
         #
         "var": r"""
+    Let :math:`q_1 \le \dots \le q_N` be the quantiles, with weights
+    :math:`w_i = (p_{i+1} - p_{i-1}) / 2`, where :math:`p_0 = -p_1`
+    and :math:`p_{N+1} = 2 - p_N`.
     With :math:`\mu = \mathbb{E}[X]`, the variance is:
 
     .. math::
@@ -117,10 +125,15 @@ class QPD_Empirical(Empirical):
     """,
         #
         "energy": r"""
-    The self-energy is:
+    Let :math:`q_1 \le \dots \le q_N` be the quantiles, with weights
+    :math:`w_i = (p_{i+1} - p_{i-1}) / 2`, where :math:`p_0 = -p_1`
+    and :math:`p_{N+1} = 2 - p_N`. For one column, the self-energy is:
 
     .. math::
         \mathbb{E}[|X - Y|] = \sum_i \sum_j w_i w_j \lvert q_i - q_j \rvert
+
+    For several columns, the returned value is the sum of the per-column
+    self-energies.
     """,
     }
 
