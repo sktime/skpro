@@ -85,43 +85,45 @@ class QPD_Empirical(Empirical):
 
     _formula_docs = {
         "cdf": r"""
-    Let :math:`q_1 \le \dots \le q_N` be the quantiles of an instance, at
-    quantile points :math:`p_1 < \dots < p_N` shared by all instances, with weights
-    :math:`w_i = (p_{i+1} - p_{i-1}) / 2`, where :math:`p_0 = -p_1`
-    and :math:`p_{N+1} = 2 - p_N`. The cumulative distribution function is:
+    Let :math:`q_i` be the quantile of an instance at quantile point :math:`p_i`,
+    where :math:`p_1 < \dots < p_N` are shared by all instances (the :math:`q_i`
+    need not be sorted), with weights :math:`w_i = (p_{i+1} - p_{i-1}) / 2`,
+    where :math:`p_0 = -p_1` and :math:`p_{N+1} = 2 - p_N`.
+    The cumulative distribution function is:
 
     .. math::
         F(x) = \sum_{i:\, q_i \le x} w_i
     """,
         #
         "ppf": r"""
-    Let :math:`q_1 \le \dots \le q_N` be the quantiles of an instance, at
-    quantile points :math:`p_1 < \dots < p_N` shared by all instances, with weights
-    :math:`w_i = (p_{i+1} - p_{i-1}) / 2`, where :math:`p_0 = -p_1`
-    and :math:`p_{N+1} = 2 - p_N`.
-    The quantile function is a step function. At a jump, it returns the lowest
-    quantile, i.e., the smallest :math:`q_i` with cumulative weight
-    at least :math:`p`:
+    Let :math:`q_i` be the quantile of an instance at quantile point :math:`p_i`,
+    where :math:`p_1 < \dots < p_N` are shared by all instances (the :math:`q_i`
+    need not be sorted), with weights :math:`w_i = (p_{i+1} - p_{i-1}) / 2`,
+    where :math:`p_0 = -p_1` and :math:`p_{N+1} = 2 - p_N`.
+    Sort the quantiles in increasing order, :math:`q_{(1)} \le \dots \le q_{(N)}`,
+    keeping with each its weight :math:`w_{(i)}`. The quantile function is a step
+    function. At a jump, it returns the lowest quantile, i.e., the smallest
+    :math:`q_{(i)}` with cumulative weight at least :math:`p`:
 
     .. math::
-        F^{-1}(p) = \min \left\{ q_i : \sum_{j=1}^{i} w_j \ge p \right\}
+        F^{-1}(p) = \min \left\{ q_{(i)} : \sum_{j=1}^{i} w_{(j)} \ge p \right\}
     """,
         #
         "mean": r"""
-    Let :math:`q_1 \le \dots \le q_N` be the quantiles of an instance, at
-    quantile points :math:`p_1 < \dots < p_N` shared by all instances, with weights
-    :math:`w_i = (p_{i+1} - p_{i-1}) / 2`, where :math:`p_0 = -p_1`
-    and :math:`p_{N+1} = 2 - p_N`. The expected value is:
+    Let :math:`q_i` be the quantile of an instance at quantile point :math:`p_i`,
+    where :math:`p_1 < \dots < p_N` are shared by all instances (the :math:`q_i`
+    need not be sorted), with weights :math:`w_i = (p_{i+1} - p_{i-1}) / 2`,
+    where :math:`p_0 = -p_1` and :math:`p_{N+1} = 2 - p_N`. The expected value is:
 
     .. math::
         \mathbb{E}[X] = \sum_i w_i q_i
     """,
         #
         "var": r"""
-    Let :math:`q_1 \le \dots \le q_N` be the quantiles of an instance, at
-    quantile points :math:`p_1 < \dots < p_N` shared by all instances, with weights
-    :math:`w_i = (p_{i+1} - p_{i-1}) / 2`, where :math:`p_0 = -p_1`
-    and :math:`p_{N+1} = 2 - p_N`.
+    Let :math:`q_i` be the quantile of an instance at quantile point :math:`p_i`,
+    where :math:`p_1 < \dots < p_N` are shared by all instances (the :math:`q_i`
+    need not be sorted), with weights :math:`w_i = (p_{i+1} - p_{i-1}) / 2`,
+    where :math:`p_0 = -p_1` and :math:`p_{N+1} = 2 - p_N`.
     With :math:`\mu = \mathbb{E}[X]`, the variance is:
 
     .. math::
@@ -129,10 +131,11 @@ class QPD_Empirical(Empirical):
     """,
         #
         "energy": r"""
-    Let :math:`q_1 \le \dots \le q_N` be the quantiles of an instance, at
-    quantile points :math:`p_1 < \dots < p_N` shared by all instances, with weights
-    :math:`w_i = (p_{i+1} - p_{i-1}) / 2`, where :math:`p_0 = -p_1`
-    and :math:`p_{N+1} = 2 - p_N`. For one column, the self-energy is:
+    Let :math:`q_i` be the quantile of an instance at quantile point :math:`p_i`,
+    where :math:`p_1 < \dots < p_N` are shared by all instances (the :math:`q_i`
+    need not be sorted), with weights :math:`w_i = (p_{i+1} - p_{i-1}) / 2`,
+    where :math:`p_0 = -p_1` and :math:`p_{N+1} = 2 - p_N`.
+    For one column, the self-energy is:
 
     .. math::
         \mathbb{E}[|X - Y|] = \sum_i \sum_j w_i w_j \lvert q_i - q_j \rvert
