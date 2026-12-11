@@ -143,6 +143,21 @@ class CoxPHlifelines(_LifelinesAdapter, BaseSurvReg):
       models for censored survival data, with application to prognostic
       modelling and estimation of treatment effects.
       Statistics in Medicine, 21(15), 2175–2197. doi:10.1002/sim.1203
+
+    Examples
+    --------
+    >>> from lifelines.datasets import load_rossi
+    >>> from skpro.survival.coxph import CoxPHlifelines
+    >>> df = load_rossi()
+    >>> X, y = df.drop(columns=["week", "arrest"]), df[["week"]]
+    >>> C = 1 - df[["arrest"]]
+    >>> model = CoxPHlifelines(penalizer=0.05)
+    >>> model.fit(X, y, C=C)
+    CoxPHlifelines(penalizer=0.05)
+    >>> len(model.hazard_ratios_) == X.shape[1]
+    True
+    >>> y_pred = model.predict(X.iloc[:5])
+    >>> y_pred_proba = model.predict_proba(X.iloc[:5])
     """
 
     _tags = {
@@ -151,7 +166,6 @@ class CoxPHlifelines(_LifelinesAdapter, BaseSurvReg):
         #
         # CI and test flags
         # -----------------
-        "tests:skip_by_name": ["test_class_has_doctest_example"],
     }
 
     def __init__(
