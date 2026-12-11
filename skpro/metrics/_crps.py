@@ -40,12 +40,46 @@ class CRPS(BaseDistrMetric):
           the score is computed for entire row, results one score per row
         * if False, is univariate CRPS:
           the score is computed per variable marginal, results in many scores per row
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> import pandas as pd
+    >>> from skpro.distributions.normal import Normal
+    >>> from skpro.metrics import CRPS
+    >>> rng = np.random.default_rng(42)
+    >>> index = pd.RangeIndex(start=0, stop=20, name="obs")
+    >>> columns = ["target_a", "target_b"]
+    >>> true_loc = rng.normal(loc=5.0, scale=2.0, size=(20, 2))
+    >>> y_true = pd.DataFrame(
+    ...     true_loc + rng.normal(0.0, 0.3, size=(20, 2)),
+    ...     index=index,
+    ...     columns=columns,
+    ... )
+    >>> y_pred = Normal(
+    ...     mu=true_loc,
+    ...     sigma=np.full((20, 2), 0.8),
+    ...     index=index,
+    ...     columns=columns,
+    ... )
+    >>> crps = CRPS()
+    >>> mean_score = float(crps.evaluate(y_true, y_pred))
+    >>> round(mean_score, 4) > 0.0
+    True
+    >>> by_index = crps.evaluate_by_index(y_true, y_pred)
+    >>> by_index.shape
+    (20, 2)
+    >>> per_col = CRPS(multioutput="raw_values").evaluate(y_true, y_pred)
+    >>> per_col.shape
+    (1, 2)
+    >>> mv_by_index = CRPS(multivariate=True).evaluate_by_index(y_true, y_pred)
+    >>> mv_by_index.shape
+    (20, 1)
     """  # noqa: E501
 
     _tags = {
         # CI and test flags
         # -----------------
-        "tests:skip_by_name": ["test_class_has_doctest_example"],
     }
 
     def __init__(self, multioutput="uniform_average", multivariate=False):
