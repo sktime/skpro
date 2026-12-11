@@ -155,35 +155,30 @@ class TruncatedPareto(BaseDistribution):
         mean = self._raw_moment(1)
         return self._raw_moment(2) - mean**2
 
-    def _pdf(self, x):
+    def _conditional_pareto_params(self):
+        """Return parameters for the Pareto conditioned on the lower bound."""
         b = self._bc_params["b"]
-        scale = self._bc_params["scale"]
-        lower = self._bc_params["lower"]
+        lower = np.maximum(self._bc_params["lower"], self._bc_params["scale"])
         upper = self._bc_params["upper"]
-        norm = pareto.cdf(upper, b, scale=scale) - pareto.cdf(lower, b, scale=scale)
+        mass = pareto.cdf(upper, b, scale=lower)
+        return b, lower, upper, mass
+
+    def _pdf(self, x):
+        b, lower, upper, mass = self._conditional_pareto_params()
         pdf = np.where(
-            (x >= lower) & (x <= upper), pareto.pdf(x, b, scale=scale) / norm, 0.0
+            (x >= lower) & (x <= upper), pareto.pdf(x, b, scale=lower) / mass, 0.0
         )
         return pdf
 
     def _cdf(self, x):
-        b = self._bc_params["b"]
-        scale = self._bc_params["scale"]
-        lower = self._bc_params["lower"]
-        upper = self._bc_params["upper"]
-        norm = pareto.cdf(upper, b, scale=scale) - pareto.cdf(lower, b, scale=scale)
-        cdf = (pareto.cdf(x, b, scale=scale) - pareto.cdf(lower, b, scale=scale)) / norm
-        cdf = np.where(x < lower, 0.0, np.where(x > upper, 1.0, cdf))
-        return cdf
+        b, lower, upper, mass = self._conditional_pareto_params()
+        cdf = pareto.cdf(x, b, scale=lower) / mass
+        return np.where(x > upper, 1.0, cdf)
 
     def _ppf(self, p):
-        b = self._bc_params["b"]
-        scale = self._bc_params["scale"]
-        lower = self._bc_params["lower"]
-        upper = self._bc_params["upper"]
-        norm = pareto.cdf(upper, b, scale=scale) - pareto.cdf(lower, b, scale=scale)
-        p_adj = p * norm + pareto.cdf(lower, b, scale=scale)
-        return pareto.ppf(p_adj, b, scale=scale)
+        b, lower, upper, mass = self._conditional_pareto_params()
+        quantile = pareto.ppf(p * mass, b, scale=lower)
+        return np.where((p == 1.0) & (mass > 0.0), upper, quantile)
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):

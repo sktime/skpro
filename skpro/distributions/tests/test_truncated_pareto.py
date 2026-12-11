@@ -25,6 +25,22 @@ MOMENT_CASES = [
 ]
 
 
+def test_truncated_pareto_upper_tail_probabilities():
+    """The conditional distribution remains finite far into the parent tail."""
+    lower, upper = 100_000.0, 200_000.0
+    b = 4.0
+    dist = TruncatedPareto(b=b, scale=1.0, lower=lower, upper=upper)
+    x, p = 150_000.0, 0.5
+    mass = 1.0 - (lower / upper) ** b
+
+    with np.errstate(divide="raise", invalid="raise"):
+        assert_allclose(dist.pdf(x), b * (lower / x) ** b / (x * mass))
+        assert_allclose(dist.cdf(x), (1.0 - (lower / x) ** b) / mass)
+        assert_allclose(dist.ppf(p), lower * (1.0 - p * mass) ** (-1.0 / b))
+        assert_allclose(dist.ppf(0.0), lower)
+        assert_allclose(dist.ppf(1.0), upper)
+
+
 def _quad_moments(b, scale, lower, upper):
     """Mean/var by adaptive pdf integration on the bounded support (oracle)."""
     norm = pareto.cdf(upper, b, scale=scale) - pareto.cdf(lower, b, scale=scale)
