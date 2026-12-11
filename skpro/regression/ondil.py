@@ -34,6 +34,22 @@ class OndilOnlineGamlss(BaseProbaRegressor):
         * The wrapper uses a best-effort strategy to call the appropriate
             fit/update/predict methods of the upstream estimator. If ondil's
             API changes in incompatible ways, this wrapper may need updates.
+
+    Examples
+    --------
+    >>> import pandas as pd  # doctest: +SKIP
+    >>> from sklearn.datasets import load_diabetes  # doctest: +SKIP
+    >>> from sklearn.model_selection import train_test_split  # doctest: +SKIP
+    >>> from skpro.regression.ondil import OndilOnlineGamlss  # doctest: +SKIP
+    >>> X, y = load_diabetes(return_X_y=True, as_frame=True)  # doctest: +SKIP
+    >>> y = pd.DataFrame(y)  # doctest: +SKIP
+    >>> X_train, X_test, y_train, _ = train_test_split(  # doctest: +SKIP
+    ...     X, y, random_state=42
+    ... )
+    >>> model = OndilOnlineGamlss(dist="Normal")  # doctest: +SKIP
+    >>> model.fit(X_train, y_train)  # doctest: +SKIP
+    OndilOnlineGamlss()  # doctest: +SKIP
+    >>> y_pred_proba = model.predict_proba(X_test.iloc[:5])  # doctest: +SKIP
     """
 
     _tags = {
@@ -47,9 +63,6 @@ class OndilOnlineGamlss(BaseProbaRegressor):
         "capability:update": True,
         "X_inner_mtype": "pd_DataFrame_Table",
         "y_inner_mtype": "pd_DataFrame_Table",
-        # CI and test flags
-        # -----------------
-        "tests:skip_by_name": ["test_class_has_doctest_example"],
     }
 
     def __init__(
