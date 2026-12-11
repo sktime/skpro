@@ -51,29 +51,26 @@ class IntervalWidth(BaseProbaMetric):
 
     Examples
     --------
-    >>> import numpy as np
     >>> import pandas as pd
-    >>> from skpro.distributions.normal import Normal
+    >>> from sklearn.datasets import load_diabetes
+    >>> from sklearn.linear_model import LinearRegression
+    >>> from sklearn.model_selection import train_test_split
     >>> from skpro.metrics import IntervalWidth
-    >>> rng = np.random.default_rng(42)
-    >>> index = pd.RangeIndex(start=0, stop=50, name="obs")
-    >>> columns = ["y_a", "y_b"]
-    >>> loc = rng.normal(loc=0.0, scale=2.0, size=(50, 2))
-    >>> scale = np.full((50, 2), 1.0)
-    >>> y_true = pd.DataFrame(loc + rng.normal(0.0, 1.0, size=(50, 2)), index=index, columns=columns)
-    >>> y_pred_proba = Normal(loc=loc, scale=scale, index=index, columns=columns)
-    >>> y_pred_interval = y_pred_proba.predict_interval(coverage=[0.5, 0.9])
+    >>> from skpro.regression.residual import ResidualDouble
+    >>> X, y = load_diabetes(return_X_y=True, as_frame=True)
+    >>> y = pd.DataFrame(y)
+    >>> X_train, X_test, y_train, y_test = train_test_split(X, y, random_state=42)
+    >>> reg = ResidualDouble(LinearRegression())
+    >>> reg.fit(X_train, y_train)
+    ResidualDouble(estimator=LinearRegression())
+    >>> y_pred = reg.predict_interval(X_test, coverage=[0.5, 0.9])
     >>> metric = IntervalWidth()
-    >>> width = float(metric.evaluate(y_true, y_pred_interval))
-    >>> width > 0.0
+    >>> float(metric.evaluate(y_test, y_pred)) > 0.0
     True
-    >>> by_index = metric.evaluate_by_index(y_true, y_pred_interval)
-    >>> by_index.shape
-    (50, 4)
-    >>> raw_metric = IntervalWidth(multioutput="raw_values")
-    >>> raw_scores = raw_metric.evaluate(y_true, y_pred_interval)
-    >>> raw_scores.shape
-    (2,)
+    >>> metric.evaluate_by_index(y_test, y_pred).shape
+    (111,)
+    >>> IntervalWidth(score_average=False).evaluate_by_index(y_test, y_pred).shape
+    (111, 2)
     """
 
     _tags = {
