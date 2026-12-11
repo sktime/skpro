@@ -47,17 +47,20 @@ class LogLoss(BaseDistrMetric):
     >>> idx = pd.RangeIndex(20, name="obs")
     >>> cols = ["y_a", "y_b"]
     >>> mu = rng.normal(2.0, 1.0, size=(20, 2))
-    >>> y_true = pd.DataFrame(mu + rng.normal(0.0, 0.5, size=(20, 2)), index=idx, columns=cols)
-    >>> y_pred = Normal(loc=mu, scale=np.ones((20, 2)), index=idx, columns=cols)
+    >>> y_true = pd.DataFrame(
+    ...     mu + rng.normal(0.0, 0.5, size=(20, 2)),
+    ...     index=idx,
+    ...     columns=cols,
+    ... )
+    >>> y_pred = Normal(mu=mu, sigma=np.ones((20, 2)), index=idx, columns=cols)
     >>> float(LogLoss().evaluate(y_true, y_pred)) >= 0.0
     True
     >>> LogLoss().evaluate_by_index(y_true, y_pred).shape
     (20, 2)
     >>> LogLoss(multioutput="raw_values").evaluate(y_true, y_pred).shape
-    (2,)
+    (1, 2)
     >>> LogLoss(multivariate=True).evaluate_by_index(y_true, y_pred).shape
     (20, 1)
-    """
     """
 
     _tags = {
