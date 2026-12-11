@@ -57,8 +57,8 @@ class CRPS(BaseDistrMetric):
     ...     columns=columns,
     ... )
     >>> y_pred = Normal(
-    ...     loc=true_loc,
-    ...     scale=np.full((20, 2), 0.8),
+    ...     mu=true_loc,
+    ...     sigma=np.full((20, 2), 0.8),
     ...     index=index,
     ...     columns=columns,
     ... )
@@ -71,12 +71,11 @@ class CRPS(BaseDistrMetric):
     (20, 2)
     >>> per_col = CRPS(multioutput="raw_values").evaluate(y_true, y_pred)
     >>> per_col.shape
-    (2,)
+    (1, 2)
     >>> mv_by_index = CRPS(multivariate=True).evaluate_by_index(y_true, y_pred)
     >>> mv_by_index.shape
     (20, 1)
-    """
-  # noqa: E501
+    """  # noqa: E501
 
     _tags = {
         # CI and test flags
