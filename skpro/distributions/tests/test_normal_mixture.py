@@ -44,6 +44,13 @@ def test_mean_and_var_match_closed_form_scalar():
     assert np.isclose(d.var(), expected_var)
 
 
+def test_variance_is_stable_for_large_component_locations():
+    """A common shift of the component means does not change the variance."""
+    d = NormalMixture(pi=[0.25, 0.75], mu=[1e9, 1e9 + 2.0], sigma=[1.0, 2.0])
+
+    assert d.var() == pytest.approx(4.0)
+
+
 @pytest.mark.skipif(
     not run_test_for_class(NormalMixture),
     reason="run test only if tested object has changed",

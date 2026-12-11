@@ -154,7 +154,7 @@ class NormalMixture(BaseDistribution):
         2D np.ndarray, same shape as ``self``
             variance of distribution (entry-wise)
         """
-        # Law of total variance: E[X^2] - E[X]^2
+        # Law of total variance using the component deviations from the mean.
         pi = self._pi[:, :, np.newaxis]
         mu = self._mu
         sigma = self._sigma
@@ -163,9 +163,8 @@ class NormalMixture(BaseDistribution):
         if self.ndim == 0:
             mean = np.array([[mean]])
 
-        second_moment = np.sum(pi * (sigma**2 + mu**2), axis=1)
-
-        var_arr = second_moment - mean**2
+        between_components = (mu - mean[:, np.newaxis, :]) ** 2
+        var_arr = np.sum(pi * (sigma**2 + between_components), axis=1)
 
         if self.ndim == 0:
             return float(var_arr[0, 0])
