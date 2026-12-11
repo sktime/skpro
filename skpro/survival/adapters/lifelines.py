@@ -112,10 +112,13 @@ class _LifelinesAdapter:
         X = X.astype("float")  # lifelines insists on float dtype
         X = prep_skl_df(X)
 
-        if hasattr(self, "X_col_subset"):
-            X = X[self.X_col_subset]
+        X_col_subset = getattr(self, "X_col_subset", None)
+        if X_col_subset is not None:
+            X_fit = X[X_col_subset]
+        else:
+            X_fit = X
 
-        to_concat = [X, y]
+        to_concat = [X_fit, y]
 
         if C is not None:
             C_col = 1 - C.copy()  # lifelines uses 1 for uncensored, 0 for censored
