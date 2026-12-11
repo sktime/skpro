@@ -51,21 +51,17 @@ class AalenAdditive(_LifelinesAdapter, BaseSurvReg):
 
     Examples
     --------
-    >>> import pandas as pd
-    >>> from sklearn.datasets import load_diabetes
-    >>> from sklearn.model_selection import train_test_split
+    >>> from lifelines.datasets import load_rossi
     >>> from skpro.survival.additive import AalenAdditive
-    >>>
-    >>> X, y = load_diabetes(return_X_y=True, as_frame=True)
-    >>> y = pd.DataFrame(y)
-    >>> X_train, X_test, y_train, _ = train_test_split(X, y, random_state=42)
-    >>> C_train = (y_train > y_train.median()).astype(int)
+    >>> df = load_rossi()
+    >>> X, y = df.drop(columns=["week", "arrest"]), df[["week"]]
+    >>> C = 1 - df[["arrest"]]
     >>> model = AalenAdditive(coef_penalizer=0.1, smoothing_penalizer=0.1)
-    >>> model.fit(X_train, y_train, C=C_train)
+    >>> model.fit(X, y, C=C)
     AalenAdditive(coef_penalizer=0.1, smoothing_penalizer=0.1)
     >>> hazards = model.cumulative_hazards_
-    >>> y_pred = model.predict(X_test.iloc[:5])
-    >>> y_pred_proba = model.predict_proba(X_test.iloc[:5])
+    >>> y_pred = model.predict(X.iloc[:5])
+    >>> y_pred_proba = model.predict_proba(X.iloc[:5])
     """
 
     _tags = {
