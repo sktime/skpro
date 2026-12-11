@@ -146,20 +146,11 @@ class CoxPHlifelines(_LifelinesAdapter, BaseSurvReg):
 
     Examples
     --------
-    >>> import numpy as np
-    >>> import pandas as pd
+    >>> from lifelines.datasets import load_rossi
     >>> from skpro.survival.coxph import CoxPHlifelines
-    >>> rng = np.random.default_rng(42)
-    >>> n_samples = 60
-    >>> X = pd.DataFrame({
-    ...     "biomarker": rng.normal(0.0, 1.0, size=n_samples),
-    ...     "arm": rng.integers(0, 2, size=n_samples),
-    ... })
-    >>> hazard_scale = 0.08 * np.exp(0.5 * X["biomarker"] - 0.3 * X["arm"])
-    >>> survival_time = rng.exponential(1.0 / hazard_scale)
-    >>> observed = (survival_time <= 7.0).astype(int)
-    >>> y = pd.DataFrame({"duration": np.minimum(survival_time, 7.0)})
-    >>> C = pd.DataFrame({"duration": observed})
+    >>> df = load_rossi()
+    >>> X, y = df.drop(columns=["week", "arrest"]), df[["week"]]
+    >>> C = 1 - df[["arrest"]]
     >>> model = CoxPHlifelines(penalizer=0.05)
     >>> model.fit(X, y, C=C)
     CoxPHlifelines(penalizer=0.05)
