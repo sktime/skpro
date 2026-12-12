@@ -27,7 +27,9 @@ class HalfLogistic(_ScipyAdapter):
 
         f(x) = \frac{2 \exp\left(-\frac{x}{\beta}\right)}
                 {\beta \left(1 + \exp\left(-\frac{x}{\beta}\right)\right)^2},
-                x>0 otherwise 0
+                \quad x \geq 0
+
+    and :math:`f(x) = 0` for :math:`x < 0`.
 
     The scale parameter :math:`\beta` is represented by the parameter ``beta``.
 
@@ -56,6 +58,61 @@ class HalfLogistic(_ScipyAdapter):
         "distr:measuretype": "continuous",
         "distr:paramtype": "parametric",
         "broadcast_init": "on",
+    }
+
+    # documentation hooks for formula injection
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x) = \frac{2 e^{-x / \beta}}
+        {\beta \left(1 + e^{-x / \beta}\right)^2},
+        \quad x \geq 0
+
+    where :math:`\beta` is the scale parameter ``beta``.
+    """,
+        #
+        "log_pdf": r"""
+    The log-density is given by:
+
+    .. math::
+        \log f(x) = \log 2 - \frac{x}{\beta} - \log \beta
+        - 2 \log\left(1 + e^{-x / \beta}\right),
+        \quad x \geq 0
+    """,
+        #
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x) = \frac{1 - e^{-x / \beta}}{1 + e^{-x / \beta}}
+        = \tanh\left(\frac{x}{2 \beta}\right),
+        \quad x \geq 0
+    """,
+        #
+        "ppf": r"""
+    The quantile function (inverse cdf) is:
+
+    .. math::
+        F^{-1}(p) = \beta \log\left(\frac{1 + p}{1 - p}\right),
+        \quad 0 \leq p < 1
+    """,
+        #
+        "mean": r"""
+    The expected value is:
+
+    .. math::
+        \mathbb{E}[X] = 2 \beta \log 2
+    """,
+        #
+        "var": r"""
+    The variance is:
+
+    .. math::
+        \text{Var}(X) = \beta^2
+        \left(\frac{\pi^2}{3} - 4 (\log 2)^2\right)
+    """,
     }
 
     def __init__(self, beta, index=None, columns=None):
