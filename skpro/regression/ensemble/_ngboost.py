@@ -27,7 +27,8 @@ class NGBoostRegressor(BaseProbaRegressor, NGBoostAdapter):
         3. "LogNormal"
         4. "Poisson"
         5. "TDistribution"
-        6. "Exponential"
+        6. "TFixedDf"
+        7. "Exponential"
 
     score : string , default = "LogScore"
         A score from ngboost.scores for LogScore
@@ -314,5 +315,26 @@ class NGBoostRegressor(BaseProbaRegressor, NGBoostAdapter):
             "n_estimators": 800,
             "verbose_eval": 50,
         }
+        params8 = {
+            "dist": "TDistribution",
+            "n_estimators": 10,
+            "learning_rate": 0.01,
+            "verbose": False,
+        }
+        params9 = {
+            "dist": "TFixedDf",
+            "n_estimators": 20,
+            "verbose": False,
+        }
 
-        return [params1, params2, params3, params4, params5, params6, params7]
+        return [
+            params1,
+            params2,
+            params3,
+            params4,
+            params5,
+            params6,
+            params7,
+            params8,
+            params9,
+        ]

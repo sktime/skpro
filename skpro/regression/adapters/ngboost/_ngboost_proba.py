@@ -32,12 +32,21 @@ class NGBoostAdapter:
         -------
         NGBoost Distribution object.
         """
-        from ngboost.distns import Exponential, Laplace, LogNormal, Normal, Poisson, T
+        from ngboost.distns import (
+            Exponential,
+            Laplace,
+            LogNormal,
+            Normal,
+            Poisson,
+            T,
+            TFixedDf,
+        )
 
         ngboost_dists = {
             "Normal": Normal,
             "Laplace": Laplace,
             "TDistribution": T,
+            "TFixedDf": TFixedDf,
             "Poisson": Poisson,
             "LogNormal": LogNormal,
             "Exponential": Exponential,
@@ -68,19 +77,21 @@ class NGBoostAdapter:
         # Distribution type | Parameters
         # ------------------|-----------
         # Normal            | loc = mean, scale = standard deviation
-        # TDistribution     | loc = mean, scale = standard deviation
+        # TDistribution     | loc = mean, scale = standard deviation, df = dof
+        # TFixedDf          | loc = mean, scale = standard deviation, df = fixed dof
         # Poisson           | mu = mean
         # LogNormal         | s = standard deviation, scale = exp(mean)
         #                   |     (see scipy.stats.lognorm)
         # Laplace           | loc = mean, scale = scale parameter
         # Exponential       | scale = 1/rate
-        # Normal, Laplace, TDistribution and Poisson have not yet
+        # Normal, Laplace, TDistribution, TFixedDf and Poisson have not yet
         # been implemented for Survival analysis.
 
         dist_params = {
             "Normal": ["loc", "scale"],
             "Laplace": ["loc", "scale"],
-            "TDistribution": ["loc", "scale"],
+            "TDistribution": ["loc", "scale", "df"],
+            "TFixedDf": ["loc", "scale", "df"],
             "Poisson": ["mu"],
             "LogNormal": ["scale", "s"],
             "Exponential": ["scale"],
@@ -89,7 +100,8 @@ class NGBoostAdapter:
         skpro_params = {
             "Normal": ["mu", "sigma"],
             "Laplace": ["mu", "scale"],
-            "TDistribution": ["mu", "sigma"],
+            "TDistribution": ["mu", "sigma", "df"],
+            "TFixedDf": ["mu", "sigma", "df"],
             "Poisson": ["mu"],
             "LogNormal": ["mu", "sigma"],
             "Exponential": ["rate"],
@@ -136,6 +148,7 @@ class NGBoostAdapter:
             "Normal": Normal,
             "Laplace": Laplace,
             "TDistribution": TDistribution,
+            "TFixedDf": TDistribution,
             "Poisson": Poisson,
             "LogNormal": LogNormal,
             "Exponential": Exponential,
