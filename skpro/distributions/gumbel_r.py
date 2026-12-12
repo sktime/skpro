@@ -24,12 +24,18 @@ def _gumbel_r_energy_x(mu, scale, x):
     For large :math:`z`, :math:`e^{-z}` underflows to 0 and :math:`E_1(0)` is
     infinite, so there the expansion :math:`E_1(w) = -\gamma - \log w + w + O(w^2)`
     is used, which gives :math:`x - \mu - \beta\gamma + 2\beta e^{-z}`.
+
+    Both branches are written in terms of :math:`d = x - \mu`, so a large location
+    does not absorb :math:`\beta\gamma` before :math:`x` is subtracted.
     """
-    z = (x - mu) / scale
+    d = x - mu
+    z = d / scale
     with np.errstate(over="ignore"):
         w = np.exp(-z)
-    e1 = np.where(z > 30, z - np.euler_gamma + w, exp1(w))
-    return mu + scale * np.euler_gamma - x + 2 * scale * e1
+    large = z > 30
+    tail = d - scale * np.euler_gamma + 2 * scale * w
+    bulk = scale * np.euler_gamma - d + 2 * scale * exp1(np.where(large, 1.0, w))
+    return np.where(large, tail, bulk)
 
 
 class GumbelR(_ScipyAdapter):

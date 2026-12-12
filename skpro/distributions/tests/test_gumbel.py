@@ -131,3 +131,25 @@ def test_gumbel_energy_sums_over_columns():
     expected_self = [2 * np.log(2) * sum(row) for row in beta]
     assert np.allclose(d.energy(x).values[:, 0], expected_x)
     assert np.allclose(d.energy().values[:, 0], expected_self)
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+@pytest.mark.parametrize("skew", ["right", "left"])
+def test_gumbel_energy_x_large_location_and_x(skew):
+    """energy(x) depends on x - mu only, and stays finite for x near the max."""
+    import numpy as np
+
+    sign = 1.0 if skew == "right" else -1.0
+    # offsets exactly representable next to 1e16 (spacing 2 there)
+    for d in [2.0, 32.0, -6.0]:
+        ref = Gumbel(mu=0.0, beta=1.0, skew=skew).energy(sign * d)
+        far = Gumbel(mu=sign * 1e16, beta=1.0, skew=skew).energy(sign * (1e16 + d))
+        assert np.isclose(far, ref, rtol=1e-12, atol=0)
+
+    # x - mu = 1e308: the energy is about 1e308, not an overflow to inf
+    d = Gumbel(mu=0.0, beta=1.0, skew=skew)
+    assert np.isclose(d.energy(sign * 1e308), 1e308)
+    assert np.isclose(d.energy(-sign * 1e308), 1e308)
