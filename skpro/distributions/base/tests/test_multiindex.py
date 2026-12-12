@@ -92,3 +92,38 @@ def test_loc_row_col(normal_dist):
     expected_index = pd.MultiIndex.from_tuples([(1, 2)])
     assert result.mean().shape == (1, 2)
     np.testing.assert_array_equal(result.index, expected_index)
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+def test_loc_list_of_tuple_keys_with_columns(normal_dist):
+    """A list of row label tuples plus a column key selects those rows.
+
+    #1388: the two-key form ``loc[[("s1", 0)], ["y"]]`` was read as one
+    MultiIndex row label, which raised ``KeyError``.
+    """
+    result = normal_dist.loc[[(1, 2)], [0]]
+    expected_index = pd.MultiIndex.from_tuples([(1, 2)])
+    np.testing.assert_array_equal(result.index, expected_index)
+    assert result.mean().shape == (1, 1)
+    assert result.mean().iloc[0, 0] == 1
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+def test_ppf_multiindex_uses_the_generic_fallback(normal_dist):
+    """``ppf`` on a MultiIndex distribution without a native ``_ppf``.
+
+    #1388: the generic bisection fallback calls ``self.loc[[ix], [col]]``
+    with a tuple, which raised ``KeyError`` on a MultiIndex.
+    """
+    from skpro.distributions.mixture import Mixture
+
+    mixture = Mixture([("a", normal_dist), ("b", normal_dist)], weights=[0.5, 0.5])
+    result = mixture.ppf(0.5)
+    assert result.shape == normal_dist.mean().shape
+    np.testing.assert_allclose(result, normal_dist.ppf(0.5), rtol=1e-3)
