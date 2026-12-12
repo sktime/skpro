@@ -791,11 +791,8 @@ def _ppf_np(spl, x, weights=None, assume_sorted=False):
         spl = spl[sorter]
         weights = weights[sorter]
 
-    w_sum = np.sum(weights)
-    weights = weights / w_sum
-
-    cum_weights = np.cumsum(weights)
-    ix_val = np.searchsorted(cum_weights, x)
+    cum_weights = np.cumsum(weights, dtype=np.result_type(weights, float))
+    ix_val = np.searchsorted(cum_weights / cum_weights[-1], x)
     ppf_val = spl[ix_val]
 
     return ppf_val

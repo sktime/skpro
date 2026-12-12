@@ -65,3 +65,28 @@ def test_empirical_skip_init_sorted():
     assert emp_sorted_scalar.mean() == emp_lazy_scalar.mean()
     assert emp_sorted_scalar.var() == emp_lazy_scalar.var()
     assert emp_sorted_scalar.cdf(2.5) == emp_lazy_scalar.cdf(2.5)
+
+
+def test_empirical_ppf_at_upper_probability():
+    """The upper quantile is defined even when normalized weights round down."""
+    samples = pd.Series(range(10))
+    distribution = Empirical(samples)
+
+    assert distribution.ppf(1.0) == 9
+    assert distribution.ppf(0.9) == 8
+
+
+def test_weighted_empirical_ppf_at_upper_probability():
+    """A zero-weight sample above the support does not change its upper bound."""
+    index = pd.Index(["first", "second"], name="time")
+    sample_index = pd.MultiIndex.from_product(
+        [range(11), index], names=["sample", "time"]
+    )
+    values = np.repeat(np.arange(11), len(index))
+    samples = pd.DataFrame({"a": values, "b": values + 20}, index=sample_index)
+    weights = pd.Series(np.repeat([1] * 10 + [0], len(index)), index=sample_index)
+    distribution = Empirical(samples, weights=weights)
+    probabilities = pd.DataFrame(1.0, index=index, columns=samples.columns)
+    expected = pd.DataFrame({"a": [9, 9], "b": [29, 29]}, index=index)
+
+    pd.testing.assert_frame_equal(distribution.ppf(probabilities), expected)
