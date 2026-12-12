@@ -57,6 +57,29 @@ class ConstraintViolation(BaseProbaMetric):
         Can be specified if no explicit coverages are present in the direct use of
         the metric, for instance in benchmarking via ``evaluate``, or tuning
         via ``ForecastingGridSearchCV``.
+
+    Examples
+    --------
+    >>> import pandas as pd
+    >>> from sklearn.datasets import load_diabetes
+    >>> from sklearn.linear_model import LinearRegression
+    >>> from sklearn.model_selection import train_test_split
+    >>> from skpro.metrics import ConstraintViolation
+    >>> from skpro.regression.residual import ResidualDouble
+    >>> X, y = load_diabetes(return_X_y=True, as_frame=True)
+    >>> y = pd.DataFrame(y)
+    >>> X_train, X_test, y_train, y_test = train_test_split(X, y, random_state=42)
+    >>> reg = ResidualDouble(LinearRegression())
+    >>> reg.fit(X_train, y_train)
+    ResidualDouble(estimator=LinearRegression())
+    >>> y_pred = reg.predict_interval(X_test, coverage=[0.5, 0.9])
+    >>> metric = ConstraintViolation()
+    >>> float(metric.evaluate(y_test, y_pred)) >= 0.0
+    True
+    >>> metric.evaluate_by_index(y_test, y_pred).shape
+    (111,)
+    >>> ConstraintViolation(score_average=False).evaluate_by_index(y_test, y_pred).shape
+    (111, 2)
     """
 
     _tags = {
@@ -64,7 +87,6 @@ class ConstraintViolation(BaseProbaMetric):
         "lower_is_better": True,
         # CI and test flags
         # -----------------
-        "tests:skip_by_name": ["test_class_has_doctest_example"],
     }
 
     def __init__(
