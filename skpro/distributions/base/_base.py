@@ -2021,7 +2021,7 @@ class BaseDistribution(BaseObject):
 
 def _is_index_like(obj):
     """Check if an object is pandas Index-like (Index, MultiIndex, etc.)."""
-    return isinstance(obj, (pd.Index, pd.MultiIndex))
+    return isinstance(obj, (pd.Index, pd.MultiIndex, list, np.ndarray))
 
 
 class _Indexer:
