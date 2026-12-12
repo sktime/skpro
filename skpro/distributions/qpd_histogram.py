@@ -132,7 +132,7 @@ class HistogramQPD(_DelegatedDistribution):
             column (variable) index
         """
         alphas = sorted(quantiles.index.get_level_values(0).unique())
-        samples = quantiles.index.get_level_values(1).unique()
+        samples = quantiles.index.droplevel(0).unique()
         col_index = quantiles.columns
 
         p = np.array(alphas, dtype=float)
@@ -140,7 +140,7 @@ class HistogramQPD(_DelegatedDistribution):
             [quantiles.loc[a].reindex(samples).to_numpy() for a in alphas], axis=-1
         )
 
-        return p, q, pd.Index(samples), col_index
+        return p, q, samples, col_index
 
     def _build_delegate(self, p, q, tails, index, columns):
         """Construct the underlying distribution to delegate to."""
