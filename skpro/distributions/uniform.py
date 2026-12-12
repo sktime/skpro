@@ -199,11 +199,8 @@ class Uniform(BaseDistribution):
         lower = self._bc_params["lower"]
         upper = self._bc_params["upper"]
 
-        in_bounds = (x >= lower) & (x <= upper)
-        above_bound = x > upper
-
-        cdf_arr = in_bounds * (x - lower) / (upper - lower) + above_bound
-        return cdf_arr
+        x_clipped = np.clip(x, lower, upper)
+        return (x_clipped - lower) / (upper - lower)
 
     def _ppf(self, p):
         """Quantile function = percent point function = inverse cdf.
