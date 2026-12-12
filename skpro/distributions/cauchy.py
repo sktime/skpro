@@ -19,15 +19,15 @@ class Cauchy(_ScipyAdapter):
     used in robust statistics and as a prior in Bayesian inference. It has
     heavy tails and no finite moments (mean and variance are undefined).
 
-    The Cauchy distribution is parametrized by location :math:`x_0` and
+    The Cauchy distribution is parametrized by location :math:`\mu` and
     scale :math:`\gamma`, such that the pdf is
 
     .. math::
 
         f(x) = \frac{1}{\pi \gamma \left[1 +
-                \left(\frac{x - x_0}{\gamma}\right)^2\right]}
+                \left(\frac{x - \mu}{\gamma}\right)^2\right]}
 
-    The location parameter :math:`x_0` is represented by ``mu``,
+    The location parameter :math:`\mu` is represented by ``mu``,
     and the scale parameter :math:`\gamma` by ``scale``.
 
     Parameters
@@ -54,6 +54,56 @@ class Cauchy(_ScipyAdapter):
         "distr:measuretype": "continuous",
         "distr:paramtype": "parametric",
         "broadcast_init": "on",
+    }
+
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x) = \frac{1}{\pi \gamma \left[1 +
+        \left(\frac{x - \mu}{\gamma}\right)^2\right]}
+
+    where :math:`\mu` is ``mu`` and :math:`\gamma` is ``scale``.
+    """,
+        #
+        "log_pdf": r"""
+    The log-density is given by:
+
+    .. math::
+        \log f(x) = -\log(\pi \gamma)
+        - \log\left(1 + \left(\frac{x - \mu}{\gamma}\right)^2\right)
+
+    where :math:`\mu` is ``mu`` and :math:`\gamma` is ``scale``.
+    """,
+        #
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x) = \frac{1}{2} + \frac{1}{\pi}
+        \arctan\left(\frac{x - \mu}{\gamma}\right)
+
+    where :math:`\mu` is ``mu`` and :math:`\gamma` is ``scale``.
+    """,
+        #
+        "ppf": r"""
+    The quantile function (inverse cdf) is:
+
+    .. math::
+        F^{-1}(p) = \mu - \gamma \cot(\pi p)
+
+    where :math:`p \in (0, 1)`, :math:`\mu` is ``mu``
+    and :math:`\gamma` is ``scale``.
+    """,
+        #
+        "mean": r"""
+    The expected value is undefined.
+    """,
+        #
+        "var": r"""
+    The variance is undefined (infinite second moment).
+    """,
     }
 
     def __init__(self, mu, scale, index=None, columns=None):
