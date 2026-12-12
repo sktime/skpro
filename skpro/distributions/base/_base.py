@@ -2024,6 +2024,24 @@ def _is_index_like(obj):
     return isinstance(obj, (pd.Index, pd.MultiIndex))
 
 
+def _is_single_multiindex_label(key, index):
+    """Check if ``key`` is one row label of ``index``, not a tuple of keys.
+
+    ``mydist.loc[rows, cols]`` reaches ``_Indexer`` as the tuple
+    ``(rows, cols)``. When ``index`` is a ``MultiIndex``, a tuple of scalars
+    such as ``("s1", 0)`` is one row label, but a tuple whose elements are
+    lists or indexes, such as ``([("s1", 0)], ["y"])``, is the two-key form.
+    Reading the second as a label raised ``KeyError`` in #1388.
+    """
+    if not isinstance(key, tuple):
+        return False
+    if len(key) > index.nlevels:
+        return False
+    return not any(
+        isinstance(k, (tuple, list, np.ndarray)) or _is_index_like(k) for k in key
+    )
+
+
 class _Indexer:
     """Indexer for BaseDistribution, for pandas-like index in loc and iloc property."""
 
@@ -2055,12 +2073,10 @@ class _Indexer:
         indexer = getattr(ref, self.method)
 
         # handle special case of multiindex in loc with single tuple key
-        if isinstance(key, tuple) and not any(isinstance(k, tuple) for k in key):
+        if isinstance(key, tuple) and _is_single_multiindex_label(key, ref.index):
             if isinstance(ref.index, pd.MultiIndex) and self.method == "_loc":
-                # Skip this special case if any element is Index-like
-                if not any(_is_index_like(k) for k in key):
-                    if type(ref).__name__ != "Empirical":
-                        return indexer(rowidx=key, colidx=None)
+                if type(ref).__name__ != "Empirical":
+                    return indexer(rowidx=key, colidx=None)
 
         # general case
         if isinstance(key, tuple):
