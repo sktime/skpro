@@ -6,6 +6,7 @@ import pytest
 
 from skpro.regression.dummy import DummyProbaRegressor
 from skpro.tests.test_switch import run_test_module_changed
+from skbase.utils.dependencies import _check_soft_dependencies
 
 PREDICT_METHODS = [
     "predict",
@@ -110,3 +111,25 @@ def test_pipeline_with_imputer_accepts_nan():
 
     pipe.fit(_with_nan(X), y)
     pipe.predict_proba(_with_nan(X))
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed(["skpro.regression", "skpro.datatypes"])
+    or not _check_soft_dependencies(["polars", "pyarrow"], severity="none"),
+    reason="run only if regression or datatypes changed, and polars present",
+)
+def test_polars_nan_and_index_null():
+    """Polars: IEEE NaN in features raises, null in __index__ column does not."""
+    import polars as pl
+
+    X, y = _get_data()
+    reg = _DummyNoMissing().fit(X, y)
+
+    X_pl = pl.DataFrame({"__index__": list(range(len(X))), **X.to_dict("list")})
+
+    age = X_pl["age"].clone().scatter(0, float("nan"))
+    with pytest.raises(ValueError, match="does not support missing values"):
+        reg.predict_proba(X_pl.with_columns(age))
+
+    index = X_pl["__index__"].clone().scatter(0, None)
+    reg.predict(X_pl.with_columns(index))

@@ -844,17 +844,30 @@ class BaseProbaRegressor(BaseEstimator):
         has_nans = metadata.get("has_nans", "NA")
         # has_nans may be "NA" if it cannot be inferred, e.g., for lazy containers
         if not isinstance(has_nans, str) and bool(has_nans):
-            raise ValueError(
-                f"{type(self).__name__} does not support missing values, "
-                f"but {var_name} passed to {type(self).__name__} contains "
+            name = type(self).__name__
+            msg = (
+                f"{name} does not support missing values, "
+                f"but {var_name} passed to {name} contains "
                 "missing values (NaN). This is indicated by the "
                 '"capability:missing" tag of the estimator being False. '
-                f"Either remove or impute missing values in {var_name} before "
-                "passing it, e.g., by using an imputer such as sklearn's "
-                "SimpleImputer in an skpro Pipeline, as in "
-                "Pipeline([('imputer', SimpleImputer()), ('reg', regressor)]), "
-                'or use an estimator with the "capability:missing" tag being True.'
             )
+            if var_name == "X":
+                # Pipeline transforms only X, so this advice does not apply to y
+                msg += (
+                    "Either remove or impute missing values in X before "
+                    "passing it, e.g., by using an imputer such as sklearn's "
+                    "SimpleImputer in an skpro Pipeline, as in "
+                    "Pipeline([('imputer', SimpleImputer()), ('reg', regressor)]), "
+                    'or use an estimator with the "capability:missing" tag '
+                    "being True."
+                )
+            else:
+                msg += (
+                    f"Remove or impute missing values in {var_name} before "
+                    "fitting, or use an estimator with the "
+                    '"capability:missing" tag being True.'
+                )
+            raise ValueError(msg)
 
     def _check_y(self, y):
         capa_missing = self.get_tag("capability:missing")
