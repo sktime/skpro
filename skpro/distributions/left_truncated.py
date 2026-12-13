@@ -1,4 +1,5 @@
 """Left Truncated Discrete Distribution."""
+
 from typing import Union
 
 from skpro.distributions.base import BaseDistribution
@@ -36,25 +37,20 @@ class LeftTruncated(TruncatedDistribution):
             distribution, lower=lower, upper=None, index=index, columns=columns
         )
 
-    def _iloc(self, rowidx=None, colidx=None):
-        distr = self.distribution.iloc[rowidx, colidx]
-
-        if rowidx is not None:
-            new_index = self.index[rowidx]
-        else:
-            new_index = self.index
-
-        if colidx is not None:
-            new_columns = self.columns[colidx]
-        else:
-            new_columns = self.columns
-
-        cls = type(self)
-        return cls(
-            distribution=distr,
-            lower=self.lower,
-            index=new_index,
-            columns=new_columns,
+    def _construct_subset(
+        self,
+        distribution,
+        lower,
+        upper,
+        index=None,
+        columns=None,
+    ):
+        """Construct a subset instance of ``LeftTruncated``."""
+        return type(self)(
+            distribution=distribution,
+            lower=lower,
+            index=index,
+            columns=columns,
         )
 
     @classmethod
