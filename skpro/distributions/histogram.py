@@ -71,8 +71,8 @@ class Histogram(_BaseArrayDistribution):
 
     _tags = {
         "authors": ["ShreeshaM07"],
-        "capabilities:approx": ["pdfnorm", "energy"],
-        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf"],
+        "capabilities:approx": ["pdfnorm"],
+        "capabilities:exact": ["mean", "var", "energy", "pdf", "log_pdf", "cdf", "ppf"],
         "distr:measuretype": "continuous",
         "distr:paramtype": "parametric",
         "broadcast_init": "on",
@@ -153,6 +153,8 @@ class Histogram(_BaseArrayDistribution):
                         * bin_mass_hist[j]
                         * abs(win_centre_bins[i] - win_centre_bins[j])
                     )
+            # within-bin term, E|U - U'| = w / 3 for iid uniform on width w
+            expected_value += np.sum(np.square(bin_mass_hist) * np.diff(bins_hist)) / 3
             energy_arr = expected_value
             return expected_value
 
@@ -172,6 +174,9 @@ class Histogram(_BaseArrayDistribution):
                             * bin_mass_hist[j]
                             * abs(win_centre_bins[i] - win_centre_bins[j])
                         )
+                expected_value += (
+                    np.sum(np.square(bin_mass_hist) * np.diff(bins_hist)) / 3
+                )
                 energy_arr_row.append(expected_value)
             energy_arr.append(energy_arr_row)
         energy_arr = np.array(energy_arr)
@@ -225,8 +230,8 @@ class Histogram(_BaseArrayDistribution):
                 X_upto_k = X * cdf - 0.5 * np.dot(
                     win_sum_bins[:k_1_bins], bin_mass_hist[:k_1_bins]
                 )
-                # if X is in last bin
-                if k_1_bins >= len(bin_mass_hist) - 1:
+                # if X is at the right end of the support
+                if k_1_bins >= len(bin_mass_hist):
                     energy_arr = X_upto_k
                     return energy_arr
                 # in the kth bin
@@ -266,8 +271,8 @@ class Histogram(_BaseArrayDistribution):
                     X_upto_k = X * cdf[i][j] - 0.5 * np.dot(
                         win_sum_bins[:k_1_bins], bin_mass_hist[:k_1_bins]
                     )
-                    # if X is in last bin
-                    if k_1_bins >= len(bin_mass_hist) - 1:
+                    # if X is at the right end of the support
+                    if k_1_bins >= len(bin_mass_hist):
                         energy_arr_row.append(X_upto_k)
                         continue
                     # in the kth bin
