@@ -67,6 +67,23 @@ def test_single_component_reduces_to_normal_pdf_and_cdf():
     not run_test_for_class(NormalMixture),
     reason="run test only if tested object has changed",
 )
+@pytest.mark.parametrize("weight", [0.0, 1e-305])
+def test_log_pdf_preserves_small_weights(weight):
+    """A distant component must not gain mass from a floor on its weight."""
+    from scipy.stats import norm
+
+    d = NormalMixture(pi=[1.0, weight], mu=[0.0, 100.0], sigma=[1.0, 1.0])
+    expected = norm.logpdf(100.0)
+    if weight > 0:
+        expected = np.logaddexp(expected, np.log(weight) + norm.logpdf(0.0))
+    with np.errstate(divide="raise"):
+        np.testing.assert_allclose(d.log_pdf(100.0), expected)
+
+
+@pytest.mark.skipif(
+    not run_test_for_class(NormalMixture),
+    reason="run test only if tested object has changed",
+)
 def test_rowwise_weights_change_rowwise_mean():
     """Per-sample weights should produce different means per row."""
     pi = np.array([[0.9, 0.1], [0.1, 0.9]])
