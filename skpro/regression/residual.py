@@ -192,7 +192,10 @@ class ResidualDouble(BaseProbaRegressor):
             labels predicted for `X`
         """
         method = "predict"
-        y_pred = y.copy()
+        # start from in-sample predictions of est, fitted on all data in _fit,
+        # so indices not in any test fold are predicted in-sample, and the
+        # buffer has float dtype even if y is integer (avoids truncation)
+        y_pred = getattr(est, method)(X)
 
         for tr_idx, tt_idx in cv.split(X):
             X_train = X.iloc[tr_idx]
