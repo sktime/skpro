@@ -6,7 +6,9 @@ this allows to turn on/off differential testing (for shorter runtime)
 "on" condition ensures that only estimators are tested that have changed,
     more precisely, only estimators whose class is in a module
     that has changed compared to the main branch
-by default, this is off, including for default local runs of pytest
+by default, this is on, including for default local runs of pytest,
+    as it is set to True in the pytest addopts in setup.cfg
+to run tests for all estimators, pass --only_changed_modules False
 
 adds an --only_vm_estimators option to pytest
 this allows to turn on/off testing of estimators that require their own VM,
