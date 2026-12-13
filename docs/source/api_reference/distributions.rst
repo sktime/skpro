@@ -80,6 +80,7 @@ Continuous support - non-negative reals
     InverseGamma
     InverseGaussian
     LogLaplace
+    Maxwell
     Pareto
     Rayleigh
     TruncatedPareto
