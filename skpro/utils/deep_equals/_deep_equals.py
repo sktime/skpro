@@ -5,7 +5,10 @@ Objects compared can have one of the following valid types:
     pd.Series, pd.DataFrame, np.ndarray
     lists, tuples, or dicts of a valid type (recursive)
     polars.DataFrame, polars.LazyFrame
+    skbase BaseObject instances
+    scikit-learn BaseEstimator and BaseCrossValidator instances
 """
+from skbase.base import BaseObject
 from skbase.utils.deep_equals._common import _make_ret
 from skbase.utils.deep_equals._deep_equals import deep_equals as _deep_equals
 from skbase.utils.dependencies import _check_soft_dependencies
@@ -21,6 +24,9 @@ def deep_equals(x, y, return_msg=False, plugins=None):
         types compatible with != comparison
         pd.Series, pd.DataFrame, np.ndarray
         lists, tuples, or dicts of a valid type (recursive)
+        polars.DataFrame, polars.LazyFrame
+        skbase BaseObject instances
+        scikit-learn BaseEstimator and BaseCrossValidator instances
 
     Important note:
         this function will return "not equal" if types of x,y are different
@@ -58,10 +64,14 @@ def deep_equals(x, y, return_msg=False, plugins=None):
             [colname] - if pandas.DataFrame: column with name colname is not equal
             != - call to generic != returns False
             .polars_equals - .equals of polars returns False
+            .params - BaseObject parameters are not equal
+            .__dict__ - scikit-learn object attributes are not equal
     """
     # call deep_equals_custom with default plugins
     plugins_default = [
         _polars_equals_plugin,
+        _base_object_equals_plugin,
+        _sklearn_equals_plugin,
     ]
 
     if plugins is not None:
@@ -95,3 +105,46 @@ def _polars_equals_plugin(x, y, return_msg=False):
         return ret(x.collect().equals(y.collect()), ".polars_equals")
 
     return None
+
+
+def _base_object_equals_plugin(x, y, return_msg=False, deep_equals=None):
+    """Compare two BaseObject instances using the active deep_equals plugins."""
+    if not isinstance(x, BaseObject):
+        return None
+
+    ret = _make_ret(return_msg)
+
+    is_equal, msg = deep_equals(
+        x.get_params(deep=False),
+        y.get_params(deep=False),
+        return_msg=True,
+    )
+    if not is_equal:
+        return ret(False, ".params" + msg)
+
+    return ret(True, "")
+
+
+def _sklearn_equals_plugin(x, y, return_msg=False, deep_equals=None):
+    """Compare two scikit-learn estimators or splitters by attribute state."""
+    sklearn_available = _check_soft_dependencies("scikit-learn", severity="none")
+
+    if not sklearn_available:
+        return None
+
+    from sklearn.base import BaseEstimator
+    from sklearn.model_selection import BaseCrossValidator
+
+    if isinstance(x, BaseObject):
+        return None
+
+    if not isinstance(x, (BaseEstimator, BaseCrossValidator)):
+        return None
+
+    ret = _make_ret(return_msg)
+
+    is_equal, msg = deep_equals(x.__dict__, y.__dict__, return_msg=True)
+    if not is_equal:
+        return ret(False, ".__dict__" + msg)
+
+    return ret(True, "")
