@@ -1414,9 +1414,11 @@ class BaseDistribution(BaseObject):
         spl = splx - sply
         energy = spl.abs().sum(axis=1)
 
-        # todo: check if can use self._sample_mean
+        # group by all index levels except the sample level 0,
+        # to also cover the case where self.index is a pd.MultiIndex
         if self.ndim > 0:
-            energy = energy.groupby(level=1, sort=False)
+            levels = list(range(1, energy.index.nlevels))
+            energy = energy.groupby(level=levels, sort=False)
         energy = energy.mean()
         if self.ndim > 0:
             energy = pd.DataFrame(energy, index=self.index, columns=["energy"])
@@ -1610,7 +1612,7 @@ class BaseDistribution(BaseObject):
         if self.ndim == 0:
             return np.mean(spl)
         spl_df = pd.concat(spl, keys=range(approx_spl_size))
-        return spl_df.groupby(level=1, sort=False).mean()
+        return self._sample_mean(spl_df)
 
     def _coerce_to_self_index_df(self, x, flatten=True):
         """Coerce input to type similar to self.

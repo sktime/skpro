@@ -213,6 +213,9 @@ class BaseProbaMetric(BaseObject):
                 "for interval metrics."
             )
 
+        # index of the return, passed through from the inputs
+        out_index = _get_out_index(y_true, y_pred_inner)
+
         # pass to inner function
         out = self._evaluate_by_index(y_true_inner, y_pred_inner, **kwargs)
 
@@ -232,6 +235,7 @@ class BaseProbaMetric(BaseObject):
             else:
                 out = _groupby_dot(out, multioutput)
 
+        out = _set_index(out, out_index)
         return out
 
     def _evaluate_by_index(self, y_true, y_pred, **kwargs):
@@ -510,6 +514,7 @@ class BaseDistrMetric(BaseProbaMetric):
         else:
             multivariate = False
 
+        out_index = _get_out_index(y_true, y_pred)
         y_true = self._coerce_inner_df(y_true)
 
         if "C_true" in kwargs:
@@ -524,12 +529,14 @@ class BaseDistrMetric(BaseProbaMetric):
                 y_true=y_true, y_pred=y_pred, multioutput=multioutput, **kwargs_inner
             )
             res.columns = ["score"]
-            return res
+            return _set_index(res, out_index)
         else:
             res_by_col = []
-            for col in y_pred.columns:
-                y_pred_col = y_pred.loc[:, [col]]
-                y_true_col = y_true.loc[:, [col]]
+            # select columns by position, since label based selection via loc
+            # is ambiguous for distributions with row pd.MultiIndex
+            for i, col in enumerate(y_pred.columns):
+                y_pred_col = y_pred.iloc[:, [i]]
+                y_true_col = y_true.iloc[:, [i]]
                 res_for_col = self._evaluate_by_index(
                     y_true=y_true_col,
                     y_pred=y_pred_col,
@@ -540,7 +547,30 @@ class BaseDistrMetric(BaseProbaMetric):
                 res_by_col += [res_for_col]
             res = pd.concat(res_by_col, axis=1)
 
-        return res
+        return _set_index(res, out_index)
+
+
+def _get_out_index(y_true, y_pred):
+    """Get the row index to use for the return of evaluate_by_index.
+
+    The index of ``y_true`` is used if it is a pandas object,
+    otherwise the index of ``y_pred``, if it has one, otherwise None.
+    This passes through any index, including a ``pd.MultiIndex``.
+    """
+    if isinstance(y_true, (pd.Series, pd.DataFrame)):
+        return y_true.index
+    return getattr(y_pred, "index", None)
+
+
+def _set_index(out, index):
+    """Set row index of out to index, if out is pandas and lengths match."""
+    if index is None or not isinstance(out, (pd.Series, pd.DataFrame)):
+        return out
+    if len(out) != len(index):
+        return out
+    out = out.copy()
+    out.index = index
+    return out
 
 
 def _groupby_dot(df, weights):
