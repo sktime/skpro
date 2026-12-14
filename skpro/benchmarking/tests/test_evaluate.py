@@ -117,3 +117,50 @@ def test_evaluate_common_configs(cv, scoring, backend):
         expected[i] = scoring(y_test, y_pred, y_train=y_train)
 
     np.testing.assert_array_equal(actual, expected)
+
+
+class _FailingRegressor(ResidualDouble):
+    """ResidualDouble that fails in fit on training sets with fewer than 10 rows."""
+
+    def _fit(self, X, y):
+        if len(X) < 10:
+            raise RuntimeError("fit failed on purpose")
+        return super()._fit(X, y)
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed(["skpro.benchmarking", "skpro.metrics"]),
+    reason="Test only if skpro.benchmarking or skpro.metrics has been changed",
+)
+@pytest.mark.parametrize("error_score", [-1000.0, np.inf, np.nan])
+def test_evaluate_error_score(error_score):
+    """Scores of failed folds are set to error_score, other folds are kept."""
+    X = pd.DataFrame({"x": np.arange(20, dtype=float)})
+    y = pd.DataFrame({"y": 2 * np.arange(20, dtype=float)})
+    # first split trains on 5 rows (fails), second split on 15 rows (succeeds)
+    cv = [(np.arange(15, 20), np.arange(0, 15)), (np.arange(0, 15), np.arange(15, 20))]
+
+    class _ListCV:
+        def split(self, X):
+            return iter(cv)
+
+        def get_n_splits(self, X=None):
+            return len(cv)
+
+    scoring = [CRPS(), PinballLoss(alpha=[0.1, 0.9])]
+
+    with pytest.warns(UserWarning, match="fitting of estimator"):
+        out = evaluate(
+            estimator=_FailingRegressor(LinearRegression()),
+            X=X,
+            y=y,
+            cv=_ListCV(),
+            scoring=scoring,
+            error_score=error_score,
+        )
+
+    score_cols = ["test_CRPS", "test_PinballLoss_[0.1, 0.9]"]
+    assert set(score_cols).issubset(out.columns)
+    for col in score_cols:
+        np.testing.assert_array_equal(out[col].iloc[0], error_score)
+        assert np.isfinite(out[col].iloc[1])

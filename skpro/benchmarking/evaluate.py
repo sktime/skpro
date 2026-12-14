@@ -305,15 +305,9 @@ def _evaluate_fold(x, meta):
             method = getattr(estimator, pred_type[scitype])
             for metric in scoring.get(scitype):
                 pred_args = _get_pred_args_from_metric(scitype, metric)
-                if pred_args == {}:
-                    time_key = f"{scitype}_time"
-                    result_key = f"test_{metric.name}"
-                    y_pred_key = f"y_{scitype}"
-                else:
-                    argval = list(pred_args.values())[0]
-                    time_key = f"{scitype}_{argval}_time"
-                    result_key = f"test_{metric.name}_{argval}"
-                    y_pred_key = f"y_{scitype}_{argval}"
+                time_key, result_key, y_pred_key = _get_result_keys(
+                    scitype, metric, pred_args
+                )
 
                 # make prediction
                 if y_pred_key not in y_preds_cache.keys():
@@ -343,6 +337,14 @@ def _evaluate_fold(x, meta):
                 """,
                 stacklevel=2,
             )
+            # scores that could not be computed are set to error_score,
+            # scores computed before the exception are kept
+            for scitype in scoring:
+                for metric in scoring.get(scitype):
+                    pred_args = _get_pred_args_from_metric(scitype, metric)
+                    _, result_key, _ = _get_result_keys(scitype, metric, pred_args)
+                    if result_key not in temp_result:
+                        temp_result[result_key] = [error_score]
 
     # format results data frame and return
     temp_result["fit_time"] = [fit_time]
@@ -373,6 +375,20 @@ def _get_pred_args_from_metric(scitype, metric):
     return {}
 
 
+def _get_result_keys(scitype, metric, pred_args):
+    """Get the keys of prediction time, score and prediction in the results."""
+    if pred_args == {}:
+        time_key = f"{scitype}_time"
+        result_key = f"test_{metric.name}"
+        y_pred_key = f"y_{scitype}"
+    else:
+        argval = list(pred_args.values())[0]
+        time_key = f"{scitype}_{argval}_time"
+        result_key = f"test_{metric.name}_{argval}"
+        y_pred_key = f"y_{scitype}_{argval}"
+    return time_key, result_key, y_pred_key
+
+
 def _get_column_order_and_datatype(metric_types, return_data=True):
     """Get the ordered column name and input datatype of results."""
     others_metadata = {"len_y_train": "int"}
@@ -384,15 +400,9 @@ def _get_column_order_and_datatype(metric_types, return_data=True):
     for scitype in metric_types:
         for metric in metric_types.get(scitype):
             pred_args = _get_pred_args_from_metric(scitype, metric)
-            if pred_args == {}:
-                time_key = f"{scitype}_time"
-                result_key = f"test_{metric.name}"
-                y_pred_key = f"y_{scitype}"
-            else:
-                argval = list(pred_args.values())[0]
-                time_key = f"{scitype}_{argval}_time"
-                result_key = f"test_{metric.name}_{argval}"
-                y_pred_key = f"y_{scitype}_{argval}"
+            time_key, result_key, y_pred_key = _get_result_keys(
+                scitype, metric, pred_args
+            )
             fit_metadata[time_key] = "float"
             metrics_metadata[result_key] = "float"
             if return_data:
