@@ -36,6 +36,7 @@ Continuous support - full reals
     :template: class.rst
 
     Cauchy
+    GeneralizedExtremeValue
     Gumbel
     Laplace
     Logistic

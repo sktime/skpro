@@ -20,6 +20,7 @@ __all__ = [
     "Fisk",
     "Gamma",
     "Gumbel",
+    "GeneralizedExtremeValue",
     "GeneralizedPareto",
     "Geometric",
     "Gompertz",
@@ -84,6 +85,7 @@ from skpro.distributions.f_dist import FDist
 from skpro.distributions.fatigue_life import FatigueLife
 from skpro.distributions.fisk import Fisk
 from skpro.distributions.gamma import Gamma
+from skpro.distributions.gen_extreme import GeneralizedExtremeValue
 from skpro.distributions.gen_pareto import GeneralizedPareto
 from skpro.distributions.geometric import Geometric
 from skpro.distributions.gompertz import Gompertz
