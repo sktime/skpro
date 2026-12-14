@@ -206,17 +206,12 @@ class HistBinnedProbaRegressor(BaseProbaRegressor):
         # map classes probabilities/bin_mass to class names
         classes_proba_ = pd.DataFrame(y_pred_proba, columns=classes_)
 
-        # Identify missing classes
-        missing_classes = set(class_bins) - set(classes_)
-        if missing_classes:
-            # Add missing classes with 0 values
-            for missing_class in missing_classes:
-                classes_proba_[missing_class] = 0
-            # Sort columns based on the numerical part of the class names
-            # in order to match with the bins while calling Histogram distribution
-            classes_proba_ = classes_proba_.reindex(
-                sorted(classes_proba_.columns, key=lambda x: int(x[5:])), axis=1
-            )
+        # put columns in bin order, to match the bins of the Histogram below.
+        # This has to be done always, not only if classes are missing:
+        # the classifier sorts classes_ lexicographically,
+        # so "class10" comes before "class2" if there are more than 10 bins.
+        # Classes without training samples are not in classes_, they get mass 0.
+        classes_proba_ = classes_proba_.reindex(columns=class_bins, fill_value=0)
 
         self.classes_proba_ = classes_proba_
         y_pred_proba = np.array(classes_proba_)
