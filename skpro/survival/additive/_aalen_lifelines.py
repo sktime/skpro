@@ -56,6 +56,7 @@ class AalenAdditive(_LifelinesAdapter, BaseSurvReg):
         #
         # CI and test flags
         # -----------------
+        "tests:specific": ["skpro.survival.adapters.tests.test_lifelines"],
         "tests:skip_by_name": ["test_class_has_doctest_example"],
     }
 
