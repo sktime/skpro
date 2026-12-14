@@ -4,13 +4,16 @@
 import numpy as np
 import pandas as pd
 from scipy.integrate import quad
-from scipy.special import erf, erfinv
+from scipy.special import erf
+from scipy.stats import lognorm, rv_continuous
 
-from skpro.distributions.base import BaseDistribution
+from skpro.distributions.adapters.scipy import _ScipyAdapter
 
 
-class LogNormal(BaseDistribution):
+class LogNormal(_ScipyAdapter):
     r"""Log-Normal distribution.
+
+    Most methods wrap ``scipy.stats.lognorm``.
 
     Parameterized by mean and standard deviation of the logarithm of the distribution,
     :math:`\mu` and :math:`\sigma`, respectively, such that the cdf
@@ -135,112 +138,14 @@ class LogNormal(BaseDistribution):
     #         energy = pd.DataFrame(energy_arr, index=self.index, columns=["energy"])
     #     return energy
 
-    def _mean(self):
-        """Return expected value of the distribution.
+    def _get_scipy_object(self) -> rv_continuous:
+        return lognorm
 
-        Returns
-        -------
-        2D np.ndarray, same shape as ``self``
-            expected value of distribution (entry-wise)
-        """
+    def _get_scipy_param(self):
         mu = self._bc_params["mu"]
         sigma = self._bc_params["sigma"]
 
-        mean_arr = np.exp(mu + sigma**2 / 2)
-        return mean_arr
-
-    def _var(self):
-        r"""Return element/entry-wise variance of the distribution.
-
-        Returns
-        -------
-        2D np.ndarray, same shape as ``self``
-            variance of the distribution (entry-wise)
-        """
-        mu = self._bc_params["mu"]
-        sigma = self._bc_params["sigma"]
-
-        sd_arr = np.exp(2 * mu + 2 * sigma**2) - np.exp(2 * mu + sigma**2)
-        return sd_arr
-
-    def _pdf(self, x):
-        """Probability density function.
-
-        Parameters
-        ----------
-        x : 2D np.ndarray, same shape as ``self``
-            values to evaluate the pdf at
-
-        Returns
-        -------
-        2D np.ndarray, same shape as ``self``
-            pdf values at the given points
-        """
-        mu = self._bc_params["mu"]
-        sigma = self._bc_params["sigma"]
-
-        pdf_arr = np.exp(-0.5 * ((np.log(x) - mu) / sigma) ** 2)
-        pdf_arr = pdf_arr / (x * sigma * np.sqrt(2 * np.pi))
-        return pdf_arr
-
-    def _log_pdf(self, x):
-        """Logarithmic probability density function.
-
-        Parameters
-        ----------
-        x : 2D np.ndarray, same shape as ``self``
-            values to evaluate the pdf at
-
-        Returns
-        -------
-        2D np.ndarray, same shape as ``self``
-            log pdf values at the given points
-        """
-        mu = self._bc_params["mu"]
-        sigma = self._bc_params["sigma"]
-
-        lpdf_arr = -0.5 * ((np.log(x) - mu) / sigma) ** 2
-        lpdf_arr = lpdf_arr - np.log(x * sigma * np.sqrt(2 * np.pi))
-        return lpdf_arr
-
-    def _cdf(self, x):
-        """Cumulative distribution function.
-
-        Parameters
-        ----------
-        x : 2D np.ndarray, same shape as ``self``
-            values to evaluate the cdf at
-
-        Returns
-        -------
-        2D np.ndarray, same shape as ``self``
-            cdf values at the given points
-        """
-        mu = self._bc_params["mu"]
-        sigma = self._bc_params["sigma"]
-
-        cdf_arr = 0.5 + 0.5 * erf((np.log(x) - mu) / (sigma * np.sqrt(2)))
-        return cdf_arr
-
-    def _ppf(self, p):
-        """Quantile function = percent point function = inverse cdf.
-
-        Parameters
-        ----------
-        p : 2D np.ndarray, same shape as ``self``
-            values to evaluate the ppf at
-
-        Returns
-        -------
-        2D np.ndarray, same shape as ``self``
-            ppf values at the given points
-        """
-        mu = self._bc_params["mu"]
-        sigma = self._bc_params["sigma"]
-
-        icdf_arr = mu + sigma * np.sqrt(2) * erfinv(2 * p - 1)
-        icdf_arr = np.exp(icdf_arr)
-        return icdf_arr
+        return [], {"s": sigma, "scale": np.exp(mu)}
 
     def _energy_self(self):
         r"""Energy of self, w.r.t. self.
