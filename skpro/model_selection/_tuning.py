@@ -8,7 +8,12 @@ import numpy as np
 import pandas as pd
 from sklearn.model_selection import ParameterGrid, ParameterSampler, check_cv
 
-from skpro.benchmarking.evaluate import evaluate
+from skpro.benchmarking.evaluate import (
+    _coerce_metric,
+    _get_metric_result_keys,
+    _get_metric_scitype,
+    evaluate,
+)
 from skpro.regression.base._delegate import _DelegatedProbaRegressor
 from skpro.utils.parallel import parallelize
 
@@ -154,9 +159,18 @@ class BaseGridSearch(_DelegatedProbaRegressor):
         """
         cv = check_cv(self.cv)
 
-        # scoring = check_scoring(self.scoring, obj=self)
-        scoring = self.scoring
-        scoring_name = f"test_{scoring.name}"
+        if isinstance(self.scoring, list):
+            raise ValueError(
+                "scoring in GridSearchCV/RandomizedSearchCV must be a single metric, "
+                "str, callable, or None, not a list."
+            )
+
+        scoring = _coerce_metric(self.scoring)
+        scitype = _get_metric_scitype(scoring)
+        scoring_name, pred_time_name, _, _ = _get_metric_result_keys(scitype, scoring)
+        lower_is_better = (
+            scoring.get_tag("lower_is_better") if hasattr(scoring, "get_tag") else True
+        )
 
         backend = self.backend
         backend_params = self.backend_params if self.backend_params else {}
@@ -180,7 +194,7 @@ class BaseGridSearch(_DelegatedProbaRegressor):
             )
 
             # Filter columns.
-            out = out.filter(items=[scoring_name, "fit_time", "pred_time"], axis=1)
+            out = out.filter(items=[scoring_name, "fit_time", pred_time_name], axis=1)
 
             # Aggregate results.
             out = out.mean()
@@ -227,20 +241,22 @@ class BaseGridSearch(_DelegatedProbaRegressor):
 
         # Rank results, according to whether greater is better for the given scoring.
         results[f"rank_{scoring_name}"] = results.loc[:, f"mean_{scoring_name}"].rank(
-            ascending=scoring.get_tag("lower_is_better")
+            ascending=lower_is_better
         )
 
         self.cv_results_ = results
 
-        # Select best parameters.
-        self.best_index_ = results.loc[:, f"rank_{scoring_name}"].argmin()
         # Raise error if all fits in evaluate failed because all score values are NaN.
-        if self.best_index_ == -1:
+        ranks = results.loc[:, f"rank_{scoring_name}"]
+        if ranks.isna().all():
             raise RuntimeError(
                 f"""All fits of estimator failed,
                 set error_score='raise' to see the exceptions.
                 Failed estimator: {self.estimator}"""
             )
+
+        # Select best parameters.
+        self.best_index_ = int(ranks.argmin())
         self.best_score_ = results.loc[self.best_index_, f"mean_{scoring_name}"]
         self.best_params_ = results.loc[self.best_index_, "params"]
         self.best_estimator_ = self.estimator.clone().set_params(**self.best_params_)
@@ -257,14 +273,20 @@ class BaseGridSearch(_DelegatedProbaRegressor):
         # Select n best estimator
         self.n_best_estimators_ = []
         self.n_best_scores_ = []
-        for i in range(self.return_n_best_estimators):
+        n_best = min(self.return_n_best_estimators, len(results))
+        for i in range(n_best):
             params = results["params"].iloc[i]
             rank = results[f"rank_{scoring_name}"].iloc[i]
+            if pd.isna(rank):
+                continue
             rank = str(int(rank))
-            estimator = self.estimator.clone().set_params(**params)
-            # Refit model with best parameters.
-            if self.refit:
-                estimator.fit(X, y, C=C)
+            if i == 0 and self.refit and params == self.best_params_:
+                estimator = self.best_estimator_
+            else:
+                estimator = self.estimator.clone().set_params(**params)
+                # Refit model with best parameters.
+                if self.refit:
+                    estimator.fit(X, y, C=C)
             self.n_best_estimators_.append((rank, estimator))
             # Save score
             score = results[f"mean_{scoring_name}"].iloc[i]
@@ -620,7 +642,7 @@ class GridSearchCV(BaseGridSearch):
             "estimator": ResidualDouble(LinearRegression()),
             "cv": KFold(n_splits=4),
             "param_grid": {"estimator__fit_intercept": [True, False]},
-            "scoring": PinballLoss(),
+            "scoring": PinballLoss(alpha=0.5),
             "error_score": "raise",
         }
 
@@ -639,6 +661,7 @@ class GridSearchCV(BaseGridSearch):
             "cv": KFold(n_splits=3),
             "param_grid": {"estimator__fit_intercept": [True, False]},
             "scoring": CRPS(),
+            "backend": None,
             "error_score": "raise",
             "update_behaviour": "inner_only",
         }
@@ -832,6 +855,7 @@ class RandomizedSearchCV(BaseGridSearch):
         verbose=0,
         return_n_best_estimators=1,
         random_state=None,
+        backend="loky",
         error_score=np.nan,
         backend_params=None,
         update_behaviour="no_update",
@@ -843,6 +867,7 @@ class RandomizedSearchCV(BaseGridSearch):
             cv=cv,
             verbose=verbose,
             return_n_best_estimators=return_n_best_estimators,
+            backend=backend,
             error_score=error_score,
             backend_params=backend_params,
             update_behaviour=update_behaviour,
@@ -895,7 +920,7 @@ class RandomizedSearchCV(BaseGridSearch):
             "estimator": ResidualDouble(LinearRegression()),
             "cv": KFold(n_splits=4),
             "param_distributions": {"estimator__fit_intercept": [True, False]},
-            "scoring": PinballLoss(),
+            "scoring": PinballLoss(alpha=0.5),
             "error_score": "raise",
         }
 
@@ -914,6 +939,7 @@ class RandomizedSearchCV(BaseGridSearch):
             "cv": KFold(n_splits=3),
             "param_distributions": {"estimator__fit_intercept": [True, False]},
             "scoring": CRPS(),
+            "backend": None,
             "error_score": "raise",
             "update_behaviour": "inner_only",
         }

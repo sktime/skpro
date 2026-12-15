@@ -117,3 +117,42 @@ def test_evaluate_common_configs(cv, scoring, backend):
         expected[i] = scoring(y_test, y_pred, y_train=y_train)
 
     np.testing.assert_array_equal(actual, expected)
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed(["skpro.benchmarking", "skpro.metrics"]),
+    reason="Test only if skpro.benchmarking or skpro.metrics has been changed",
+)
+def test_evaluate_scoring_none_str_callable_and_parameterized():
+    """Test evaluate with None, craft string, plain callable, and parameterized."""
+    X, y = load_diabetes(return_X_y=True, as_frame=True)
+    X, y = X.iloc[:40], pd.DataFrame(y.iloc[:40])
+    estimator = ResidualDouble(LinearRegression(), min_scale=1)
+    cv = KFold(n_splits=2)
+
+    def mae_loss(y_true, y_pred):
+        return float((y_true - y_pred).abs().mean().iloc[0])
+
+    out_none = evaluate(estimator=estimator, X=X, y=y, cv=cv, scoring=None)
+    assert "test_CRPS" in out_none.columns
+    assert "pred_proba_time" in out_none.columns
+
+    out_str = evaluate(estimator=estimator, X=X, y=y, cv=cv, scoring="CRPS()")
+    np.testing.assert_allclose(out_str["test_CRPS"], out_none["test_CRPS"])
+
+    out_call = evaluate(estimator=estimator, X=X, y=y, cv=cv, scoring=mae_loss)
+    assert "test_mae_loss" in out_call.columns
+    assert "pred_time" in out_call.columns
+    assert np.all(out_call["test_mae_loss"] >= 0)
+
+    out_param = evaluate(
+        estimator=estimator,
+        X=X,
+        y=y,
+        cv=cv,
+        scoring=[PinballLoss(alpha=0.5), EmpiricalCoverage(coverage=0.9)],
+    )
+    assert "test_PinballLoss_0.5" in out_param.columns
+    assert "pred_quantiles_0.5_time" in out_param.columns
+    assert "test_EmpiricalCoverage_0.9" in out_param.columns
+    assert "pred_interval_0.9_time" in out_param.columns
