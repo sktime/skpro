@@ -14,15 +14,73 @@ from skpro.utils.deep_equals import deep_equals
 TEST_ALPHAS = [0.05, [0.1], [0.25, 0.75], [0.3, 0.1, 0.9]]
 
 
+def _sanitize_state_arrays(obj):
+    """Convert non-numeric ndarrays (e.g. Tree.nodes) to lists for deep_equals."""
+    import numpy as np
+
+    if isinstance(obj, np.ndarray) and obj.dtype.kind in ("V", "O", "U", "S"):
+        return obj.tolist()
+    if isinstance(obj, dict):
+        return {k: _sanitize_state_arrays(v) for k, v in obj.items()}
+    if isinstance(obj, tuple):
+        return tuple(_sanitize_state_arrays(v) for v in obj)
+    if isinstance(obj, list):
+        return [_sanitize_state_arrays(v) for v in obj]
+    return obj
+
+
 def _estimator_equals_plugin(x, y, return_msg=False):
-    """Compare BaseEstimator, BaseCrossValidator, and BaseObject by params/state."""
+    """Compare estimators, CV splitters, Trees, and RandomStates by state."""
+    import numpy as np
     from skbase.base import BaseObject
     from sklearn.base import BaseEstimator
     from sklearn.model_selection import BaseCrossValidator
+    from sklearn.tree._tree import Tree
 
     if type(x) is not type(y):
         return None
-    if isinstance(x, (BaseEstimator, BaseObject)):
+    if isinstance(x, np.random.RandomState):
+        return deep_equals(
+            _sanitize_state_arrays(x.get_state()),
+            _sanitize_state_arrays(y.get_state()),
+            return_msg=return_msg,
+            plugins=[_estimator_equals_plugin],
+        )
+    if isinstance(x, Tree):
+        return deep_equals(
+            _sanitize_state_arrays(x.__getstate__()),
+            _sanitize_state_arrays(y.__getstate__()),
+            return_msg=return_msg,
+            plugins=[_estimator_equals_plugin],
+        )
+    if isinstance(x, BaseEstimator):
+        x_state = {
+            "params": x.get_params(deep=True),
+            "fitted": _sanitize_state_arrays(
+                {
+                    k: v
+                    for k, v in x.__dict__.items()
+                    if k.endswith("_") and not k.startswith("_")
+                }
+            ),
+        }
+        y_state = {
+            "params": y.get_params(deep=True),
+            "fitted": _sanitize_state_arrays(
+                {
+                    k: v
+                    for k, v in y.__dict__.items()
+                    if k.endswith("_") and not k.startswith("_")
+                }
+            ),
+        }
+        return deep_equals(
+            x_state,
+            y_state,
+            return_msg=return_msg,
+            plugins=[_estimator_equals_plugin],
+        )
+    if isinstance(x, BaseObject):
         return deep_equals(
             x.get_params(deep=True),
             y.get_params(deep=True),
@@ -266,30 +324,35 @@ class TestAllRegressors(PackageConfig, BaseFixtureGenerator, QuickTester):
         regressor = object_instance
         regressor.fit(X_train, y_train)
 
-        dict_before = regressor.__dict__.copy()
+        dict_before = copy.deepcopy(regressor.__dict__)
         params_before = copy.deepcopy(regressor.get_params(deep=True))
 
         method = getattr(regressor, method_nsc)
-        method(X_test)
-        method(X_test[:5])
+        for X_pred in (X_test, X_test[:5]):
+            method(X_pred)
 
-        dict_after = regressor.__dict__
-        is_equal, msg = deep_equals(dict_after, dict_before, return_msg=True)
-        assert is_equal, (
-            f"Estimator: {type(regressor).__name__} changes __dict__ "
-            f"during {method_nsc}, "
-            f"reason/location of discrepancy (x=after, y=before): {msg}"
-        )
+            dict_after = regressor.__dict__
+            is_equal, msg = deep_equals(
+                dict_after,
+                dict_before,
+                return_msg=True,
+                plugins=[_estimator_equals_plugin],
+            )
+            assert is_equal, (
+                f"Estimator: {type(regressor).__name__} changes __dict__ "
+                f"during {method_nsc}, "
+                f"reason/location of discrepancy (x=after, y=before): {msg}"
+            )
 
-        params_after = regressor.get_params(deep=True)
-        is_equal, msg = deep_equals(
-            params_after,
-            params_before,
-            return_msg=True,
-            plugins=[_estimator_equals_plugin],
-        )
-        assert is_equal, (
-            f"Estimator: {type(regressor).__name__} mutates parameters "
-            f"during {method_nsc}, "
-            f"reason/location of discrepancy (x=after, y=before): {msg}"
-        )
+            params_after = regressor.get_params(deep=True)
+            is_equal, msg = deep_equals(
+                params_after,
+                params_before,
+                return_msg=True,
+                plugins=[_estimator_equals_plugin],
+            )
+            assert is_equal, (
+                f"Estimator: {type(regressor).__name__} mutates parameters "
+                f"during {method_nsc}, "
+                f"reason/location of discrepancy (x=after, y=before): {msg}"
+            )
