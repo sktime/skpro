@@ -363,6 +363,15 @@
         "doc",
         "maintenance"
       ]
+    },
+    {
+      "login": "CAOShurong",
+      "name": "ShurongCAO",
+      "avatar_url": "https://avatars.githubusercontent.com/u/170531907?v=4",
+      "profile": "https://github.com/CAOShurong",
+      "contributions": [
+        "code"
+      ]
     }
   ]
 }

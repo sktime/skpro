@@ -3,10 +3,27 @@
 
 __author__ = ["abdulsobur"]
 
+import numpy as np
 import pandas as pd
+from scipy.special import exp1
 from scipy.stats import gompertz, rv_continuous
 
 from skpro.distributions.adapters.scipy import _ScipyAdapter
+
+
+def _scaled_exp1(c, factor=1):
+    """Return H(z) = exp(z) E1(z) at z = factor * c without overflow."""
+    c = np.asarray(c, dtype=float)
+    result = np.empty_like(c)
+    small = c < 500 / factor
+    z = factor * c[small]
+    result[small] = np.exp(z) * exp1(z)
+
+    # H(z) ~ sum (-1)^k k! / z^(k+1). For z >= 500 the first omitted
+    # term is at most 7! / 500^7 times the leading term (about 6e-16).
+    inv_z = (1 / factor) / c[~small]
+    result[~small] = np.polyval([720, -120, 24, -6, 2, -1, 1, 0], inv_z)
+    return result
 
 
 class Gompertz(_ScipyAdapter):
@@ -38,8 +55,8 @@ class Gompertz(_ScipyAdapter):
     """
 
     _tags = {
-        "capabilities:approx": ["energy", "pdfnorm"],
-        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf"],
+        "capabilities:approx": ["pdfnorm"],
+        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf", "energy"],
         "distr:measuretype": "continuous",
         "distr:paramtype": "parametric",
         "broadcast_init": "on",
@@ -59,6 +76,33 @@ class Gompertz(_ScipyAdapter):
         scale = self._bc_params["scale"]
 
         return [], {"c": c, "scale": scale}
+
+    def _energy_self(self):
+        """Compute E|X-Y| for independent copies X and Y."""
+        c = self._bc_params["c"]
+        scale = self._bc_params["scale"]
+        # E[X] = scale * H(c), and min(X, Y) has shape 2c.
+        energy = 2 * (_scaled_exp1(c) - _scaled_exp1(c, factor=2)) * scale
+        return energy.sum(axis=1) if self.ndim else energy
+
+    def _energy_x(self, x):
+        """Compute E|X-x| by integrating the survival function above x."""
+        c = np.asarray(self._bc_params["c"], dtype=float)
+        x = np.asarray(x, dtype=float)
+        scale = self._bc_params["scale"]
+        # For x >= 0, E[(X-x)+] = scale * exp(-t) * H(c+t),
+        # where t = c * expm1(x / scale). For x < 0, E|X-x| = E[X] - x.
+        with np.errstate(over="ignore"):
+            z = np.maximum(x, 0.0) / scale
+        # exp(-t) rounds to zero beyond t = 746. Compare in log space
+        # and split expm1(z) in half for tiny c where exp(z) can overflow.
+        keep = z <= np.logaddexp(0.0, np.log(746.0) - np.log(c))
+        half = np.expm1(z[keep] / 2)
+        t = c[keep] * half * (half + 2)
+        tail = np.zeros_like(c)
+        tail[keep] = np.exp(-t) * _scaled_exp1(c[keep] + t)
+        energy = np.abs(x) + scale * (2 * tail - _scaled_exp1(c))
+        return energy.sum(axis=1) if self.ndim else energy
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):
