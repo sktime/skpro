@@ -51,6 +51,26 @@ def test_variance_is_stable_for_large_component_locations():
     assert d.var() == pytest.approx(4.0)
 
 
+def test_variance_large_shift_sub_ulp_spacing():
+    """Large shared shift preserves precision when spacing is near float64 ULP."""
+    mu_offset = [0.0, 2**-23]
+    shifted = NormalMixture(
+        pi=[0.5, 0.5], mu=[1e9 + m for m in mu_offset], sigma=[1e-8, 1e-8]
+    )
+    unshifted = NormalMixture(pi=[0.5, 0.5], mu=mu_offset, sigma=[1e-8, 1e-8])
+
+    assert shifted.var() == pytest.approx(unshifted.var(), rel=1e-12)
+
+
+def test_variance_avoids_intermediate_overflow_with_small_weights():
+    """Large component separation with small weight does not overflow before scaling."""
+    d = NormalMixture(pi=[0.99, 0.01], mu=[1e154, -1e154], sigma=[1.0, 1.0])
+
+    var = d.var()
+    assert np.isfinite(var)
+    assert var == pytest.approx(3.96e306, rel=1e-3)
+
+
 @pytest.mark.skipif(
     not run_test_for_class(NormalMixture),
     reason="run test only if tested object has changed",
