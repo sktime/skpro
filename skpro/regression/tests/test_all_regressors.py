@@ -30,7 +30,9 @@ def _sanitize_state_arrays(obj):
 
 
 def _estimator_equals_plugin(x, y, return_msg=False):
-    """Compare estimators, CV splitters, Trees, and RandomStates by state."""
+    """Compare estimators, CV splitters, Trees, RandomStates, and torch Modules."""
+    import sys
+
     import numpy as np
     from skbase.base import BaseObject
     from sklearn.base import BaseEstimator
@@ -53,26 +55,21 @@ def _estimator_equals_plugin(x, y, return_msg=False):
             return_msg=return_msg,
             plugins=[_estimator_equals_plugin],
         )
-    if isinstance(x, BaseEstimator):
+    torch_mod = sys.modules.get("torch")
+    if torch_mod is not None and isinstance(x, torch_mod.nn.Module):
         x_state = {
-            "params": x.get_params(deep=True),
-            "fitted": _sanitize_state_arrays(
-                {
-                    k: v
-                    for k, v in x.__dict__.items()
-                    if k.endswith("_") and not k.startswith("_")
-                }
-            ),
+            "training": x.training,
+            "parameters": {
+                k: v.detach().cpu().numpy() for k, v in x.named_parameters()
+            },
+            "buffers": {k: v.detach().cpu().numpy() for k, v in x.named_buffers()},
         }
         y_state = {
-            "params": y.get_params(deep=True),
-            "fitted": _sanitize_state_arrays(
-                {
-                    k: v
-                    for k, v in y.__dict__.items()
-                    if k.endswith("_") and not k.startswith("_")
-                }
-            ),
+            "training": y.training,
+            "parameters": {
+                k: v.detach().cpu().numpy() for k, v in y.named_parameters()
+            },
+            "buffers": {k: v.detach().cpu().numpy() for k, v in y.named_buffers()},
         }
         return deep_equals(
             x_state,
@@ -80,17 +77,32 @@ def _estimator_equals_plugin(x, y, return_msg=False):
             return_msg=return_msg,
             plugins=[_estimator_equals_plugin],
         )
-    if isinstance(x, BaseObject):
+    try:
+        from sklearn._loss.loss import BaseLoss
+
+        if isinstance(x, BaseLoss):
+            x_state = {
+                k: v for k, v in x.__dict__.items() if k not in ("closs", "link")
+            }
+            x_state["closs_type"] = type(getattr(x, "closs", None))
+            x_state["link_type"] = type(getattr(x, "link", None))
+            y_state = {
+                k: v for k, v in y.__dict__.items() if k not in ("closs", "link")
+            }
+            y_state["closs_type"] = type(getattr(y, "closs", None))
+            y_state["link_type"] = type(getattr(y, "link", None))
+            return deep_equals(
+                _sanitize_state_arrays(x_state),
+                _sanitize_state_arrays(y_state),
+                return_msg=return_msg,
+                plugins=[_estimator_equals_plugin],
+            )
+    except ImportError:
+        pass
+    if isinstance(x, (BaseEstimator, BaseObject, BaseCrossValidator)):
         return deep_equals(
-            x.get_params(deep=True),
-            y.get_params(deep=True),
-            return_msg=return_msg,
-            plugins=[_estimator_equals_plugin],
-        )
-    if isinstance(x, BaseCrossValidator):
-        return deep_equals(
-            x.__dict__,
-            y.__dict__,
+            _sanitize_state_arrays(x.__dict__),
+            _sanitize_state_arrays(y.__dict__),
             return_msg=return_msg,
             plugins=[_estimator_equals_plugin],
         )
