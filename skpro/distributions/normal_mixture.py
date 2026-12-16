@@ -154,17 +154,17 @@ class NormalMixture(BaseDistribution):
         2D np.ndarray, same shape as ``self``
             variance of distribution (entry-wise)
         """
-        # Law of total variance using the component deviations from the mean.
+        # Compute component deviations relative to the first component mean to avoid
+        # catastrophic cancellation for large shifts, and scale by sqrt(pi) before
+        # squaring to avoid intermediate overflow.
         pi = self._pi[:, :, np.newaxis]
         mu = self._mu
         sigma = self._sigma
 
-        mean = self._mean()
-        if self.ndim == 0:
-            mean = np.array([[mean]])
-
-        between_components = (mu - mean[:, np.newaxis, :]) ** 2
-        var_arr = np.sum(pi * (sigma**2 + between_components), axis=1)
+        offsets = mu - mu[:, :1, :]
+        mean_offset = np.sum(pi * offsets, axis=1, keepdims=True)
+        scaled_deviations = np.sqrt(pi) * (offsets - mean_offset)
+        var_arr = np.sum((np.sqrt(pi) * sigma) ** 2 + scaled_deviations**2, axis=1)
 
         if self.ndim == 0:
             return float(var_arr[0, 0])
