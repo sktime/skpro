@@ -84,13 +84,25 @@ def _estimator_equals_plugin(x, y, return_msg=False):
             x_state = {
                 k: v for k, v in x.__dict__.items() if k not in ("closs", "link")
             }
-            x_state["closs_type"] = type(getattr(x, "closs", None))
-            x_state["link_type"] = type(getattr(x, "link", None))
+            x_closs = getattr(x, "closs", None)
+            x_link = getattr(x, "link", None)
+            x_state["closs"] = x_closs.__reduce__() if x_closs is not None else None
+            x_state["link"] = (
+                (type(x_link), x_link.__dict__, x_link.__reduce__())
+                if x_link is not None
+                else None
+            )
             y_state = {
                 k: v for k, v in y.__dict__.items() if k not in ("closs", "link")
             }
-            y_state["closs_type"] = type(getattr(y, "closs", None))
-            y_state["link_type"] = type(getattr(y, "link", None))
+            y_closs = getattr(y, "closs", None)
+            y_link = getattr(y, "link", None)
+            y_state["closs"] = y_closs.__reduce__() if y_closs is not None else None
+            y_state["link"] = (
+                (type(y_link), y_link.__dict__, y_link.__reduce__())
+                if y_link is not None
+                else None
+            )
             return deep_equals(
                 _sanitize_state_arrays(x_state),
                 _sanitize_state_arrays(y_state),
@@ -99,7 +111,10 @@ def _estimator_equals_plugin(x, y, return_msg=False):
             )
     except ImportError:
         pass
-    if isinstance(x, (BaseEstimator, BaseObject, BaseCrossValidator)):
+    if isinstance(x, (BaseEstimator, BaseObject, BaseCrossValidator)) or (
+        type(x).__module__.startswith("skpro.libs.cyclic_boosting")
+        and hasattr(x, "__dict__")
+    ):
         return deep_equals(
             _sanitize_state_arrays(x.__dict__),
             _sanitize_state_arrays(y.__dict__),
