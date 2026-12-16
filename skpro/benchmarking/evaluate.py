@@ -5,6 +5,7 @@
 __author__ = ["fkiraly", "hazrulakmal"]
 __all__ = ["evaluate"]
 
+import inspect
 import time
 import warnings
 
@@ -82,10 +83,11 @@ def evaluate(
         Feature instances to use in evaluation experiment
     y : pd.DataFrame, must be same length as X
         Labels to use in the evaluation experiment
-    scoring : subclass of skpro.performance_metrics.BaseMetric or list of same,
+    scoring : subclass of skpro.metrics.BaseMetric, str, callable, or list of same,
         default=None. Used to get a score function that takes y_pred and y_test
-        arguments and accept y_train as keyword argument.
-        If None, then uses scoring = MeanAbsolutePercentageError(symmetric=True).
+        arguments and optionally accepts y_train and C_true keyword arguments.
+        If str, resolved via ``skpro.registry.craft``.
+        If None, defaults to ``CRPS()``.
     return_data : bool, default=False
         Returns three additional columns in the DataFrame, by default False.
         The cells of the columns contain each a pd.Series for y_train,
@@ -274,10 +276,7 @@ def _evaluate_fold(x, meta):
     error_score = meta["error_score"]
 
     # set default result values in case estimator fitting fails
-    score = error_score
     fit_time = np.nan
-    pred_time = np.nan
-    y_pred = pd.NA
 
     # results and cache dictionaries
     temp_result = dict()
@@ -296,43 +295,46 @@ def _evaluate_fold(x, meta):
             "pred_quantiles": "predict_quantiles",
             "pred_interval": "predict_interval",
             "pred_proba": "predict_proba",
+            "pred": "predict",
             None: "predict",
         }
         # predict
-        start_pred = time.perf_counter()
         # cache prediction from the first scitype and reuse it to compute other metrics
+        seen_keys = {}
         for scitype in scoring:
             method = getattr(estimator, pred_type[scitype])
             for metric in scoring.get(scitype):
-                pred_args = _get_pred_args_from_metric(scitype, metric)
-                if pred_args == {}:
-                    time_key = f"{scitype}_time"
-                    result_key = f"test_{metric.name}"
-                    y_pred_key = f"y_{scitype}"
-                else:
-                    argval = list(pred_args.values())[0]
-                    time_key = f"{scitype}_{argval}_time"
-                    result_key = f"test_{metric.name}_{argval}"
-                    y_pred_key = f"y_{scitype}_{argval}"
+                result_key, time_key, y_pred_key, pred_args = _get_metric_result_keys(
+                    scitype, metric
+                )
+                result_key = _unique_result_key(result_key, seen_keys)
 
                 # make prediction
                 if y_pred_key not in y_preds_cache.keys():
                     start_pred = time.perf_counter()
                     y_pred = method(X_test, **pred_args)
-                    pred_time = time.perf_counter() - start_pred
-                    temp_result[time_key] = [pred_time]
+                    temp_result[time_key] = [time.perf_counter() - start_pred]
                     y_preds_cache[y_pred_key] = [y_pred]
                 else:
                     y_pred = y_preds_cache[y_pred_key][0]
 
                 # score prediction and store score
-                score = metric(y_test, y_pred, y_train=y_train, C_true=C_test)
+                score = _call_metric(
+                    metric, y_test, y_pred, y_train=y_train, C_true=C_test
+                )
                 temp_result[result_key] = [score]
 
     except Exception as e:
         if error_score == "raise":
             raise e
         else:
+            seen_keys = {}
+            for scitype in scoring:
+                for metric in scoring.get(scitype):
+                    result_key, _, _, _ = _get_metric_result_keys(scitype, metric)
+                    result_key = _unique_result_key(result_key, seen_keys)
+                    if result_key not in temp_result:
+                        temp_result[result_key] = [error_score]
             warnings.warn(
                 f"""
                 In evaluate, fitting of estimator {type(estimator).__name__} failed,
@@ -346,7 +348,6 @@ def _evaluate_fold(x, meta):
 
     # format results data frame and return
     temp_result["fit_time"] = [fit_time]
-    temp_result["pred_time"] = [pred_time]
     temp_result["len_y_train"] = [len(y_train)]
     if return_data:
         temp_result["y_train"] = [y_train]
@@ -373,6 +374,88 @@ def _get_pred_args_from_metric(scitype, metric):
     return {}
 
 
+def _get_metric_name(metric):
+    """Return display name for an skpro metric or callable."""
+    if hasattr(metric, "name"):
+        return metric.name
+    if hasattr(metric, "__name__"):
+        return metric.__name__
+    return type(metric).__name__
+
+
+def _get_metric_scitype(metric):
+    """Return prediction scitype required by a metric or callable."""
+    if hasattr(metric, "get_tag"):
+        return metric.get_tag(
+            "scitype:y_pred", raise_error=False, tag_value_default="pred"
+        )
+    return "pred"
+
+
+def _get_metric_result_keys(scitype, metric):
+    """Return (result_key, time_key, y_pred_key, pred_args) for a metric."""
+    metric_name = _get_metric_name(metric)
+    pred_args = _get_pred_args_from_metric(scitype, metric)
+    if pred_args == {}:
+        time_key = f"{scitype}_time"
+        result_key = f"test_{metric_name}"
+        y_pred_key = f"y_{scitype}"
+    else:
+        argval = list(pred_args.values())[0]
+        time_key = f"{scitype}_{argval}_time"
+        result_key = f"test_{metric_name}_{argval}"
+        y_pred_key = f"y_{scitype}_{argval}"
+    return result_key, time_key, y_pred_key, pred_args
+
+
+def _call_metric(metric, y_test, y_pred, y_train=None, C_true=None):
+    """Call metric with optional y_train and C_true kwargs when supported."""
+    if hasattr(metric, "get_tag"):
+        return metric(y_test, y_pred, y_train=y_train, C_true=C_true)
+    try:
+        params = inspect.signature(metric).parameters
+    except (TypeError, ValueError):
+        return metric(y_test, y_pred)
+    has_var_kw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values())
+    kwargs = {}
+    if has_var_kw or "y_train" in params:
+        kwargs["y_train"] = y_train
+    if has_var_kw or "C_true" in params:
+        kwargs["C_true"] = C_true
+    return metric(y_test, y_pred, **kwargs)
+
+
+def _coerce_metric(metric):
+    """Coerce None or craft-spec string into a metric instance."""
+    if metric is None:
+        from skpro.metrics import CRPS
+
+        return CRPS()
+    if isinstance(metric, str):
+        from skpro.registry import craft
+
+        resolved = craft(metric)
+        if isinstance(resolved, type):
+            resolved = resolved()
+        return resolved
+    return metric
+
+
+def _unique_result_key(result_key, seen_keys):
+    """Disambiguate duplicate metric result keys deterministically."""
+    if result_key not in seen_keys:
+        seen_keys[result_key] = 1
+        return result_key
+    idx = seen_keys[result_key]
+    seen_keys[result_key] += 1
+    unique_key = f"{result_key}_{idx}"
+    while unique_key in seen_keys:
+        idx += 1
+        unique_key = f"{result_key}_{idx}"
+    seen_keys[unique_key] = 1
+    return unique_key
+
+
 def _get_column_order_and_datatype(metric_types, return_data=True):
     """Get the ordered column name and input datatype of results."""
     others_metadata = {"len_y_train": "int"}
@@ -381,18 +464,13 @@ def _get_column_order_and_datatype(metric_types, return_data=True):
         "y_test": "object",
     }
     fit_metadata, metrics_metadata = {"fit_time": "float"}, {}
+    seen_keys = {}
     for scitype in metric_types:
         for metric in metric_types.get(scitype):
-            pred_args = _get_pred_args_from_metric(scitype, metric)
-            if pred_args == {}:
-                time_key = f"{scitype}_time"
-                result_key = f"test_{metric.name}"
-                y_pred_key = f"y_{scitype}"
-            else:
-                argval = list(pred_args.values())[0]
-                time_key = f"{scitype}_{argval}_time"
-                result_key = f"test_{metric.name}_{argval}"
-                y_pred_key = f"y_{scitype}_{argval}"
+            result_key, time_key, y_pred_key, _ = _get_metric_result_keys(
+                scitype, metric
+            )
+            result_key = _unique_result_key(result_key, seen_keys)
             fit_metadata[time_key] = "float"
             metrics_metadata[result_key] = "float"
             if return_data:
@@ -409,25 +487,22 @@ def _check_scores(metrics):
 
     Parameters
     ----------
-    metrics : skpro accepted metrics object or a list of them or None
+    metrics : skpro accepted metrics object, str, callable, or a list of them, or None
 
     Returns
     -------
     metrics_type : Dict
         The key is metric types and its value is a list of its corresponding metrics.
     """
-    if not isinstance(metrics, list):
+    if metrics is None:
+        metrics = [_coerce_metric(None)]
+    elif not isinstance(metrics, list):
         metrics = [metrics]
 
     metrics_type = {}
     for metric in metrics:
-        # collect predict type
-        if hasattr(metric, "get_tag"):
-            scitype = metric.get_tag(
-                "scitype:y_pred", raise_error=False, tag_value_default="pred"
-            )
-        else:  # If no scitype exists then metric is a point forecast type
-            scitype = "pred"
+        metric = _coerce_metric(metric)
+        scitype = _get_metric_scitype(metric)
         if scitype not in metrics_type.keys():
             metrics_type[scitype] = [metric]
         else:
