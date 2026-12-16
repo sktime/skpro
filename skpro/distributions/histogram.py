@@ -564,14 +564,17 @@ class Histogram(_BaseArrayDistribution):
             cum_bin_index_P = np.where(P >= cum_sum_mass)[0]
             if P < 0 or P > 1:
                 X = np.NaN
+            elif len(cum_bin_index_P) >= len(bin_mass):
+                X = bins[-1]
             elif len(cum_bin_index_P) == 0:
-                X = bins[0] + P / pdf_bins[len(cum_bin_index_P)]
+                X = min(bins[0] + P / pdf_bins[len(cum_bin_index_P)], bins[-1])
             elif len(cum_bin_index_P) > 0:
                 if P - cum_sum_mass[cum_bin_index_P[-1]] > 0:
-                    X = (
+                    X = min(
                         bins[cum_bin_index_P[-1] + 1]
                         + (P - cum_sum_mass[cum_bin_index_P[-1]])
-                        / pdf_bins[len(cum_bin_index_P)]
+                        / pdf_bins[len(cum_bin_index_P)],
+                        bins[-1],
                     )
                 else:
                     X = bins[cum_bin_index_P[-1] + 1]
