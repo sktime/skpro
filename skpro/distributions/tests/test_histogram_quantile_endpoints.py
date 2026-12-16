@@ -46,3 +46,16 @@ def test_histogram_ppf_does_not_decrease_at_upper_edge(bins, mass):
     actual_upper = hist.ppf(upper).iat[0, 0]
     assert actual_upper == bins[-1]
     assert hist.ppf(near_upper).iat[0, 0] <= actual_upper
+
+
+def test_histogram_scalar_ppf_near_one_with_cumulative_rounding():
+    bins = list(range(12))
+    bin_mass = [0.09] * 10 + [0.10000000000000003]
+    hist = Histogram(bins=bins, bin_mass=bin_mass)
+
+    with np.errstate(divide="raise"):
+        q_upper = hist.ppf(1.0)
+        q_near = hist.ppf(np.nextafter(1.0, 0.0))
+
+    assert q_upper == bins[-1]
+    assert q_near <= q_upper
