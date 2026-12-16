@@ -34,11 +34,25 @@ class _BaseArrayDistribution(BaseDistribution, BaseObject):
             colidx = pd.Index([colidx])
 
         if rowidx is not None:
-            row_iloc = pd.Index(self.index.get_indexer_for(rowidx))
+            if isinstance(rowidx, slice):
+                row_iloc = self.index.slice_indexer(
+                    rowidx.start, rowidx.stop, rowidx.step
+                )
+                row_iloc = np.arange(len(self.index))[row_iloc]
+                row_iloc = pd.Index(row_iloc)
+            else:
+                row_iloc = pd.Index(self.index.get_indexer_for(rowidx))
         else:
             row_iloc = None
         if colidx is not None:
-            col_iloc = pd.Index(self.columns.get_indexer_for(colidx))
+            if isinstance(colidx, slice):
+                col_iloc = self.columns.slice_indexer(
+                    colidx.start, colidx.stop, colidx.step
+                )
+                col_iloc = np.arange(len(self.columns))[col_iloc]
+                col_iloc = pd.Index(col_iloc)
+            else:
+                col_iloc = pd.Index(self.columns.get_indexer_for(colidx))
         else:
             col_iloc = None
         return self._iloc(rowidx=row_iloc, colidx=col_iloc)
@@ -115,16 +129,20 @@ class _BaseArrayDistribution(BaseDistribution, BaseObject):
         if is_scalar_notnone(colidx):
             colidx = pd.Index([colidx])
 
-        if rowidx is not None:
+        if isinstance(rowidx, slice):
+            rowidx = pd.Index(np.arange(len(self.index))[rowidx])
+        elif rowidx is not None:
             rowidx = pd.Index(rowidx)
-        if colidx is not None:
+        if isinstance(colidx, slice):
+            colidx = pd.Index(np.arange(len(self.columns))[colidx])
+        elif colidx is not None:
             colidx = pd.Index(colidx)
 
         subset_params = self._subset_params(rowidx=rowidx, colidx=colidx)
 
         def subset_not_none(idx, subs):
             if subs is not None:
-                return idx.take(pd.Index(subs))
+                return idx[subs]
             else:
                 return idx
 
