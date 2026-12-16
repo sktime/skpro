@@ -94,14 +94,21 @@ class Gompertz(_ScipyAdapter):
         # where t = c * expm1(x / scale). For x < 0, E|X-x| = E[X] - x.
         with np.errstate(over="ignore"):
             z = np.maximum(x, 0.0) / scale
+        mean = _scaled_exp1(c)
+        log_c = np.log(c)
+        tail = np.zeros_like(c)
+        # When c * exp(z) is tiny, the integral of the CDF up to z is
+        # bounded by c * expm1(z). Avoid rounding a subnormal tail argument.
+        tiny = log_c + z < np.log(np.finfo(float).eps)
+        tail[tiny] = mean[tiny] - z[tiny]
+
         # exp(-t) rounds to zero beyond t = 746. Compare in log space
         # and split expm1(z) in half for tiny c where exp(z) can overflow.
-        keep = z <= np.logaddexp(0.0, np.log(746.0) - np.log(c))
+        keep = ~tiny & (z <= np.logaddexp(0.0, np.log(746.0) - log_c))
         half = np.expm1(z[keep] / 2)
         t = c[keep] * half * (half + 2)
-        tail = np.zeros_like(c)
         tail[keep] = np.exp(-t) * _scaled_exp1(c[keep] + t)
-        energy = np.abs(x) + scale * (2 * tail - _scaled_exp1(c))
+        energy = np.abs(x) + scale * (2 * tail - mean)
         return energy.sum(axis=1) if self.ndim else energy
 
     @classmethod

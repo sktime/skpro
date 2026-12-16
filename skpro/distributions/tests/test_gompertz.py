@@ -42,13 +42,15 @@ def test_gompertz_energy():
 @pytest.mark.parametrize(
     "c, x, expected",
     [
+        (5e-324, 0.5, 743.3628562564797),
+        (5e-324, 37.0, 706.8628562564797),
         (800.0, 0.0, 0.0012484413916743504),
         (800.0, 1000.0, 999.9987515586083),
         (2.5e-308, 710.0, 2.2984594386884916),
     ],
 )
-def test_gompertz_energy_overflow(c, x, expected):
-    """Large c or x need not make the energy infinite."""
+def test_gompertz_energy_extremes(c, x, expected):
+    """Check the energy for subnormal shapes and large shapes or observations."""
     # Reference values from the survival integral evaluated at 90-digit precision.
     with np.errstate(over="raise", invalid="raise"):
         assert Gompertz(c=c).energy(x) == pytest.approx(expected, rel=1e-12)
