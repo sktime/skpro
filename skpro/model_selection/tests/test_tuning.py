@@ -19,6 +19,7 @@ from skpro.metrics import (
 )
 from skpro.metrics.survival import ConcordanceHarrell
 from skpro.model_selection import GridSearchCV, RandomizedSearchCV
+from skpro.regression.base import BaseProbaRegressor
 from skpro.regression.online import OnlineRefit
 from skpro.regression.residual import ResidualDouble
 from skpro.survival.compose import ConditionUncensored
@@ -242,3 +243,86 @@ def test_tuning_update_behaviours(update_behaviour):
     tuner.fit(X.iloc[:25], y.iloc[:25])
     tuner.update(X.iloc[25:], y.iloc[25:])
     assert tuner.predict(X.iloc[:5]).shape == (5, 1)
+
+
+class _TiedArrayParamRegressor(BaseProbaRegressor):
+    """Constant-prediction regressor accepting a NumPy array parameter."""
+
+    def __init__(self, weights=None):
+        self.weights = weights
+        super().__init__()
+
+    def _fit(self, X, y, C=None):
+        self._mean = float(y.iloc[:, 0].mean())
+        self._cols = y.columns
+        return self
+
+    def _predict(self, X):
+        return pd.DataFrame(
+            np.full((len(X), len(self._cols)), self._mean),
+            index=X.index,
+            columns=self._cols,
+        )
+
+    def _predict_var(self, X):
+        return pd.DataFrame(
+            np.ones((len(X), len(self._cols))),
+            index=X.index,
+            columns=self._cols,
+        )
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed(MODULE_DEPS),
+    reason="Test only if model_selection, benchmarking, or metrics changed",
+)
+def test_tuning_tied_candidates_with_numpy_array_params():
+    """Test tied candidates with NumPy array params do not raise ValueError."""
+    X, y = _get_small_regression_data()
+    tuner = GridSearchCV(
+        estimator=_TiedArrayParamRegressor(),
+        cv=KFold(n_splits=2),
+        param_grid={"weights": [np.array([1.0, 2.0]), np.array([3.0, 4.0])]},
+        scoring=CRPS(),
+        return_n_best_estimators=2,
+        backend=None,
+        error_score="raise",
+    )
+    tuner.fit(X, y)
+    assert len(tuner.n_best_estimators_) == 2
+    best_matches = [
+        est is tuner.best_estimator_ for _, est in tuner.n_best_estimators_
+    ]
+    assert sum(best_matches) == 1
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed(MODULE_DEPS),
+    reason="Test only if model_selection, benchmarking, or metrics changed",
+)
+def test_tuning_numeric_error_score_penalizes_partial_failure():
+    """Test numeric error_score is averaged on failed folds for PinballLoss."""
+    X, y = _get_small_regression_data()
+    X = X.reset_index(drop=True)
+    y = y.reset_index(drop=True)
+
+    class _ConditionalFailRegressor(ResidualDouble):
+        def __init__(self, estimator, fail_on_later_fold=False, min_scale=1.0):
+            self.fail_on_later_fold = fail_on_later_fold
+            super().__init__(estimator=estimator, min_scale=min_scale)
+
+        def _fit(self, X_tr, y_tr):
+            if self.fail_on_later_fold and int(X_tr.index[0]) > 0:
+                raise RuntimeError("fold failure")
+            return super()._fit(X_tr, y_tr)
+
+    tuner = GridSearchCV(
+        estimator=_ConditionalFailRegressor(LinearRegression()),
+        cv=KFold(n_splits=2),
+        param_grid={"fail_on_later_fold": [True, False]},
+        scoring=PinballLoss(alpha=0.5),
+        error_score=1000.0,
+        backend=None,
+    )
+    tuner.fit(X, y)
+    assert tuner.best_params_ == {"fail_on_later_fold": False}

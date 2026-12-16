@@ -276,10 +276,7 @@ def _evaluate_fold(x, meta):
     error_score = meta["error_score"]
 
     # set default result values in case estimator fitting fails
-    score = error_score
     fit_time = np.nan
-    pred_time = np.nan
-    y_pred = pd.NA
 
     # results and cache dictionaries
     temp_result = dict()
@@ -303,19 +300,20 @@ def _evaluate_fold(x, meta):
         }
         # predict
         # cache prediction from the first scitype and reuse it to compute other metrics
+        seen_keys = {}
         for scitype in scoring:
             method = getattr(estimator, pred_type[scitype])
             for metric in scoring.get(scitype):
                 result_key, time_key, y_pred_key, pred_args = _get_metric_result_keys(
                     scitype, metric
                 )
+                result_key = _unique_result_key(result_key, seen_keys)
 
                 # make prediction
                 if y_pred_key not in y_preds_cache.keys():
                     start_pred = time.perf_counter()
                     y_pred = method(X_test, **pred_args)
-                    pred_time = time.perf_counter() - start_pred
-                    temp_result[time_key] = [pred_time]
+                    temp_result[time_key] = [time.perf_counter() - start_pred]
                     y_preds_cache[y_pred_key] = [y_pred]
                 else:
                     y_pred = y_preds_cache[y_pred_key][0]
@@ -330,6 +328,13 @@ def _evaluate_fold(x, meta):
         if error_score == "raise":
             raise e
         else:
+            seen_keys = {}
+            for scitype in scoring:
+                for metric in scoring.get(scitype):
+                    result_key, _, _, _ = _get_metric_result_keys(scitype, metric)
+                    result_key = _unique_result_key(result_key, seen_keys)
+                    if result_key not in temp_result:
+                        temp_result[result_key] = [error_score]
             warnings.warn(
                 f"""
                 In evaluate, fitting of estimator {type(estimator).__name__} failed,
@@ -343,7 +348,6 @@ def _evaluate_fold(x, meta):
 
     # format results data frame and return
     temp_result["fit_time"] = [fit_time]
-    temp_result["pred_time"] = [pred_time]
     temp_result["len_y_train"] = [len(y_train)]
     if return_data:
         temp_result["y_train"] = [y_train]
@@ -437,6 +441,21 @@ def _coerce_metric(metric):
     return metric
 
 
+def _unique_result_key(result_key, seen_keys):
+    """Disambiguate duplicate metric result keys deterministically."""
+    if result_key not in seen_keys:
+        seen_keys[result_key] = 1
+        return result_key
+    idx = seen_keys[result_key]
+    seen_keys[result_key] += 1
+    unique_key = f"{result_key}_{idx}"
+    while unique_key in seen_keys:
+        idx += 1
+        unique_key = f"{result_key}_{idx}"
+    seen_keys[unique_key] = 1
+    return unique_key
+
+
 def _get_column_order_and_datatype(metric_types, return_data=True):
     """Get the ordered column name and input datatype of results."""
     others_metadata = {"len_y_train": "int"}
@@ -445,11 +464,13 @@ def _get_column_order_and_datatype(metric_types, return_data=True):
         "y_test": "object",
     }
     fit_metadata, metrics_metadata = {"fit_time": "float"}, {}
+    seen_keys = {}
     for scitype in metric_types:
         for metric in metric_types.get(scitype):
             result_key, time_key, y_pred_key, _ = _get_metric_result_keys(
                 scitype, metric
             )
+            result_key = _unique_result_key(result_key, seen_keys)
             fit_metadata[time_key] = "float"
             metrics_metadata[result_key] = "float"
             if return_data:

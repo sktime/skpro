@@ -280,7 +280,7 @@ class BaseGridSearch(_DelegatedProbaRegressor):
             if pd.isna(rank):
                 continue
             rank = str(int(rank))
-            if i == 0 and self.refit and params == self.best_params_:
+            if self.refit and results.index[i] == self.best_index_:
                 estimator = self.best_estimator_
             else:
                 estimator = self.estimator.clone().set_params(**params)
