@@ -54,3 +54,12 @@ def test_gompertz_energy_extremes(c, x, expected):
     # Reference values from the survival integral evaluated at 90-digit precision.
     with np.errstate(over="raise", invalid="raise"):
         assert Gompertz(c=c).energy(x) == pytest.approx(expected, rel=1e-12)
+
+
+def test_gompertz_self_energy_subnormal():
+    """Check self-energy when both scaled exponential integrals are large."""
+    scale = 2.5
+    # As c tends to zero, H(c) - H(2c) tends to log(2).
+    with np.errstate(over="raise", invalid="raise"):
+        actual = Gompertz(c=5e-324, scale=scale).energy()
+    assert actual == pytest.approx(2 * scale * np.log(2), rel=1e-12)
