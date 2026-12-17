@@ -154,14 +154,16 @@ class NormalMixture(BaseDistribution):
         2D np.ndarray, same shape as ``self``
             variance of distribution (entry-wise)
         """
-        # Compute component deviations relative to the first component mean to avoid
-        # catastrophic cancellation for large shifts, and scale by sqrt(pi) before
-        # squaring to avoid intermediate overflow.
+        # Anchor component deviations to a largest-weight component to avoid
+        # cancellation from large shifts or zero-weight outliers, and scale by
+        # sqrt(pi) before squaring to avoid intermediate overflow.
         pi = self._pi[:, :, np.newaxis]
         mu = self._mu
         sigma = self._sigma
 
-        offsets = mu - mu[:, :1, :]
+        max_idx = np.argmax(self._pi, axis=1)[:, np.newaxis, np.newaxis]
+        ref = np.take_along_axis(mu, max_idx, axis=1)
+        offsets = mu - ref
         mean_offset = np.sum(pi * offsets, axis=1, keepdims=True)
         scaled_deviations = np.sqrt(pi) * (offsets - mean_offset)
         var_arr = np.sum((np.sqrt(pi) * sigma) ** 2 + scaled_deviations**2, axis=1)
