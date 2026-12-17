@@ -59,7 +59,7 @@ def test_variance_large_shift_sub_ulp_spacing():
     )
     unshifted = NormalMixture(pi=[0.5, 0.5], mu=mu_offset, sigma=[1e-8, 1e-8])
 
-    assert shifted.var() == pytest.approx(unshifted.var(), rel=1e-12)
+    assert shifted.var() == pytest.approx(unshifted.var(), rel=1e-12, abs=0)
 
 
 def test_variance_avoids_intermediate_overflow_with_small_weights():
@@ -69,6 +69,13 @@ def test_variance_avoids_intermediate_overflow_with_small_weights():
     var = d.var()
     assert np.isfinite(var)
     assert var == pytest.approx(3.96e306, rel=1e-3)
+
+
+def test_variance_ignores_large_zero_weight_component():
+    """A zero-weight outlier does not distort the variance of active components."""
+    d = NormalMixture(pi=[0.0, 0.5, 0.5], mu=[1e20, 0.0, 2.0], sigma=[1.0, 1.0, 1.0])
+
+    assert d.var() == pytest.approx(2.0, abs=1e-12)
 
 
 @pytest.mark.skipif(
