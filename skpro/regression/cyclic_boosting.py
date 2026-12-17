@@ -41,7 +41,7 @@ class CyclicBoosting(BaseProbaRegressor):
     form of the Johnson QPD.
 
     The model allows to select unbounded, left semi-bounded, and bounded
-    predictive distribution support, via the ``bound`` parameter.
+    predictive distribution support, via the ``lower`` and ``upper`` parameters.
 
     Parameters
     ----------
@@ -64,9 +64,6 @@ class CyclicBoosting(BaseProbaRegressor):
         as ``[alpha, 0.5, 1-alpha]``.
     mode : str, default='multiplicative'
         the type of quantile regressor. 'multiplicative' or 'additive'
-    bound : str, default='U', one of ``'S'``, ``'B'``, ``'U'``
-        Mode for the predictive distribution support, options are ``S``
-        (semi-bounded), ``B`` (bounded), and ``U`` (unbounded).
     lower : float, default=None
         lower bound of predictive distribution support.
         If ``None`` (default), ``upper`` should also be ``None``, and the
@@ -131,6 +128,7 @@ class CyclicBoosting(BaseProbaRegressor):
         # -----------------
         "tests:libs": ["skpro.libs.cyclic_boosting"],
         "tests:vm": True,  # requires its own test VM to run
+        "tests:specific": ["skpro.regression.tests.test_cyclic_boosting"],
     }
 
     def __init__(

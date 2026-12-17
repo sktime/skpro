@@ -32,6 +32,59 @@ class Skellam(_ScipyAdapter):
     >>> d = Skellam(mu1=3, mu2=2)
     """
 
+    _formula_docs = {
+        "pmf": r"""
+    For means :math:`\mu_1` and :math:`\mu_2` of the two Poisson variables, the
+    probability mass function is
+
+    .. math::
+        \mathbb{P}(X = k) = e^{-(\mu_1 + \mu_2)}
+        \left(\frac{\mu_1}{\mu_2}\right)^{k/2}
+        I_{|k|}\left(2 \sqrt{\mu_1 \mu_2}\right),
+        \quad k \in \mathbb{Z}
+
+    where :math:`I_{\nu}` is the modified Bessel function of the first kind.
+    """,
+        #
+        "log_pmf": r"""
+    For means :math:`\mu_1` and :math:`\mu_2` of the two Poisson variables,
+    the log-pmf is
+
+    .. math::
+        \log \mathbb{P}(X = k)
+        = -(\mu_1 + \mu_2) + \frac{k}{2} \log\left(\frac{\mu_1}{\mu_2}\right)
+        + \log I_{|k|}\left(2 \sqrt{\mu_1 \mu_2}\right)
+    """,
+        #
+        "cdf": r"""
+    The cumulative distribution function is
+
+    .. math::
+        F(x) = \sum_{j=-\infty}^{\lfloor x \rfloor} \mathbb{P}(X = j)
+    """,
+        #
+        "ppf": r"""
+    The quantile function (inverse cdf) is:
+
+    .. math::
+        F^{-1}(q) = \min\{k \in \mathbb{Z} : F(k) \geq q\}
+    """,
+        #
+        "mean": r"""
+    The expected value is:
+
+    .. math::
+        \mathbb{E}[X] = \mu_1 - \mu_2
+    """,
+        #
+        "var": r"""
+    The variance is:
+
+    .. math::
+        \text{Var}(X) = \mu_1 + \mu_2
+    """,
+    }
+
     _tags = {
         "authors": ["arnavk23"],
         "distr:measuretype": "discrete",

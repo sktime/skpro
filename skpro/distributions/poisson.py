@@ -26,27 +26,53 @@ class Poisson(_ScipyAdapter):
     >>> distr = Poisson(mu=[[1, 1], [2, 3], [4, 5]])
     """
 
-    _pmf_formula_doc = r"""
+    _formula_docs = {
+        "pmf": r"""
     For mean :math:`\mu`, the probability mass function is
 
     .. math::
         \mathbb{P}(X = k) = \frac{\mu^k e^{-\mu}}{k!}, \quad k = 0, 1, 2, \dots
-    """
-
-    _log_pmf_formula_doc = r"""
+    """,
+        #
+        "log_pmf": r"""
     For mean :math:`\mu`, the log-pmf is
 
     .. math::
         \log \mathbb{P}(X = k)
         = k \log(\mu) - \mu - \log(k!)
-    """
-
-    _cdf_formula_doc = r"""
+    """,
+        #
+        "cdf": r"""
     For mean :math:`\mu`, the cumulative distribution function is
 
     .. math::
-        F(k) = \sum_{i=0}^{k} \frac{\mu^i e^{-\mu}}{i!}
-    """
+        F(x) = \sum_{i=0}^{\lfloor x \rfloor} \frac{\mu^i e^{-\mu}}{i!}
+        = Q(\lfloor x \rfloor + 1, \mu), \quad x \geq 0
+
+    where :math:`Q` is the regularized upper incomplete gamma function.
+    """,
+        #
+        "ppf": r"""
+    The quantile function (inverse cdf) is:
+
+    .. math::
+        F^{-1}(p) = \min\{k \in \{0, 1, 2, \dots\} : F(k) \geq p\}
+    """,
+        #
+        "mean": r"""
+    The expected value is:
+
+    .. math::
+        \mathbb{E}[X] = \mu
+    """,
+        #
+        "var": r"""
+    The variance is:
+
+    .. math::
+        \text{Var}(X) = \mu
+    """,
+    }
 
     _tags = {
         # packaging info

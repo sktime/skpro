@@ -3,7 +3,6 @@
 # copyright: skpro developers, BSD-3-Clause License (see LICENSE file)
 # adapted from sktime
 
-import numpy as np
 import pandas as pd
 
 from skpro.metrics.base import BaseDistrMetric
@@ -85,10 +84,8 @@ class AUCalibration(BaseDistrMetric):
         # using the average in case of ranks is fine
         # because the absolute sums in the metric average out
         cdfs_ranked = cdfs.rank(axis=0, method="average", pct=True)
-        n = cdfs.shape[0]
-        diagonal = np.arange(1, n + 1).reshape(-1, 1) / n
 
-        res = (cdfs_ranked - diagonal).abs()
+        res = (cdfs - cdfs_ranked).abs()
 
         if self.multivariate:
             return pd.DataFrame(res.mean(axis=1), columns=["score"])

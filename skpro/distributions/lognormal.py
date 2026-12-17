@@ -42,6 +42,55 @@ class LogNormal(BaseDistribution):
         "broadcast_init": "on",
     }
 
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x) = \frac{1}{x \sigma \sqrt{2\pi}}
+        \exp\left(-\frac{(\log x - \mu)^2}{2\sigma^2}\right), \quad x > 0
+    """,
+        #
+        "log_pdf": r"""
+    The log-density is given by:
+
+    .. math::
+        \log f(x) = -\log x - \log \sigma - \frac{1}{2} \log(2\pi)
+        - \frac{(\log x - \mu)^2}{2\sigma^2}
+    """,
+        #
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x) = \frac{1}{2} + \frac{1}{2}
+        \operatorname{erf}\left(\frac{\log x - \mu}{\sigma \sqrt{2}}\right),
+        \quad x > 0
+    """,
+        #
+        "ppf": r"""
+    The quantile function (inverse cdf) is:
+
+    .. math::
+        F^{-1}(p) = \exp\left(\mu + \sigma \sqrt{2}
+        \operatorname{erf}^{-1}(2p - 1)\right)
+    """,
+        #
+        "mean": r"""
+    The expected value is:
+
+    .. math::
+        \mathbb{E}[X] = e^{\mu + \sigma^2 / 2}
+    """,
+        #
+        "var": r"""
+    The variance is:
+
+    .. math::
+        \text{Var}(X) = \left(e^{\sigma^2} - 1\right) e^{2\mu + \sigma^2}
+    """,
+    }
+
     def __init__(self, mu, sigma, index=None, columns=None):
         self.mu = mu
         self.sigma = sigma
