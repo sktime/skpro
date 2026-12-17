@@ -443,19 +443,36 @@ class BaseDistrMetric(BaseProbaMetric):
             metric is always averaged (arithmetic) over rows
         """
         multioutput = self.multioutput
-        multivariate = self.multivariate
+        multivariate = getattr(self, "multivariate", False)
 
         index_df = self.evaluate_by_index(y_true, y_pred, **kwargs)
         out_df = pd.DataFrame(index_df.mean(axis=0)).T
         out_df.columns = index_df.columns
 
-        if multioutput == "uniform_average" and not multivariate:
-            out_df = out_df.mean(axis=1)
-        if multioutput == "uniform_average" or multivariate:
-            out = _coerce_to_scalar(out_df)
-        else:
-            out = _coerce_to_df(out_df)
-        return out
+        if multivariate:
+            return _coerce_to_scalar(out_df)
+
+        if isinstance(multioutput, str):
+            if multioutput == "uniform_average":
+                out_df = out_df.mean(axis=1)
+                return _coerce_to_scalar(out_df)
+            elif multioutput == "raw_values":
+                return _coerce_to_df(out_df)
+            else:
+                raise ValueError(
+                    "Allowed 'multioutput' string values are "
+                    f"('raw_values', 'uniform_average'). Found {multioutput!r}."
+                )
+
+        weights = check_array(multioutput, ensure_2d=False, dtype=float)
+        n_outputs = out_df.shape[1]
+        if weights.ndim != 1 or len(weights) != n_outputs:
+            raise ValueError(
+                f"There must be equally many custom weights ({len(weights)}) "
+                f"as outputs ({n_outputs})."
+            )
+        weights = _normalize_weights(weights)
+        return float(np.average(out_df.to_numpy()[0], weights=weights))
 
     def _coerce_inner_df(self, obj):
         """Coerce obj to pd_DataFrame_Table, for inner method call.
@@ -510,13 +527,17 @@ class BaseDistrMetric(BaseProbaMetric):
         else:
             multivariate = False
 
+        y_true_is_df = isinstance(y_true, pd.DataFrame)
         y_true = self._coerce_inner_df(y_true)
 
         if "C_true" in kwargs:
-            C_true = kwargs["C_true"]
-            C_true = self._coerce_inner_df(C_true)
+            C_true_raw = kwargs["C_true"]
+            C_true_is_df = isinstance(C_true_raw, pd.DataFrame)
+            C_true = self._coerce_inner_df(C_true_raw)
             kwargs_inner = {"C_true": C_true}
         else:
+            C_true = None
+            C_true_is_df = False
             kwargs_inner = {}
 
         if multivariate:
@@ -526,21 +547,64 @@ class BaseDistrMetric(BaseProbaMetric):
             res.columns = ["score"]
             return res
         else:
+            if (
+                (not y_true_is_df or y_true.shape[1] == 1)
+                and y_true.shape[1] == len(y_pred.columns)
+                and set(y_true.columns) != set(y_pred.columns)
+            ):
+                y_true = y_true.copy()
+                y_true.columns = y_pred.columns
+
+            if set(y_true.columns) == set(y_pred.columns) and len(
+                y_true.columns
+            ) == len(y_pred.columns):
+                iter_cols = list(y_true.columns)
+            else:
+                iter_cols = list(y_pred.columns)
+
             res_by_col = []
-            for col in y_pred.columns:
+            for idx, col in enumerate(iter_cols):
                 y_pred_col = y_pred.loc[:, [col]]
                 y_true_col = y_true.loc[:, [col]]
+
+                if "C_true" in kwargs_inner:
+                    if C_true is None:
+                        col_kwargs = {"C_true": None}
+                    elif col in C_true.columns:
+                        col_kwargs = {"C_true": C_true.loc[:, [col]]}
+                    elif C_true.shape[1] == 1:
+                        c_col = C_true.copy()
+                        c_col.columns = [col]
+                        col_kwargs = {"C_true": c_col}
+                    elif not C_true_is_df and C_true.shape[1] == len(iter_cols):
+                        c_col = C_true.iloc[:, [idx]].copy()
+                        c_col.columns = [col]
+                        col_kwargs = {"C_true": c_col}
+                    else:
+                        raise ValueError(f"Column {col!r} missing from C_true.")
+                else:
+                    col_kwargs = {}
+
                 res_for_col = self._evaluate_by_index(
                     y_true=y_true_col,
                     y_pred=y_pred_col,
                     multioutput=multioutput,
-                    **kwargs_inner,
+                    **col_kwargs,
                 )
                 res_for_col.columns = [col]
                 res_by_col += [res_for_col]
             res = pd.concat(res_by_col, axis=1)
 
         return res
+
+
+def _normalize_weights(multioutput):
+    """Validate and normalize 1D multioutput weights to sum to 1."""
+    weights = np.asarray(multioutput, dtype=float)
+    weight_sum = np.sum(weights)
+    if weight_sum == 0:
+        raise ValueError("Sum of multioutput weights must be non-zero.")
+    return weights / weight_sum
 
 
 def _groupby_dot(df, weights):
