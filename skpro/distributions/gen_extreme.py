@@ -152,7 +152,9 @@ class GeneralizedExtremeValue(_ScipyAdapter):
     def _get_scipy_param(self):
         mu = self._bc_params["mu"]
         sigma = self._bc_params["sigma"]
-        xi = self._bc_params["xi"]
+        # cast to float before negation, since negation of unsigned integer
+        # arrays wraps around instead of flipping the sign
+        xi = np.asarray(self._bc_params["xi"], dtype=float)
 
         # scipy uses the opposite sign convention for the shape parameter
         return [-xi], {"loc": mu, "scale": sigma}

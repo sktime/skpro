@@ -86,3 +86,17 @@ def test_gev_heavy_tail_moments_infinite():
     assert np.all(np.isposinf(mean[0, 3:]))
     assert np.isfinite(var[0, 0])
     assert np.all(np.isposinf(var[0, 1:]))
+
+
+@pytest.mark.parametrize("dtype", [np.uint8, np.uint64, np.int64])
+def test_gev_integer_xi(dtype):
+    """Test that integer xi, incl. unsigned, gives the same result as float xi."""
+    xi_int = np.array([[1, 2]], dtype=dtype)
+    xi_float = xi_int.astype(float)
+    x = np.array([[2.0, 3.0]])
+
+    d_int = GeneralizedExtremeValue(mu=0.0, sigma=1.0, xi=xi_int)
+    d_float = GeneralizedExtremeValue(mu=0.0, sigma=1.0, xi=xi_float)
+
+    np.testing.assert_allclose(d_int.cdf(x).values, d_float.cdf(x).values)
+    np.testing.assert_allclose(d_int.pdf(x).values, d_float.pdf(x).values)
