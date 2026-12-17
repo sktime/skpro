@@ -220,3 +220,53 @@ def test_spll_multioutput_c_true():
 
     res_mv = SPLL(multivariate=True).evaluate(y_true, y_pred, C_true=C_true)
     assert np.isclose(res_mv, 0.5 * (expected_a + expected_b))
+
+
+def test_spll_numpy_c_true_positional_alignment_and_large_weights():
+    """Verify positional NumPy C_true alignment and overflow-safe weight scaling."""
+    y_pred_cols = Uniform(
+        lower=[[0.0, 0.0]], upper=[[1.0, 2.0]], columns=pd.Index([1, 0])
+    )
+    y_true_cols = pd.DataFrame([[0.5, 0.5]], columns=[1, 0])
+    c_np = np.array([[0, 1]])
+
+    raw = SPLL(multioutput="raw_values").evaluate(y_true_cols, y_pred_cols, C_true=c_np)
+    expected_col1 = 0.0
+    expected_col0 = -float(np.log(0.75))
+    assert np.isclose(raw[1].iloc[0], expected_col1)
+    assert np.isclose(raw[0].iloc[0], expected_col0)
+
+    mv = SPLL(multivariate=True).evaluate(y_true_cols, y_pred_cols, C_true=c_np)
+    assert np.isclose(mv, 0.5 * (expected_col1 + expected_col0))
+
+    for idx in [pd.Index([10, 11]), pd.Index([1, 0])]:
+        u = Uniform(
+            lower=[[0.0], [0.0]],
+            upper=[[2.0], [2.0]],
+            index=idx,
+            columns=pd.Index(["y"]),
+        )
+        y_df = pd.DataFrame({"y": [0.5, 0.5]}, index=idx)
+        by_idx = SPLL().evaluate_by_index(y_df, u, C_true=np.array([[0], [1]]))
+        assert list(by_idx.index) == list(idx)
+        assert np.isclose(by_idx.iloc[0, 0], np.log(2.0))
+        assert np.isclose(by_idx.iloc[1, 0], -np.log(0.75))
+
+    idx_rev = pd.Index([1, 0])
+    u_rev = Uniform(
+        lower=[[0.0], [0.0]],
+        upper=[[2.0], [2.0]],
+        index=idx_rev,
+        columns=pd.Index(["y"]),
+    )
+    y_rev = pd.DataFrame({"y": [0.5, 0.5]}, index=idx_rev)
+    c_df = pd.DataFrame({"y": [0, 1]}, index=[0, 1])
+    by_idx_df = SPLL().evaluate_by_index(y_rev, u_rev, C_true=c_df)
+    assert np.isclose(by_idx_df.loc[1, "y"], -np.log(0.75))
+    assert np.isclose(by_idx_df.loc[0, "y"], np.log(2.0))
+
+    y_pred_w = Normal([[0.0, 0.0], [1.0, 1.0]], 1.0, columns=pd.Index(["a", "b"]))
+    y_true_w = pd.DataFrame([[0.0, 10.0], [1.0, 10.0]], columns=["a", "b"])
+    res_large = CRPS(multioutput=[1e308, 1e308]).evaluate(y_true_w, y_pred_w)
+    res_unit = CRPS(multioutput=[1.0, 1.0]).evaluate(y_true_w, y_pred_w)
+    assert np.isfinite(res_large) and np.isclose(res_large, res_unit)

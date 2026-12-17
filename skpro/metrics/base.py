@@ -533,7 +533,15 @@ class BaseDistrMetric(BaseProbaMetric):
         if "C_true" in kwargs:
             C_true_raw = kwargs["C_true"]
             C_true_is_df = isinstance(C_true_raw, pd.DataFrame)
+            C_true_is_pandas = isinstance(C_true_raw, (pd.DataFrame, pd.Series))
             C_true = self._coerce_inner_df(C_true_raw)
+            if (
+                C_true is not None
+                and not C_true_is_pandas
+                and len(C_true) == len(y_true)
+            ):
+                C_true = C_true.copy()
+                C_true.index = y_true.index
             kwargs_inner = {"C_true": C_true}
         else:
             C_true = None
@@ -541,6 +549,14 @@ class BaseDistrMetric(BaseProbaMetric):
             kwargs_inner = {}
 
         if multivariate:
+            if (
+                C_true is not None
+                and not C_true_is_df
+                and C_true.shape[1] == y_true.shape[1]
+            ):
+                C_true = C_true.copy()
+                C_true.columns = y_true.columns
+                kwargs_inner = {"C_true": C_true}
             res = self._evaluate_by_index(
                 y_true=y_true, y_pred=y_pred, multioutput=multioutput, **kwargs_inner
             )
@@ -570,14 +586,18 @@ class BaseDistrMetric(BaseProbaMetric):
                 if "C_true" in kwargs_inner:
                     if C_true is None:
                         col_kwargs = {"C_true": None}
+                    elif not C_true_is_df and C_true.shape[1] == len(iter_cols):
+                        c_col = C_true.iloc[:, [idx]].copy()
+                        c_col.columns = [col]
+                        col_kwargs = {"C_true": c_col}
+                    elif not C_true_is_df and C_true.shape[1] == 1:
+                        c_col = C_true.copy()
+                        c_col.columns = [col]
+                        col_kwargs = {"C_true": c_col}
                     elif col in C_true.columns:
                         col_kwargs = {"C_true": C_true.loc[:, [col]]}
                     elif C_true.shape[1] == 1:
                         c_col = C_true.copy()
-                        c_col.columns = [col]
-                        col_kwargs = {"C_true": c_col}
-                    elif not C_true_is_df and C_true.shape[1] == len(iter_cols):
-                        c_col = C_true.iloc[:, [idx]].copy()
                         c_col.columns = [col]
                         col_kwargs = {"C_true": c_col}
                     else:
@@ -601,10 +621,14 @@ class BaseDistrMetric(BaseProbaMetric):
 def _normalize_weights(multioutput):
     """Validate and normalize 1D multioutput weights to sum to 1."""
     weights = np.asarray(multioutput, dtype=float)
-    weight_sum = np.sum(weights)
+    max_abs = np.max(np.abs(weights)) if weights.size > 0 else 0.0
+    if max_abs == 0:
+        raise ValueError("Sum of multioutput weights must be non-zero.")
+    scaled = weights / max_abs
+    weight_sum = np.sum(scaled)
     if weight_sum == 0:
         raise ValueError("Sum of multioutput weights must be non-zero.")
-    return weights / weight_sum
+    return scaled / weight_sum
 
 
 def _groupby_dot(df, weights):
