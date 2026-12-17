@@ -152,3 +152,32 @@ def test_evaluate_by_index_y_true_columns_matched_by_label(metric_cls):
         np.testing.assert_allclose(
             np.asarray(res, dtype=float), np.asarray(res_reordered, dtype=float)
         )
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.metrics"),
+    reason="Test only if skpro.metrics has been changed",
+)
+@pytest.mark.parametrize("index_type", ["multiindex", "int"])
+@pytest.mark.parametrize("metric_cls", METRICS, ids=METRIC_NAMES)
+def test_evaluate_by_index_numpy_y_true_same_values(metric_cls, index_type):
+    """Test that numpy y_true gives the same values as the DataFrame y_true.
+
+    y_pred has a non-default row index here, so the numpy y_true must be
+    matched to y_pred by position, not by its default integer labels.
+    """
+    index = _make_index(index_type)
+
+    for metric in _instances(metric_cls):
+        y_true, y_pred = _make_inputs(metric, index)
+
+        np.random.seed(42)
+        res_df = metric.evaluate_by_index(y_true, y_pred)
+        np.random.seed(42)
+        res_np = metric.evaluate_by_index(y_true.values, y_pred)
+
+        assert res_np.shape == res_df.shape
+        assert res_np.index.equals(index)
+        np.testing.assert_allclose(
+            np.asarray(res_df, dtype=float), np.asarray(res_np, dtype=float)
+        )

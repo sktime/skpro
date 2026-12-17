@@ -65,3 +65,25 @@ def test_energy_default_multiindex(index):
     assert res.index.equals(index)
     assert not res.isna().any().any()
     np.testing.assert_allclose(res.values, exact.values, rtol=0.15)
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+@pytest.mark.filterwarnings("ignore::UserWarning")
+def test_mc_defaults_keep_rows_with_missing_index_label():
+    """Test that rows with a missing (NaN) index label are not dropped."""
+    index = pd.MultiIndex.from_arrays(
+        [["a", "a", "a", "b", "b", "b"], [0.0, 1.0, np.nan, 0.0, 1.0, 2.0]]
+    )
+    d = _normal(index)
+
+    res_pdfnorm = d.pdfnorm(a=2)
+    res_energy = d._energy_default()
+
+    for res in [res_pdfnorm, res_energy]:
+        assert len(res) == 6
+        # compare via to_frame, since MultiIndex.equals treats NaN labels as unequal
+        assert res.index.to_frame(index=False).equals(index.to_frame(index=False))
+        assert not res.isna().any().any()

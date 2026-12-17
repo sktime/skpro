@@ -1418,7 +1418,9 @@ class BaseDistribution(BaseObject):
         # to also cover the case where self.index is a pd.MultiIndex
         if self.ndim > 0:
             levels = list(range(1, energy.index.nlevels))
-            energy = energy.groupby(level=levels, sort=False, observed=True)
+            energy = energy.groupby(
+                level=levels, sort=False, observed=True, dropna=False
+            )
         energy = energy.mean()
         if self.ndim > 0:
             energy = pd.DataFrame(energy, index=self.index, columns=["energy"])
@@ -1465,7 +1467,9 @@ class BaseDistribution(BaseObject):
         """
         if self.ndim > 0:
             levels = list(range(1, spl.index.nlevels))
-            return spl.groupby(level=levels, sort=False, observed=True).mean()
+            return spl.groupby(
+                level=levels, sort=False, observed=True, dropna=False
+            ).mean()
         else:
             return spl.mean().iloc[0]
 

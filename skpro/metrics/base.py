@@ -515,11 +515,11 @@ class BaseDistrMetric(BaseProbaMetric):
             multivariate = False
 
         out_index = _get_out_index(y_true, y_pred)
-        y_true = self._coerce_inner_df(y_true)
+        y_true = _label_like_y_pred(self._coerce_inner_df(y_true), y_true, y_pred)
 
         if "C_true" in kwargs:
             C_true = kwargs["C_true"]
-            C_true = self._coerce_inner_df(C_true)
+            C_true = _label_like_y_pred(self._coerce_inner_df(C_true), C_true, y_pred)
             kwargs_inner = {"C_true": C_true}
         else:
             kwargs_inner = {}
@@ -554,6 +554,25 @@ class BaseDistrMetric(BaseProbaMetric):
             res = pd.concat(res_by_col, axis=1)
 
         return _set_index(res, out_index)
+
+
+def _label_like_y_pred(obj_inner, obj, y_pred):
+    """Give an unlabelled target the row and column labels of y_pred.
+
+    If ``obj`` was not passed as a pandas object (e.g., np.ndarray), its
+    coerced version ``obj_inner`` only has default integer labels. The
+    distribution methods align on labels, so these would be matched to the
+    wrong rows of ``y_pred``. Here, they are replaced by the labels of
+    ``y_pred``, if the shapes agree.
+    """
+    if obj_inner is None or isinstance(obj, (pd.Series, pd.DataFrame)):
+        return obj_inner
+    if obj_inner.shape != y_pred.shape:
+        return obj_inner
+    obj_inner = obj_inner.copy()
+    obj_inner.index = y_pred.index
+    obj_inner.columns = y_pred.columns
+    return obj_inner
 
 
 def _cols_match_by_label(y_true, y_pred):
