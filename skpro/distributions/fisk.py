@@ -45,6 +45,9 @@ class Fisk(_ScipyAdapter):
         "distr:measuretype": "continuous",
         "distr:paramtype": "parametric",
         "broadcast_init": "on",
+        # test params 2 has no finite fourth moment, so the sample variance
+        # converges too slowly for test_var_vs_sample, see #1297
+        "tests:skip_by_name": ["test_var_vs_sample"],
     }
 
     def __init__(self, alpha=1, beta=1, index=None, columns=None):

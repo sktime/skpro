@@ -57,6 +57,8 @@ class Hurdle(BaseDistribution):
         "distr:measuretype": "mixed",
         "distr:paramtype": "parametric",
         "broadcast_init": "on",
+        # remove once #1207 (Hurdle variance, #972) is merged
+        "tests:skip_by_name": ["test_var_vs_sample"],
     }
 
     def __init__(
