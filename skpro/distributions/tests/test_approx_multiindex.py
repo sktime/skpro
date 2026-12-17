@@ -18,7 +18,15 @@ INDICES = [
     pd.RangeIndex(6),
     pd.MultiIndex.from_product([["a", "b"], [0, 1, 2]], names=["g", "t"]),
     pd.MultiIndex.from_product([["a"], ["b", "c"], [0, 1, 2]]),
+    # categorical level with an unused category "c", see observed=True in groupby
+    pd.MultiIndex.from_arrays(
+        [
+            pd.Categorical(list("aaabbb"), categories=["a", "b", "c"]),
+            [0, 1, 2, 0, 1, 2],
+        ]
+    ),
 ]
+IDS = ["range", "multi2", "multi3", "multi_categorical"]
 
 
 @pytest.mark.skipif(
@@ -26,7 +34,7 @@ INDICES = [
     reason="run only if skpro.distributions has been changed",
 )
 @pytest.mark.filterwarnings("ignore::UserWarning")
-@pytest.mark.parametrize("index", INDICES, ids=["range", "multi2", "multi3"])
+@pytest.mark.parametrize("index", INDICES, ids=IDS)
 def test_pdfnorm_default_multiindex(index):
     """Test that the Monte Carlo default of pdfnorm respects row pd.MultiIndex."""
     d = _normal(index)
@@ -45,7 +53,7 @@ def test_pdfnorm_default_multiindex(index):
     reason="run only if skpro.distributions has been changed",
 )
 @pytest.mark.filterwarnings("ignore::UserWarning")
-@pytest.mark.parametrize("index", INDICES, ids=["range", "multi2", "multi3"])
+@pytest.mark.parametrize("index", INDICES, ids=IDS)
 def test_energy_default_multiindex(index):
     """Test that the Monte Carlo default of energy respects row pd.MultiIndex."""
     d = _normal(index)

@@ -119,3 +119,36 @@ def test_evaluate_by_index_numpy_y_true_uses_y_pred_index():
 
     res = metric.evaluate_by_index(y_true.values, y_pred)
     assert res.index.equals(index)
+
+
+DISTR_METRICS = [
+    cls for cls in METRICS if cls.get_class_tag("scitype:y_pred") == "pred_proba"
+]
+DISTR_METRIC_NAMES = [cls.__name__ for cls in DISTR_METRICS]
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.metrics"),
+    reason="Test only if skpro.metrics has been changed",
+)
+@pytest.mark.parametrize("metric_cls", DISTR_METRICS, ids=DISTR_METRIC_NAMES)
+def test_evaluate_by_index_y_true_columns_matched_by_label(metric_cls):
+    """Test that y_true columns are matched to y_pred columns by label, not order."""
+    index = _make_index("multiindex")
+
+    for metric in _instances(metric_cls):
+        metric = metric.clone()
+        if "multioutput" in metric.get_params():
+            metric = metric.set_params(multioutput="raw_values")
+
+        y_true, y_pred = _make_inputs(metric, index)
+        y_true_reordered = y_true[["y", "x"]]
+
+        np.random.seed(42)
+        res = metric.evaluate_by_index(y_true, y_pred)
+        np.random.seed(42)
+        res_reordered = metric.evaluate_by_index(y_true_reordered, y_pred)
+
+        np.testing.assert_allclose(
+            np.asarray(res, dtype=float), np.asarray(res_reordered, dtype=float)
+        )

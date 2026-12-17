@@ -532,11 +532,17 @@ class BaseDistrMetric(BaseProbaMetric):
             return _set_index(res, out_index)
         else:
             res_by_col = []
-            # select columns by position, since label based selection via loc
-            # is ambiguous for distributions with row pd.MultiIndex
+            # y_pred columns are selected by position, since label based
+            # selection via loc is ambiguous for distributions with row pd.MultiIndex.
+            # y_true columns are matched to y_pred columns by label if possible,
+            # otherwise (e.g., y_true passed as np.ndarray) by position.
+            match_by_label = _cols_match_by_label(y_true, y_pred)
             for i, col in enumerate(y_pred.columns):
                 y_pred_col = y_pred.iloc[:, [i]]
-                y_true_col = y_true.iloc[:, [i]]
+                if match_by_label:
+                    y_true_col = y_true.loc[:, [col]]
+                else:
+                    y_true_col = y_true.iloc[:, [i]]
                 res_for_col = self._evaluate_by_index(
                     y_true=y_true_col,
                     y_pred=y_pred_col,
@@ -548,6 +554,19 @@ class BaseDistrMetric(BaseProbaMetric):
             res = pd.concat(res_by_col, axis=1)
 
         return _set_index(res, out_index)
+
+
+def _cols_match_by_label(y_true, y_pred):
+    """Check whether columns of y_true can be matched to y_pred columns by label.
+
+    True if column labels of both are unique and the same as sets,
+    in which case targets are matched by label, independent of column order.
+    """
+    true_cols = y_true.columns
+    pred_cols = pd.Index(y_pred.columns)
+    if not true_cols.is_unique or not pred_cols.is_unique:
+        return False
+    return len(true_cols) == len(pred_cols) and set(true_cols) == set(pred_cols)
 
 
 def _get_out_index(y_true, y_pred):
