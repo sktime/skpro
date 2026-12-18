@@ -90,6 +90,16 @@ class GeneralizedExtremeValue(_ScipyAdapter):
     :math:`\xi` is ``xi``.
     """,
         #
+        "log_pdf": r"""
+    The log-density is given by:
+
+    .. math::
+        \log f(x) = -\log(\sigma) + (\xi + 1) \log t(x) - t(x)
+
+    on the support, and :math:`-\infty` otherwise, where :math:`t(x)` is
+    as in the density.
+    """,
+        #
         "cdf": r"""
     The cumulative distribution function is given by:
 
