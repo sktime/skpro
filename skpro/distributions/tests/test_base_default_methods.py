@@ -247,3 +247,24 @@ def test_head_negative_n():
     result = d.head(-2)
 
     assert len(result) == max(len(d) - 2, 0)
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+@pytest.mark.parametrize("n", [-1, -3, -4, -10])
+def test_tail_negative_n(n):
+    """Test that tail(-k) returns all rows except the first k, as in pandas."""
+    from skpro.distributions.normal import Normal
+
+    idx = pd.Index(["a", "b", "c", "d"])
+    mu = np.array([[0, 1], [2, 3], [4, 5], [6, 7]])
+
+    d = Normal(mu=mu, sigma=1, index=idx, columns=["u", "v"])
+    expected_index = pd.DataFrame(mu, index=idx).tail(n).index
+
+    result = d.tail(n)
+
+    assert result.shape == (len(expected_index), 2)
+    assert (result.index == expected_index).all()
