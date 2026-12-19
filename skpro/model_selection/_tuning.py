@@ -59,14 +59,14 @@ class BaseGridSearch(_DelegatedProbaRegressor):
         self,
         estimator,
         cv,
-        backend="loky",
         refit=True,
         scoring=None,
         verbose=0,
         return_n_best_estimators=1,
         error_score=np.nan,
-        backend_params=None,
         update_behaviour="no_update",
+        backend="loky",
+        backend_params=None,
     ):
         self.estimator = estimator
         self.cv = cv
@@ -558,10 +558,10 @@ class GridSearchCV(BaseGridSearch):
         refit=True,
         verbose=0,
         return_n_best_estimators=1,
-        backend="loky",
         error_score=np.nan,
-        backend_params=None,
         update_behaviour="no_update",
+        backend="loky",
+        backend_params=None,
     ):
         super().__init__(
             estimator=estimator,
@@ -855,10 +855,10 @@ class RandomizedSearchCV(BaseGridSearch):
         verbose=0,
         return_n_best_estimators=1,
         random_state=None,
-        backend="loky",
         error_score=np.nan,
-        backend_params=None,
         update_behaviour="no_update",
+        backend="loky",
+        backend_params=None,
     ):
         super().__init__(
             estimator=estimator,
