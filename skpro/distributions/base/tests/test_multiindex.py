@@ -200,3 +200,49 @@ def test_loc_tuple_with_level_selector(level_selector):
     expected_index = pd.MultiIndex.from_tuples([("s1", 0, "t"), ("s1", 1, "t")])
     np.testing.assert_array_equal(result.index, expected_index)
     assert result.mean().shape == (2, 2)
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+def test_loc_duplicate_axis_labels():
+    """Scalar .loc selections preserve all rows/columns with duplicate labels."""
+    idx = pd.Index(["r", "r"])
+    cols = pd.Index(["a", "a"])
+    dist = Normal(
+        np.array([[1.0, 2.0], [3.0, 4.0]]),
+        1.0,
+        index=idx,
+        columns=cols,
+    )
+    result = dist.loc["r"]
+    assert result.mean().shape == (2, 2)
+    np.testing.assert_array_equal(result.index, idx)
+    result = dist.loc[:, "a"]
+    assert result.mean().shape == (2, 2)
+    np.testing.assert_array_equal(result.columns, cols)
+    with pytest.raises(KeyError):
+        dist.loc["missing", :]
+    with pytest.raises(KeyError):
+        dist.loc[:, "missing"]
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+def test_loc_histogram_duplicate_axis_labels():
+    """Histogram scalar .loc keeps duplicate row/column labels."""
+    hist = Histogram(
+        bins=[[[0, 1], [0, 1]], [[0, 1], [0, 1]]],
+        bin_mass=[[[0.5], [0.5]], [[0.5], [0.5]]],
+        index=["r", "r"],
+        columns=["a", "a"],
+    )
+    result = hist.loc["r"]
+    assert result.mean().shape == (2, 2)
+    result = hist.loc[:, "a"]
+    assert result.mean().shape == (2, 2)
+    with pytest.raises(KeyError):
+        hist.loc["missing", :]

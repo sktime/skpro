@@ -312,14 +312,14 @@ class BaseDistribution(BaseObject):
         -------
         np.ndarray of positions (integers)
         """
-        # If keys is already a pd.Index, use get_indexer directly
+        # If keys is already a pd.Index, use duplicate-aware lookup
         if isinstance(keys, pd.Index):
             is_multi_mismatch = isinstance(index, pd.MultiIndex) and not isinstance(
                 keys, pd.MultiIndex
             )
             if not is_multi_mismatch:
                 return self._check_indexer_found(
-                    index, keys, index.get_indexer(keys)
+                    index, keys, index.get_indexer_for(keys)
                 )
 
         # regular index, not multiindex
