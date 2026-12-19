@@ -362,11 +362,17 @@ class BaseDistribution(BaseObject):
 
     def _at(self, rowidx=None, colidx=None):
         if rowidx is not None:
-            row_iloc = self.index.get_indexer_for([rowidx])[0]
+            row_iloc = self._check_indexer_found(
+                self.index, [rowidx], self.index.get_indexer_for([rowidx])
+            )[0]
         else:
             row_iloc = None
         if colidx is not None:
-            col_iloc = self.columns.get_indexer_for([colidx])[0]
+            col_iloc = self._check_indexer_found(
+                self.columns,
+                [colidx],
+                self.columns.get_indexer_for([colidx]),
+            )[0]
         else:
             col_iloc = None
         return self._iat(rowidx=row_iloc, colidx=col_iloc)
@@ -2056,22 +2062,18 @@ def _is_single_multiindex_label(key, index):
         return False
     if len(key) != 2:
         return True
-    if index.nlevels == 2:
-        if isinstance(key[0], slice) and key[0] == slice(None):
+    if isinstance(key[0], slice) and key[0] == slice(None):
+        return False
+    for part in key:
+        if isinstance(part, (tuple, pd.Index)):
             return False
-        for part in key:
-            if isinstance(part, (tuple, pd.Index)):
+        if isinstance(part, (list, np.ndarray)):
+            if any(
+                isinstance(item, (tuple, list, np.ndarray)) or _is_index_like(item)
+                for item in part
+            ):
                 return False
-            if isinstance(part, (list, np.ndarray)):
-                if any(
-                    isinstance(item, (tuple, list, np.ndarray)) or _is_index_like(item)
-                    for item in part
-                ):
-                    return False
-        return True
-    return not any(
-        isinstance(k, (tuple, list, np.ndarray)) or _is_index_like(k) for k in key
-    )
+    return True
 
 
 class _Indexer:

@@ -246,3 +246,47 @@ def test_loc_histogram_duplicate_axis_labels():
     assert result.mean().shape == (2, 2)
     with pytest.raises(KeyError):
         hist.loc["missing", :]
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+def test_loc_at_missing_scalar_labels_raise_keyerror():
+    """Two-scalar .loc lookups reject absent row or column labels."""
+    dist = Normal(
+        np.array([[1.0, 2.0], [3.0, 4.0]]),
+        1.0,
+        index=pd.Index(["r", "s"]),
+        columns=pd.Index(["a", "b"]),
+    )
+    with pytest.raises(KeyError):
+        dist.loc["missing", "a"]
+    with pytest.raises(KeyError):
+        dist.loc["r", "missing"]
+    assert dist.loc["r", "a"].mean() == pytest.approx(1.0)
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+@pytest.mark.parametrize("level_selector", [[0, 1], np.array([0, 1])])
+def test_loc_deeper_index_partial_tuple_with_level_selector(level_selector):
+    """A partial tuple with a per-level selector works on deeper MultiIndexes."""
+    ix = pd.MultiIndex.from_tuples(
+        [("s1", 0, "t"), ("s1", 1, "t"), ("s2", 0, "u")]
+    )
+    dist = Normal(
+        np.array([[1.0], [2.0], [4.0]]), 2.0, index=ix, columns=["y"]
+    )
+    result = dist.loc[("s1", level_selector)]
+    expected_index = pd.MultiIndex.from_tuples([("s1", 0, "t"), ("s1", 1, "t")])
+    np.testing.assert_array_equal(result.index, expected_index)
+    assert list(result.columns) == ["y"]
+    assert result.mean().shape == (2, 1)
+    separate = dist.loc[[("s1", 0)], ["y"]]
+    expected_one = pd.MultiIndex.from_tuples([("s1", 0, "t")])
+    np.testing.assert_array_equal(separate.index, expected_one)
+    assert list(separate.columns) == ["y"]
+    assert separate.mean().shape == (1, 1)
