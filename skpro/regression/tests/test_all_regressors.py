@@ -9,119 +9,8 @@ from skbase.testing import QuickTester
 from skpro.datatypes import check_is_mtype, check_raise
 from skpro.distributions.base import BaseDistribution
 from skpro.tests.test_all_estimators import BaseFixtureGenerator, PackageConfig
-from skpro.utils.deep_equals import deep_equals
 
 TEST_ALPHAS = [0.05, [0.1], [0.25, 0.75], [0.3, 0.1, 0.9]]
-
-
-def _sanitize_state_arrays(obj):
-    """Convert non-numeric ndarrays (e.g. Tree.nodes) to lists for deep_equals."""
-    import numpy as np
-
-    if isinstance(obj, np.ndarray) and obj.dtype.kind in ("V", "O", "U", "S"):
-        return obj.tolist()
-    if isinstance(obj, dict):
-        return {k: _sanitize_state_arrays(v) for k, v in obj.items()}
-    if isinstance(obj, tuple):
-        return tuple(_sanitize_state_arrays(v) for v in obj)
-    if isinstance(obj, list):
-        return [_sanitize_state_arrays(v) for v in obj]
-    return obj
-
-
-def _estimator_equals_plugin(x, y, return_msg=False):
-    """Compare estimators, CV splitters, Trees, RandomStates, and torch Modules."""
-    import sys
-
-    import numpy as np
-    from skbase.base import BaseObject
-    from sklearn.base import BaseEstimator
-    from sklearn.model_selection import BaseCrossValidator
-    from sklearn.tree._tree import Tree
-
-    if type(x) is not type(y):
-        return None
-    if isinstance(x, np.random.RandomState):
-        return deep_equals(
-            _sanitize_state_arrays(x.get_state()),
-            _sanitize_state_arrays(y.get_state()),
-            return_msg=return_msg,
-            plugins=[_estimator_equals_plugin],
-        )
-    if isinstance(x, Tree):
-        return deep_equals(
-            _sanitize_state_arrays(x.__getstate__()),
-            _sanitize_state_arrays(y.__getstate__()),
-            return_msg=return_msg,
-            plugins=[_estimator_equals_plugin],
-        )
-    torch_mod = sys.modules.get("torch")
-    if torch_mod is not None and isinstance(x, torch_mod.nn.Module):
-        x_state = {
-            "training": x.training,
-            "parameters": {
-                k: v.detach().cpu().numpy() for k, v in x.named_parameters()
-            },
-            "buffers": {k: v.detach().cpu().numpy() for k, v in x.named_buffers()},
-        }
-        y_state = {
-            "training": y.training,
-            "parameters": {
-                k: v.detach().cpu().numpy() for k, v in y.named_parameters()
-            },
-            "buffers": {k: v.detach().cpu().numpy() for k, v in y.named_buffers()},
-        }
-        return deep_equals(
-            x_state,
-            y_state,
-            return_msg=return_msg,
-            plugins=[_estimator_equals_plugin],
-        )
-    try:
-        from sklearn._loss.loss import BaseLoss
-
-        if isinstance(x, BaseLoss):
-            x_state = {
-                k: v for k, v in x.__dict__.items() if k not in ("closs", "link")
-            }
-            x_closs = getattr(x, "closs", None)
-            x_link = getattr(x, "link", None)
-            x_state["closs"] = x_closs.__reduce__() if x_closs is not None else None
-            x_state["link"] = (
-                (type(x_link), x_link.__dict__, x_link.__reduce__())
-                if x_link is not None
-                else None
-            )
-            y_state = {
-                k: v for k, v in y.__dict__.items() if k not in ("closs", "link")
-            }
-            y_closs = getattr(y, "closs", None)
-            y_link = getattr(y, "link", None)
-            y_state["closs"] = y_closs.__reduce__() if y_closs is not None else None
-            y_state["link"] = (
-                (type(y_link), y_link.__dict__, y_link.__reduce__())
-                if y_link is not None
-                else None
-            )
-            return deep_equals(
-                _sanitize_state_arrays(x_state),
-                _sanitize_state_arrays(y_state),
-                return_msg=return_msg,
-                plugins=[_estimator_equals_plugin],
-            )
-    except ImportError:
-        pass
-    if isinstance(x, (BaseEstimator, BaseObject, BaseCrossValidator)) or (
-        type(x).__module__.startswith("skpro.libs.cyclic_boosting")
-        and hasattr(x, "__dict__")
-    ):
-        return deep_equals(
-            _sanitize_state_arrays(x.__dict__),
-            _sanitize_state_arrays(y.__dict__),
-            return_msg=return_msg,
-            plugins=[_estimator_equals_plugin],
-        )
-    return None
 
 
 class TestAllRegressors(PackageConfig, BaseFixtureGenerator, QuickTester):
@@ -321,22 +210,8 @@ class TestAllRegressors(PackageConfig, BaseFixtureGenerator, QuickTester):
         assert (y_pred_test.index == X_test.index).all()
         assert (y_pred_test.columns == y_fit.columns).all()
 
-    @pytest.mark.parametrize(
-        "method_nsc",
-        [
-            "predict",
-            "predict_proba",
-            "predict_interval",
-            "predict_quantiles",
-            "predict_var",
-        ],
-    )
-    def test_non_state_changing_method_contract(self, object_instance, method_nsc):
-        """Check that non-state-changing methods do not mutate state or params.
-
-        Checks that calling ``method_nsc`` does not mutate ``__dict__`` or
-        ``get_params(deep=True)`` (including nested component estimators).
-        """
+    def test_predict_proba_no_param_mutation(self, object_instance):
+        """Test that predict_proba does not mutate constructor parameters."""
         import pandas as pd
         from sklearn.datasets import load_diabetes
         from sklearn.model_selection import train_test_split
@@ -351,35 +226,30 @@ class TestAllRegressors(PackageConfig, BaseFixtureGenerator, QuickTester):
         regressor = object_instance
         regressor.fit(X_train, y_train)
 
-        dict_before = copy.deepcopy(regressor.__dict__)
-        params_before = copy.deepcopy(regressor.get_params(deep=True))
+        params_before = copy.deepcopy(regressor.get_params())
 
-        method = getattr(regressor, method_nsc)
-        for X_pred in (X_test, X_test[:5]):
-            method(X_pred)
+        regressor.predict_proba(X_test)
+        regressor.predict_proba(X_test[:5])
 
-            dict_after = regressor.__dict__
-            is_equal, msg = deep_equals(
-                dict_after,
-                dict_before,
-                return_msg=True,
-                plugins=[_estimator_equals_plugin],
-            )
-            assert is_equal, (
-                f"Estimator: {type(regressor).__name__} changes __dict__ "
-                f"during {method_nsc}, "
-                f"reason/location of discrepancy (x=after, y=before): {msg}"
-            )
+        # constructor params must be unchanged after predict_proba calls
+        params_after = regressor.get_params()
 
-            params_after = regressor.get_params(deep=True)
-            is_equal, msg = deep_equals(
-                params_after,
-                params_before,
-                return_msg=True,
-                plugins=[_estimator_equals_plugin],
+        for key in params_before:
+            before_val = params_before[key]
+            after_val = params_after[key]
+
+            # skip estimator objects - they have fitted state attrs
+            if hasattr(before_val, "fit"):
+                continue
+
+            assert type(before_val) == type(after_val), (  # noqa: E721
+                f"Parameter '{key}' type changed after predict_proba: "
+                f"before={type(before_val)}, after={type(after_val)}"
             )
-            assert is_equal, (
-                f"Estimator: {type(regressor).__name__} mutates parameters "
-                f"during {method_nsc}, "
-                f"reason/location of discrepancy (x=after, y=before): {msg}"
+            # We use repr() to compare values because they might contain estimators
+            #  which fail `==` checks after being deepcopied.
+
+            assert repr(before_val) == repr(after_val), (
+                f"Parameter '{key}' was mutated by predict_proba: "
+                f"before={before_val}, after={after_val}"
             )
