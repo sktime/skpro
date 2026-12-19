@@ -203,12 +203,8 @@ def test_evaluate_duplicate_callables_and_mixed_timing():
     def point_mae(y_true, y_pred):
         return float((y_true - y_pred).abs().mean().iloc[0])
 
-    out_fwd = evaluate(
-        estimator=slow_est, X=X, y=y, cv=cv, scoring=[point_mae, CRPS()]
-    )
-    out_rev = evaluate(
-        estimator=slow_est, X=X, y=y, cv=cv, scoring=[CRPS(), point_mae]
-    )
+    out_fwd = evaluate(estimator=slow_est, X=X, y=y, cv=cv, scoring=[point_mae, CRPS()])
+    out_rev = evaluate(estimator=slow_est, X=X, y=y, cv=cv, scoring=[CRPS(), point_mae])
     assert "pred_time" in out_fwd.columns and "pred_proba_time" in out_fwd.columns
     assert "pred_time" in out_rev.columns and "pred_proba_time" in out_rev.columns
     assert np.all(out_fwd["pred_time"] >= 0.008)

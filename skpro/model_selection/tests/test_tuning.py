@@ -290,9 +290,7 @@ def test_tuning_tied_candidates_with_numpy_array_params():
     )
     tuner.fit(X, y)
     assert len(tuner.n_best_estimators_) == 2
-    best_matches = [
-        est is tuner.best_estimator_ for _, est in tuner.n_best_estimators_
-    ]
+    best_matches = [est is tuner.best_estimator_ for _, est in tuner.n_best_estimators_]
     assert sum(best_matches) == 1
 
 
