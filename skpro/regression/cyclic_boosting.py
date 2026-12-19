@@ -91,8 +91,6 @@ class CyclicBoosting(BaseProbaRegressor):
         clones of regressor in `estimator` fitted in the ensemble
     quantiles : list, default=[0.2, 0.5, 0.8]
         targets of quantile prediction for j-qpd's param
-    quantile_values: list
-        quantile prediction results
     quantile_est: list
         estimators, each estimator predicts point in the value of quantiles attribute
     qpd: skpro.distributions.J_QPD_S
@@ -174,7 +172,6 @@ class CyclicBoosting(BaseProbaRegressor):
 
         self._dist = self.dist
         self.quantiles = [self.alpha, 0.5, 1 - self.alpha]
-        self.quantile_values = list()
         self.quantile_est = list()
         self.qpd = None
 
