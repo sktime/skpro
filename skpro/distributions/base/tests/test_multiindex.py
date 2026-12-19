@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from skpro.distributions.histogram import Histogram
 from skpro.distributions.normal import Normal
 from skpro.tests.test_switch import run_test_module_changed
 
@@ -139,6 +140,51 @@ def test_loc_missing_column_label_raises_keyerror(normal_dist):
         normal_dist.loc[:, [99]]
     with pytest.raises(KeyError):
         normal_dist.loc[[(1, 2)], [99]]
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+def test_loc_histogram_missing_column_label_raises_keyerror():
+    """Absent Histogram column labels raise KeyError instead of using -1."""
+    hist = Histogram(
+        bins=[[[0, 1], [0, 1]]],
+        bin_mass=[[[0.5], [0.5]]],
+        index=["r0"],
+        columns=["a", "b"],
+    )
+    with pytest.raises(KeyError):
+        hist.loc[:, ["missing"]]
+    result = hist.loc[:, ["a"]]
+    assert list(result.columns) == ["a"]
+    assert result.mean().shape == (1, 1)
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+def test_loc_scalar_distribution_tuple_key():
+    """Full-slice tuple keys on a scalar distribution return the distribution."""
+    dist = Normal(0.0, 1.0)
+    assert dist.loc[:, :] is dist
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+@pytest.mark.parametrize("level_selector", [[2, 3], np.array([2, 3])])
+def test_loc_two_level_tuple_with_level_selector(level_selector):
+    """A two-level tuple with a per-level selector selects matching rows."""
+    ix = pd.MultiIndex.from_product([(1, 2), (2, 3)])
+    dist = Normal(np.array([[1, 2], [2, 3], [4, 5], [6, 7]]), 2, index=ix)
+    result = dist.loc[(1, level_selector)]
+    expected_index = pd.MultiIndex.from_tuples([(1, 2), (1, 3)])
+    np.testing.assert_array_equal(result.index, expected_index)
+    assert list(result.columns) == [0, 1]
+    assert result.mean().shape == (2, 2)
 
 
 @pytest.mark.skipif(

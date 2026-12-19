@@ -2050,11 +2050,24 @@ def _is_single_multiindex_label(key, index):
     lists or indexes, such as ``([("s1", 0)], ["y"])``, is the two-key form.
     Reading the second as a label raised ``KeyError`` in #1388.
     """
-    if not isinstance(key, tuple):
+    if not isinstance(key, tuple) or not isinstance(index, pd.MultiIndex):
         return False
     if len(key) > index.nlevels:
         return False
     if len(key) != 2:
+        return True
+    if index.nlevels == 2:
+        if isinstance(key[0], slice) and key[0] == slice(None):
+            return False
+        for part in key:
+            if isinstance(part, (tuple, pd.Index)):
+                return False
+            if isinstance(part, (list, np.ndarray)):
+                if any(
+                    isinstance(item, (tuple, list, np.ndarray)) or _is_index_like(item)
+                    for item in part
+                ):
+                    return False
         return True
     return not any(
         isinstance(k, (tuple, list, np.ndarray)) or _is_index_like(k) for k in key
