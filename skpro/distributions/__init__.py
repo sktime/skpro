@@ -5,6 +5,7 @@
 
 __all__ = [
     "Alpha",
+    "Arcsine",
     "Beta",
     "Binomial",
     "BurrIII",
@@ -69,6 +70,7 @@ __all__ = [
 ]
 
 from skpro.distributions.alpha import Alpha
+from skpro.distributions.arcsine import Arcsine
 from skpro.distributions.beta import Beta
 from skpro.distributions.binomial import Binomial
 from skpro.distributions.burr_iii import BurrIII
