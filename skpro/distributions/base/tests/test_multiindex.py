@@ -127,3 +127,30 @@ def test_ppf_multiindex_uses_the_generic_fallback(normal_dist):
     result = mixture.ppf(0.5)
     assert result.shape == normal_dist.mean().shape
     np.testing.assert_allclose(result, normal_dist.ppf(0.5), rtol=1e-3)
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+def test_loc_missing_column_label_raises_keyerror(normal_dist):
+    """Absent column labels raise KeyError instead of selecting the last column."""
+    with pytest.raises(KeyError):
+        normal_dist.loc[:, [99]]
+    with pytest.raises(KeyError):
+        normal_dist.loc[[(1, 2)], [99]]
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+@pytest.mark.parametrize("level_selector", [[0, 1], np.array([0, 1])])
+def test_loc_tuple_with_level_selector(level_selector):
+    """A tuple with per-level list or ndarray selectors selects matching rows."""
+    ix = pd.MultiIndex.from_tuples([("s1", 0, "t"), ("s1", 1, "t"), ("s2", 0, "u")])
+    dist = Normal(np.array([[1, 2], [2, 3], [4, 5]]), 2, index=ix)
+    result = dist.loc[("s1", level_selector, "t")]
+    expected_index = pd.MultiIndex.from_tuples([("s1", 0, "t"), ("s1", 1, "t")])
+    np.testing.assert_array_equal(result.index, expected_index)
+    assert result.mean().shape == (2, 2)

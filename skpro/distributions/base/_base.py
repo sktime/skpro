@@ -318,11 +318,15 @@ class BaseDistribution(BaseObject):
                 keys, pd.MultiIndex
             )
             if not is_multi_mismatch:
-                return index.get_indexer(keys)
+                return self._check_indexer_found(
+                    index, keys, index.get_indexer(keys)
+                )
 
         # regular index, not multiindex
         if not isinstance(index, pd.MultiIndex):
-            return index.get_indexer_for(keys)
+            return self._check_indexer_found(
+                index, keys, index.get_indexer_for(keys)
+            )
 
         # if isinstance(index, pd.MultiIndex):
 
@@ -341,7 +345,20 @@ class BaseDistribution(BaseObject):
                 if isinstance(iloc, slice):
                     iloc = np.arange(len(index))[iloc]
                 ilocs.append(iloc)
-        return np.concatenate(ilocs) if ilocs else np.array([], dtype=int)
+        ilocs = np.concatenate(ilocs) if ilocs else np.array([], dtype=int)
+        return self._check_indexer_found(index, keys, ilocs)
+
+    def _check_indexer_found(self, index, keys, ilocs):
+        """Raise ``KeyError`` if any requested key is absent from ``index``."""
+        ilocs = np.asarray(ilocs)
+        if ilocs.size and np.any(ilocs == -1):
+            try:
+                key_list = list(keys)
+            except TypeError:
+                key_list = [keys]
+            missing = [key for key, iloc in zip(key_list, ilocs) if iloc == -1]
+            raise KeyError(f"{missing} not in index")
+        return ilocs
 
     def _at(self, rowidx=None, colidx=None):
         if rowidx is not None:
@@ -2037,6 +2054,8 @@ def _is_single_multiindex_label(key, index):
         return False
     if len(key) > index.nlevels:
         return False
+    if len(key) != 2:
+        return True
     return not any(
         isinstance(k, (tuple, list, np.ndarray)) or _is_index_like(k) for k in key
     )
