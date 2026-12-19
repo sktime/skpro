@@ -312,17 +312,21 @@ class BaseDistribution(BaseObject):
         -------
         np.ndarray of positions (integers)
         """
-        # If keys is already a pd.Index, use get_indexer directly
+        # If keys is already a pd.Index, use duplicate-aware lookup
         if isinstance(keys, pd.Index):
             is_multi_mismatch = isinstance(index, pd.MultiIndex) and not isinstance(
                 keys, pd.MultiIndex
             )
             if not is_multi_mismatch:
-                return index.get_indexer(keys)
+                return self._check_indexer_found(
+                    index, keys, index.get_indexer_for(keys)
+                )
 
         # regular index, not multiindex
         if not isinstance(index, pd.MultiIndex):
-            return index.get_indexer_for(keys)
+            return self._check_indexer_found(
+                index, keys, index.get_indexer_for(keys)
+            )
 
         # if isinstance(index, pd.MultiIndex):
 
@@ -341,15 +345,34 @@ class BaseDistribution(BaseObject):
                 if isinstance(iloc, slice):
                     iloc = np.arange(len(index))[iloc]
                 ilocs.append(iloc)
-        return np.concatenate(ilocs) if ilocs else np.array([], dtype=int)
+        ilocs = np.concatenate(ilocs) if ilocs else np.array([], dtype=int)
+        return self._check_indexer_found(index, keys, ilocs)
+
+    def _check_indexer_found(self, index, keys, ilocs):
+        """Raise ``KeyError`` if any requested key is absent from ``index``."""
+        ilocs = np.asarray(ilocs)
+        if ilocs.size and np.any(ilocs == -1):
+            try:
+                key_list = list(keys)
+            except TypeError:
+                key_list = [keys]
+            missing = [key for key, iloc in zip(key_list, ilocs) if iloc == -1]
+            raise KeyError(f"{missing} not in index")
+        return ilocs
 
     def _at(self, rowidx=None, colidx=None):
         if rowidx is not None:
-            row_iloc = self.index.get_indexer_for([rowidx])[0]
+            row_iloc = self._check_indexer_found(
+                self.index, [rowidx], self.index.get_indexer_for([rowidx])
+            )[0]
         else:
             row_iloc = None
         if colidx is not None:
-            col_iloc = self.columns.get_indexer_for([colidx])[0]
+            col_iloc = self._check_indexer_found(
+                self.columns,
+                [colidx],
+                self.columns.get_indexer_for([colidx]),
+            )[0]
         else:
             col_iloc = None
         return self._iat(rowidx=row_iloc, colidx=col_iloc)
@@ -2024,6 +2047,35 @@ def _is_index_like(obj):
     return isinstance(obj, (pd.Index, pd.MultiIndex))
 
 
+def _is_single_multiindex_label(key, index):
+    """Check if ``key`` is one row label of ``index``, not a tuple of keys.
+
+    ``mydist.loc[rows, cols]`` reaches ``_Indexer`` as the tuple
+    ``(rows, cols)``. When ``index`` is a ``MultiIndex``, a tuple of scalars
+    such as ``("s1", 0)`` is one row label, but a tuple whose elements are
+    lists or indexes, such as ``([("s1", 0)], ["y"])``, is the two-key form.
+    Reading the second as a label raised ``KeyError`` in #1388.
+    """
+    if not isinstance(key, tuple) or not isinstance(index, pd.MultiIndex):
+        return False
+    if len(key) > index.nlevels:
+        return False
+    if len(key) != 2:
+        return True
+    if isinstance(key[0], slice) and key[0] == slice(None):
+        return False
+    for part in key:
+        if isinstance(part, (tuple, pd.Index)):
+            return False
+        if isinstance(part, (list, np.ndarray)):
+            if any(
+                isinstance(item, (tuple, list, np.ndarray)) or _is_index_like(item)
+                for item in part
+            ):
+                return False
+    return True
+
+
 class _Indexer:
     """Indexer for BaseDistribution, for pandas-like index in loc and iloc property."""
 
@@ -2055,12 +2107,10 @@ class _Indexer:
         indexer = getattr(ref, self.method)
 
         # handle special case of multiindex in loc with single tuple key
-        if isinstance(key, tuple) and not any(isinstance(k, tuple) for k in key):
+        if isinstance(key, tuple) and _is_single_multiindex_label(key, ref.index):
             if isinstance(ref.index, pd.MultiIndex) and self.method == "_loc":
-                # Skip this special case if any element is Index-like
-                if not any(_is_index_like(k) for k in key):
-                    if type(ref).__name__ != "Empirical":
-                        return indexer(rowidx=key, colidx=None)
+                if type(ref).__name__ != "Empirical":
+                    return indexer(rowidx=key, colidx=None)
 
         # general case
         if isinstance(key, tuple):
