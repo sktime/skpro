@@ -7,6 +7,7 @@ repos:
       - id: check-case-conflict
       - id: mixed-line-ending
         args: ["--fix=lf"]
+        types: [python]
       - id: check-merge-conflict
       - id: check-symlinks
       - id: check-yaml
