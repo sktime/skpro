@@ -108,10 +108,6 @@ class HistogramQPD(_DelegatedDistribution):
         cols = col_index.get_indexer(col_labels)
         q = q_all[rows][:, cols, :]
 
-        self._ppf_knots = None
-        if isinstance(tails, str) and tails in ("uniform", "none"):
-            self._ppf_knots = self._quantile_knots(p, q, tails)
-
         self.delegate_ = self._build_delegate(p, q, tails, row_labels, col_labels)
 
         super().__init__(index=row_labels, columns=col_labels)
@@ -148,16 +144,20 @@ class HistogramQPD(_DelegatedDistribution):
 
     def _build_delegate(self, p, q, tails, index, columns):
         """Construct the underlying distribution to delegate to."""
+        # interior bins: edges are the quantile values, masses are the p-gaps
+        interior_mass = np.diff(p)
         interior_total = p[-1] - p[0]
         lower_mass = float(p[0])
         upper_mass = float(1.0 - p[-1])
 
         if isinstance(tails, str) and tails in ("uniform", "none"):
-            bins, bin_mass = self._build_histogram_params(*self._ppf_knots)
+            bins, bin_mass = self._build_histogram_params(
+                q, tails, interior_mass, lower_mass, upper_mass
+            )
             return Histogram(bins=bins, bin_mass=bin_mass, index=index, columns=columns)
 
         bins, bin_mass = self._build_histogram_params(
-            *self._quantile_knots(p, q, "none")
+            q, "none", interior_mass, lower_mass, upper_mass
         )
         interior = Histogram(bins=bins, bin_mass=bin_mass, index=index, columns=columns)
 
@@ -179,41 +179,37 @@ class HistogramQPD(_DelegatedDistribution):
 
         return Mixture(distributions=components, weights=weights)
 
-    def _quantile_knots(self, p, q, tails):
-        """Return knots ``kp``, ``kq`` of the piecewise-linear quantile function."""
-        if tails == "none":
-            # no tails: renormalize interior mass to one
-            return (p - p[0]) / (p[-1] - p[0]), q
+    def _build_histogram_params(self, q, tails, interior_mass, lower_mass, upper_mass):
+        """Build per-cell``bins``and``bin_mass``for the pure-histogram tail modes."""
+        n_rows, n_cols, _ = q.shape
 
-        # tail has the same density as the bin next to it, so tied knots give width 0
-        kp, kq = p, q
-        if p[0] > 0:
-            width = p[0] * (q[..., 1] - q[..., 0]) / (p[1] - p[0])
-            kp = np.concatenate([[0.0], kp])
-            kq = np.concatenate([(q[..., 0] - width)[..., None], kq], axis=-1)
-        if p[-1] < 1:
-            width = (1 - p[-1]) * (q[..., -1] - q[..., -2]) / (p[-1] - p[-2])
-            kp = np.concatenate([kp, [1.0]])
-            kq = np.concatenate([kq, (q[..., -1] + width)[..., None]], axis=-1)
-        return kp, kq
+        def cell(qvals):
+            edges, masses = list(qvals), list(interior_mass)
+            # tail has the density of the bin next to it, so tied knots give width 0
+            if tails == "uniform" and lower_mass > 0:
+                width = lower_mass * (qvals[1] - qvals[0]) / interior_mass[0]
+                edges, masses = [qvals[0] - width] + edges, [lower_mass] + masses
+            if tails == "uniform" and upper_mass > 0:
+                width = upper_mass * (qvals[-1] - qvals[-2]) / interior_mass[-1]
+                edges, masses = edges + [qvals[-1] + width], masses + [upper_mass]
+            # renormalize to one (exact for "uniform", drops tails for "none")
+            masses = np.array(masses) / np.sum(masses)
+            return np.array(edges), masses
 
-    def _build_histogram_params(self, kp, kq):
-        """Build per-cell ``bins`` and ``bin_mass`` from the quantile knots."""
-        n_rows, n_cols, _ = kq.shape
-        bin_mass = np.diff(kp)
-        bins = [[kq[m, n] for n in range(n_cols)] for m in range(n_rows)]
-        bin_masses = [[bin_mass for _ in range(n_cols)] for _ in range(n_rows)]
-        return bins, bin_masses
+        cells = [[cell(q[m, n]) for n in range(n_cols)] for m in range(n_rows)]
+        bins = [[edges for edges, _ in row] for row in cells]
+        bin_mass = [[masses for _, masses in row] for row in cells]
+        return bins, bin_mass
 
     def ppf(self, p):
         """Quantile function = percent point function = inverse cdf."""
-        if self._ppf_knots is None:
+        if not isinstance(self.delegate_, Histogram):
             # "mass" or distribution tails: use the mixture
             return super().ppf(p)
         return BaseDistribution.ppf(self, p)
 
     def _ppf(self, p):
-        """Quantile function, linear interpolation between the knots.
+        """Quantile function, linear interpolation between the bin edges.
 
         Parameters
         ----------
@@ -225,10 +221,11 @@ class HistogramQPD(_DelegatedDistribution):
         2D np.ndarray, same shape as ``self``
             ppf values at the given points
         """
-        kp, kq = self._ppf_knots
+        bins, bin_mass = self.delegate_.bins, self.delegate_.bin_mass
         ppf = np.empty(p.shape, dtype=float)
         for m, n in np.ndindex(p.shape):
-            ppf[m, n] = np.interp(p[m, n], kp, kq[m, n])
+            cum_mass = np.concatenate([[0.0], np.cumsum(bin_mass[m][n])])
+            ppf[m, n] = np.interp(p[m, n], cum_mass, bins[m][n])
         return np.where((p < 0) | (p > 1), np.nan, ppf)
 
     def _build_tail_components(
