@@ -52,6 +52,60 @@ class InverseGaussian(_ScipyAdapter):
         "broadcast_init": "on",
     }
 
+    # documentation hooks for formula injection
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x) = \sqrt{\frac{\sigma}{2 \pi x^3}}
+        \exp\left(-\frac{(x - \mu \sigma)^2}{2 \mu^2 \sigma x}\right),
+        \quad x > 0
+
+    where :math:`\mu` is the shape parameter ``mu`` and :math:`\sigma`
+    is the scale parameter ``scale``.
+    """,
+        #
+        "log_pdf": r"""
+    The log-density is given by:
+
+    .. math::
+        \log f(x) = \frac{1}{2} \left(\log \sigma - \log(2 \pi)
+        - 3 \log x\right)
+        - \frac{(x - \mu \sigma)^2}{2 \mu^2 \sigma x},
+        \quad x > 0
+    """,
+        #
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x) = \Phi\left(\sqrt{\frac{\sigma}{x}}
+        \left(\frac{x}{\mu \sigma} - 1\right)\right)
+        + \exp\left(\frac{2}{\mu}\right)
+        \Phi\left(-\sqrt{\frac{\sigma}{x}}
+        \left(\frac{x}{\mu \sigma} + 1\right)\right),
+        \quad x > 0
+
+    where :math:`\Phi` is the cumulative distribution function of the
+    standard normal distribution.
+    """,
+        #
+        "mean": r"""
+    The expected value is:
+
+    .. math::
+        \mathbb{E}[X] = \mu \sigma
+    """,
+        #
+        "var": r"""
+    The variance is:
+
+    .. math::
+        \text{Var}(X) = \mu^3 \sigma^2
+    """,
+    }
+
     def __init__(self, mu, scale, index=None, columns=None):
         self.mu = mu
         self.scale = scale

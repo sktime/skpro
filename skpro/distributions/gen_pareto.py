@@ -41,6 +41,77 @@ class GeneralizedPareto(_ScipyAdapter):
         "broadcast_init": "on",
     }
 
+    # documentation hooks for formula injection
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x) = \frac{1}{s}
+        \left(1 + c \frac{x - \mu}{s}\right)^{-1 / c - 1}
+
+    for :math:`c \neq 0`, and by
+    :math:`f(x) = \frac{1}{s} e^{-(x - \mu) / s}` for
+    :math:`c = 0`. Here :math:`c` is the shape parameter
+    ``c``, :math:`s` is the scale parameter ``scale``, and
+    :math:`\mu` is the location parameter ``mu``. The support
+    is :math:`x \geq \mu` for :math:`c \geq 0`, and
+    :math:`\mu \leq x \leq \mu - s / c` for :math:`c < 0`.
+    """,
+        #
+        "log_pdf": r"""
+    The log-density is given by:
+
+    .. math::
+        \log f(x) = -\log s
+        - \left(\frac{1}{c} + 1\right)
+        \log\left(1 + c \frac{x - \mu}{s}\right)
+
+    for :math:`c \neq 0`, and by
+    :math:`\log f(x) = -\log s - (x - \mu) / s` for
+    :math:`c = 0`, on the support stated for the pdf.
+    """,
+        #
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x) = 1 - \left(1 + c \frac{x - \mu}{s}\right)^{-1 / c}
+
+    for :math:`c \neq 0`, and by
+    :math:`F(x) = 1 - e^{-(x - \mu) / s}` for :math:`c = 0`,
+    on the support stated for the pdf.
+    """,
+        #
+        "ppf": r"""
+    The quantile function (inverse cdf) is:
+
+    .. math::
+        F^{-1}(p) = \mu + \frac{s}{c}
+        \left[(1 - p)^{-c} - 1\right]
+
+    for :math:`c \neq 0`, and by
+    :math:`F^{-1}(p) = \mu - s \log(1 - p)` for
+    :math:`c = 0`, where :math:`0 \leq p < 1`.
+    """,
+        #
+        "mean": r"""
+    The expected value is:
+
+    .. math::
+        \mathbb{E}[X] = \mu + \frac{s}{1 - c},
+        \quad c < 1
+    """,
+        #
+        "var": r"""
+    The variance is:
+
+    .. math::
+        \text{Var}(X) = \frac{s^2}{(1 - c)^2 (1 - 2 c)},
+        \quad c < \frac{1}{2}
+    """,
+    }
+
     def __init__(self, c=0.5, scale=1.0, mu=0.0, index=None, columns=None):
         self.c = c
         self.scale = scale
