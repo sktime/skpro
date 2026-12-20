@@ -5,6 +5,9 @@ repos:
       - id: check-added-large-files
         args: ["--maxkb=1000"]
       - id: check-case-conflict
+      - id: mixed-line-ending
+        args: ["--fix=lf"]
+        types: [python]
       - id: check-merge-conflict
       - id: check-symlinks
       - id: check-yaml
