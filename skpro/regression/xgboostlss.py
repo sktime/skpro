@@ -121,6 +121,9 @@ class XGBoostLSS(BaseProbaRegressor):
         # StatMixedML, EchoDel for the original xgboostlss package
         "maintainers": ["fkiraly"],
         "python_dependencies": ["xgboostlss"],  # PEP 440 python dependencies specifier,
+        # xgboostlss 0.6.1 caps its dependencies (e.g., pandas<2.3)
+        # at versions that do not support python 3.14 or above
+        "python_version": "<3.14",
         #
         # estimator tags
         # --------------
