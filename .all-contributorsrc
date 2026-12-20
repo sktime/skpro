@@ -353,6 +353,16 @@
       ]
     },
     {
+      "login": "stackSentinel-32",
+      "name": "Piyush Madheshiya",
+      "avatar_url": "https://github.com/stackSentinel-32.png",
+      "profile": "https://github.com/stackSentinel-32",
+      "contributions": [
+        "code",
+        "doc"
+      ]
+    },
+    {
       "login": "pratham-vd",
       "name": "Pratham V Doyizode",
       "avatar_url": "https://avatars.githubusercontent.com/u/121844912?v=4",
@@ -370,6 +380,16 @@
       "avatar_url": "https://avatars.githubusercontent.com/u/248807215?v=4",
       "profile": "https://github.com/khushiYadav-01",
       "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "ShreyanshuGhosh",
+      "name": "Shreyanshu Ghosh",
+      "avatar_url": "https://avatars.githubusercontent.com/u/86399626?v=4",
+      "profile": "https://github.com/ShreyanshuGhosh",
+      "contributions": [
+        "bug",
         "code"
       ]
     }
