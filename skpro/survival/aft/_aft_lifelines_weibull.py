@@ -8,6 +8,7 @@ import numpy as np
 from skpro.distributions.weibull import Weibull
 from skpro.survival.adapters.lifelines import _LifelinesAdapter
 from skpro.survival.base import BaseSurvReg
+from skpro.utils.sklearn import prep_skl_df
 
 
 class AFTWeibull(_LifelinesAdapter, BaseSurvReg):
@@ -127,8 +128,10 @@ class AFTWeibull(_LifelinesAdapter, BaseSurvReg):
 
         super().__init__()
 
-        if scale_cols is not None:
-            self.X_col_subset = scale_cols
+    @property
+    def X_col_subset(self):
+        """Return column subset for the scale parameter."""
+        return self.scale_cols
 
     def _get_lifelines_class(self):
         """Getter of the lifelines class to be used for the adapter."""
@@ -148,7 +151,7 @@ class AFTWeibull(_LifelinesAdapter, BaseSurvReg):
         params.pop("shape_cols", None)
         return cls(**params)
 
-    def _add_extra_fit_args(self, X, y, C=None):
+    def _get_extra_fit_args(self, X, y, C=None):
         """Get extra arguments for the fit method.
 
         Parameters
@@ -159,19 +162,17 @@ class AFTWeibull(_LifelinesAdapter, BaseSurvReg):
             Training labels
         C: pd.DataFrame, optional (default=None)
             Censoring information for survival analysis.
-        fit_args: dict, optional (default=None)
-            Existing arguments for the fit method, from the adapter.
 
         Returns
         -------
         dict
             Extra arguments for the fit method.
         """
-        if self.scale_cols is not None:
-            if self.scale_cols == "all":
-                return {"ancillary": True}
+        if self.shape_cols is not None:
+            if isinstance(self.shape_cols, str) and self.shape_cols == "all":
+                return {"ancillary": X}
             else:
-                return {"ancillary": X[self.scale_cols]}
+                return {"ancillary": X[self.shape_cols]}
         else:
             return {}
 
@@ -185,24 +186,22 @@ class AFTWeibull(_LifelinesAdapter, BaseSurvReg):
 
         Returns
         -------
-        skpro Empirical distribution
+        skpro Weibull distribution
         """
-        if self.shape_cols == "all":
+        X = X.astype("float")  # lifelines insists on float dtype
+        X = prep_skl_df(X)
+
+        if isinstance(self.shape_cols, str) and self.shape_cols == "all":
             ancillary = X
         elif self.shape_cols is not None:
             ancillary = X[self.shape_cols]
         else:
             ancillary = None
 
-        if self.scale_cols is not None:
-            df = X[self.scale_cols]
-        else:
-            df = X
-
         lifelines_est = getattr(self, self._estimator_attr)
         ll_pred_proba = lifelines_est._prep_inputs_for_prediction_and_return_scores
 
-        scale, k = ll_pred_proba(df, ancillary)
+        scale, k = ll_pred_proba(X, ancillary)
         scale = np.expand_dims(scale, axis=1)
         k = np.expand_dims(k, axis=1)
 
@@ -231,9 +230,15 @@ class AFTWeibull(_LifelinesAdapter, BaseSurvReg):
 
         params2 = {
             "shape_cols": "all",
+            "alpha": 0.1,
+            "penalizer": 1.0,
+            "l1_ratio": 0.0,
+        }
+
+        params3 = {
             "fit_intercept": False,
             "alpha": 0.1,
             "penalizer": 0.1,
             "l1_ratio": 0.1,
         }
-        return [params1, params2]
+        return [params1, params2, params3]

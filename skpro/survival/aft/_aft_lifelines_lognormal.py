@@ -8,6 +8,7 @@ import numpy as np
 from skpro.distributions.lognormal import LogNormal
 from skpro.survival.adapters.lifelines import _LifelinesAdapter
 from skpro.survival.base import BaseSurvReg
+from skpro.utils.sklearn import prep_skl_df
 
 
 class AFTLogNormal(_LifelinesAdapter, BaseSurvReg):
@@ -117,8 +118,10 @@ class AFTLogNormal(_LifelinesAdapter, BaseSurvReg):
 
         super().__init__()
 
-        if mu_cols is not None:
-            self.X_col_subset = mu_cols
+    @property
+    def X_col_subset(self):
+        """Return column subset for the mu parameter."""
+        return self.mu_cols
 
     def _get_lifelines_class(self):
         """Getter of the lifelines class to be used for the adapter."""
@@ -138,7 +141,7 @@ class AFTLogNormal(_LifelinesAdapter, BaseSurvReg):
         params.pop("sd_cols", None)
         return cls(**params)
 
-    def _add_extra_fit_args(self, X, y, C=None):
+    def _get_extra_fit_args(self, X, y, C=None):
         """Get extra arguments for the fit method.
 
         Parameters
@@ -149,19 +152,17 @@ class AFTLogNormal(_LifelinesAdapter, BaseSurvReg):
             Training labels
         C: pd.DataFrame, optional (default=None)
             Censoring information for survival analysis.
-        fit_args: dict, optional (default=None)
-            Existing arguments for the fit method, from the adapter.
 
         Returns
         -------
         dict
             Extra arguments for the fit method.
         """
-        if self.mu_cols is not None:
-            if self.mu_cols == "all":
-                return {"ancillary": True}
+        if self.sd_cols is not None:
+            if isinstance(self.sd_cols, str) and self.sd_cols == "all":
+                return {"ancillary": X}
             else:
-                return {"ancillary": X[self.mu_cols]}
+                return {"ancillary": X[self.sd_cols]}
         else:
             return {}
 
@@ -175,24 +176,22 @@ class AFTLogNormal(_LifelinesAdapter, BaseSurvReg):
 
         Returns
         -------
-        skpro Empirical distribution
+        skpro LogNormal distribution
         """
-        if self.sd_cols == "all":
+        X = X.astype("float")  # lifelines insists on float dtype
+        X = prep_skl_df(X)
+
+        if isinstance(self.sd_cols, str) and self.sd_cols == "all":
             ancillary = X
         elif self.sd_cols is not None:
             ancillary = X[self.sd_cols]
         else:
             ancillary = None
 
-        if self.mu_cols is not None:
-            df = X[self.mu_cols]
-        else:
-            df = X
-
         lifelines_est = getattr(self, self._estimator_attr)
         ll_pred_proba = lifelines_est._prep_inputs_for_prediction_and_return_scores
 
-        mu, sigma = ll_pred_proba(df, ancillary)
+        mu, sigma = ll_pred_proba(X, ancillary)
         mu = np.expand_dims(np.log(mu), axis=1)
         sigma = np.expand_dims(sigma, axis=1)
 
@@ -223,7 +222,7 @@ class AFTLogNormal(_LifelinesAdapter, BaseSurvReg):
             "sd_cols": "all",
             "fit_intercept": False,
             "alpha": 0.1,
-            "penalizer": 0.001,
-            "l1_ratio": 0.001,
+            "penalizer": 1.0,
+            "l1_ratio": 0.0,
         }
         return [params1, params2]
