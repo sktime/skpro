@@ -1362,7 +1362,43 @@ class BaseDistribution(BaseObject):
     def _energy_default(self, x=None):
         """Energy of self, w.r.t. self or a constant frame x.
 
-        Default implementation, using Monte Carlo estimates.
+        Default implementation. Returns ``inf`` in rows where the mean is undefined,
+        or is exact and not finite, otherwise uses ``_energy_approx``.
+
+        Parameters
+        ----------
+        x : None or 2D np.ndarray, same shape as ``self``
+            values to compute energy w.r.t. to
+
+        Returns
+        -------
+        2D np.ndarray, same shape as ``self``
+            energy values w.r.t. the given points
+        """
+        # where E|X| is infinite, so are E|X - x| and E|X - Y|
+        n_rows = 1 if self.ndim == 0 else self.shape[0]
+        undefined = self.get_tag("capabilities:undefined", None, raise_error=False)
+        exact = self.get_tag("capabilities:exact", None, raise_error=False)
+        if "mean" in (undefined or []):
+            inf_rows = np.ones(n_rows, dtype=bool)
+        elif "mean" in (exact or []):
+            mean = np.asarray(self.mean(), dtype=float).reshape(n_rows, -1)
+            inf_rows = ~np.isfinite(mean).all(axis=1)
+        else:
+            inf_rows = np.zeros(n_rows, dtype=bool)
+
+        if inf_rows.all():
+            if self.ndim == 0:
+                return np.float64(np.inf)
+            return np.full(n_rows, np.inf)
+
+        energy = self._energy_approx(x)
+        if inf_rows.any():
+            energy = np.where(inf_rows, np.inf, np.asarray(energy, dtype=float).ravel())
+        return energy
+
+    def _energy_approx(self, x=None):
+        """Approximate energy, by integrating over the ppf or by Monte Carlo.
 
         Parameters
         ----------
