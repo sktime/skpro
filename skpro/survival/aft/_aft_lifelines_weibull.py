@@ -84,6 +84,21 @@ class AFTWeibull(_LifelinesAdapter, BaseSurvReg):
         the standard errors of the estimates
     score_: float
         the concordance index of the model.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> import pandas as pd
+    >>> from skpro.survival.aft import AFTWeibull
+    >>> rng = np.random.default_rng(42)
+    >>> X = pd.DataFrame({"x0": rng.normal(size=30), "x1": rng.normal(size=30)})
+    >>> y = pd.DataFrame({"time": rng.uniform(1.0, 10.0, size=30)})
+    >>> C = pd.DataFrame({"time": rng.integers(0, 2, size=30)})
+    >>> model = AFTWeibull()
+    >>> model.fit(X, y, C=C)
+    AFTWeibull()
+    >>> y_pred = model.predict(X.iloc[:5])
+    >>> y_pred_proba = model.predict_proba(X.iloc[:5])
     """
 
     _tags = {
@@ -92,7 +107,6 @@ class AFTWeibull(_LifelinesAdapter, BaseSurvReg):
         #
         # CI and test flags
         # -----------------
-        "tests:skip_by_name": ["test_class_has_doctest_example"],
     }
 
     def __init__(
