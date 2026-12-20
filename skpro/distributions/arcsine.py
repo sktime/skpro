@@ -50,8 +50,8 @@ class Arcsine(_ScipyAdapter):
 
         super().__init__(index=index, columns=columns)
 
-        lower = self._bc_params["lower"]
-        upper = self._bc_params["upper"]
+        lower = np.asarray(self._bc_params["lower"], dtype=float)
+        upper = np.asarray(self._bc_params["upper"], dtype=float)
 
         if not np.all(np.isfinite(lower)) or not np.all(np.isfinite(upper)):
             raise ValueError("Distribution bounds must be finite.")
@@ -61,12 +61,17 @@ class Arcsine(_ScipyAdapter):
                 "The upper bound must be strictly greater than the lower bound."
             )
 
+        with np.errstate(over="ignore"):
+            width = upper - lower
+        if not np.all(np.isfinite(width)):
+            raise ValueError("Distribution bounds must have a finite width.")
+
     def _get_scipy_object(self) -> rv_continuous:
         return arcsine
 
     def _get_scipy_param(self):
-        lower = self._bc_params["lower"]
-        upper = self._bc_params["upper"]
+        lower = np.asarray(self._bc_params["lower"], dtype=float)
+        upper = np.asarray(self._bc_params["upper"], dtype=float)
 
         return [], {"loc": lower, "scale": upper - lower}
 

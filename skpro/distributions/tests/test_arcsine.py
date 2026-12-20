@@ -90,3 +90,19 @@ def test_arcsine_nonfinite_bounds(lower, upper):
     """Check that non-finite bounds are rejected."""
     with pytest.raises(ValueError, match="finite"):
         Arcsine(lower=lower, upper=upper)
+
+
+def test_arcsine_int8_bounds_no_wraparound():
+    """Integer array bounds must not wrap around when computing scale."""
+    lower = np.array([-100], dtype=np.int8)
+    upper = np.array([100], dtype=np.int8)
+    d = Arcsine(lower=lower, upper=upper)
+
+    assert np.allclose(np.asarray(d.mean()), 0.0)
+    assert np.allclose(np.asarray(d.var()), 5000.0)
+
+
+def test_arcsine_overflowing_width_raises():
+    """Finite bounds whose width overflows float64 must raise ValueError."""
+    with pytest.raises(ValueError, match="finite width"):
+        Arcsine(lower=-1e308, upper=1e308)
