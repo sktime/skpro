@@ -97,6 +97,7 @@ class AFTLogNormal(_LifelinesAdapter, BaseSurvReg):
         #
         # CI and test flags
         # -----------------
+        "tests:specific": ["skpro.survival.tests.test_aft_lifelines"],
     }
 
     def __init__(
