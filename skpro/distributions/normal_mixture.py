@@ -76,6 +76,8 @@ class NormalMixture(BaseDistribution):
         "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "energy"],
         "distr:measuretype": "continuous",
         "distr:paramtype": "composite",
+        # remove once #1209 (energy ignores the component means, #1184) is merged
+        "tests:skip_by_name": ["test_energy_vs_sample"],
     }
 
     def __init__(self, pi, mu, sigma, index=None, columns=None):

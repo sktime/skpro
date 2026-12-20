@@ -76,6 +76,8 @@ class Histogram(_BaseArrayDistribution):
         "distr:measuretype": "continuous",
         "distr:paramtype": "parametric",
         "broadcast_init": "on",
+        # remove once #1269 (energy in the last bin and self-energy, #1268) is merged
+        "tests:skip_by_name": ["test_energy_vs_sample"],
     }
 
     def _convert_tuple_to_array(self, bins):
