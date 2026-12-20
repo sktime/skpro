@@ -651,13 +651,16 @@ class QPD_U(BaseDistribution):
         gamma = self._qpd_params["gamma"]
         delta = self._qpd_params["delta"]
         kappa = self._qpd_params["kappa"]
+        sym = self._qpd_params["symmetric"]
 
         phi = self.phi
 
         width = phi.ppf(1 - alpha)
         qs = phi.ppf(p) / width
 
-        ppf_arr = xi + kappa * np.sinh((qs - gamma) / delta)
+        # in the symmetric case, sinh is replaced by its limit, the identity
+        in_sinh = (qs - gamma) / delta
+        ppf_arr = xi + kappa * np.where(sym, in_sinh, np.sinh(in_sinh))
         return ppf_arr
 
     def _pdf(self, x: np.ndarray):
@@ -667,16 +670,20 @@ class QPD_U(BaseDistribution):
         gamma = self._qpd_params["gamma"]
         delta = self._qpd_params["delta"]
         kappa = self._qpd_params["kappa"]
+        sym = self._qpd_params["symmetric"]
 
         phi = self.phi
 
         width = phi.ppf(1 - alpha)
 
-        qs = gamma + delta * np.arcsinh((x - xi) / kappa)
-        qs_der = delta * arcsinh_der((x - xi) / kappa) / kappa
+        # in the symmetric case, arcsinh is replaced by its limit, the identity
+        in_arcsinh = (x - xi) / kappa
+        qs = gamma + delta * np.where(sym, in_arcsinh, np.arcsinh(in_arcsinh))
+        qs_der = delta * np.where(sym, 1.0, arcsinh_der(in_arcsinh)) / kappa
 
-        # cdf_arr = phi.cdf(qs * width)
-        pdf_arr = phi.pdf(qs * width) * qs_der
+        # cdf_arr = phi.cdf(qs * width), so by the chain rule
+        # the derivative of the inner term is qs_der * width
+        pdf_arr = phi.pdf(qs * width) * qs_der * width
         return pdf_arr
 
     def _cdf(self, x: np.ndarray):
@@ -686,11 +693,15 @@ class QPD_U(BaseDistribution):
         gamma = self._qpd_params["gamma"]
         delta = self._qpd_params["delta"]
         kappa = self._qpd_params["kappa"]
+        sym = self._qpd_params["symmetric"]
 
         phi = self.phi
 
         width = phi.ppf(1 - alpha)
-        qs = gamma + delta * np.arcsinh((x - xi) / kappa)
+
+        # in the symmetric case, arcsinh is replaced by its limit, the identity
+        in_arcsinh = (x - xi) / kappa
+        qs = gamma + delta * np.where(sym, in_arcsinh, np.arcsinh(in_arcsinh))
 
         cdf_arr = phi.cdf(qs * width)
         return cdf_arr
@@ -792,17 +803,26 @@ def _prep_qpd_vars(
     HB = H - B
     LH2B = L + H - 2 * B
 
+    # symmetric SPT. In "U" mode, an asymmetry at roundoff level is treated as
+    # symmetric too: otherwise theta below can round to exactly 1/2, arccosh
+    # evaluates to 0, and delta, kappa become infinite, giving nan everywhere.
+    if mode == "U":
+        tol = 16 * np.finfo(float).eps
+        sym = np.abs(LH2B) <= tol * (np.abs(L) + np.abs(H) + 2 * np.abs(B))
+    else:
+        sym = LH2B == 0
+
     HBL = np.where(BL < HB, BL, HB)
 
     n = np.where(LH2B > 0, 1, -1)
-    n = np.where(LH2B == 0, 0, n)
+    n = np.where(sym, 0, n)
 
     if mode in ["B", "U"]:
         xi = np.where(LH2B > 0, L, H)
-        xi = np.where(LH2B == 0, B, xi)
+        xi = np.where(sym, B, xi)
     if mode == "S":
         theta = np.where(LH2B > 0, qll, qhl)
-        theta = np.where(LH2B == 0, qml, theta)
+        theta = np.where(sym, qml, theta)
     if mode == "U":
         theta = np.where(LH2B > 0, BL / HL, HB / HL)
 
@@ -814,7 +834,7 @@ def _prep_qpd_vars(
         delta = delta_unn / c
     elif mode == "U":
         delta = 1.0 / np.arccosh(1 / (2.0 * theta))
-        delta = np.where(LH2B == 0, 1, delta)
+        delta = np.where(sym, 1, delta)
 
     if mode == "B":
         kappa = HL / np.sinh(2 * delta * c)
@@ -822,7 +842,7 @@ def _prep_qpd_vars(
         kappa = HBL / (delta * c)
     elif mode == "U":
         kappa = HL / np.sinh(2.0 / delta)
-        kappa = np.where(LH2B == 0, HB, kappa)
+        kappa = np.where(sym, HB, kappa)
 
     params = {
         "c": c,
@@ -841,7 +861,10 @@ def _prep_qpd_vars(
     if mode in ["B", "U"]:
         params["xi"] = xi
     if mode == "U":
-        params["gamma"] = -np.sign(LH2B)
+        params["gamma"] = np.where(sym, 0, -np.sign(LH2B))
+        # symmetric SPT, the limit of the U distribution is linear in phi.ppf,
+        # with delta = 1 and kappa = H - B as set above
+        params["symmetric"] = sym
 
     return params
 
