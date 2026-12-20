@@ -77,3 +77,17 @@ def test_tied_end_knots_no_warning():
     with warnings.catch_warnings():
         warnings.simplefilter("error", RuntimeWarning)
         _qpd([0.0, 0.0, 1.0, 1.0])
+
+
+@pytest.mark.skipif(
+    not run_test_for_class(HistogramQPD),
+    reason="run test only if softdeps are present and incrementally (if requested)",
+)
+def test_sample_not_rounded():
+    """Samples use the same quantile function as ppf, so small values stay nonzero."""
+    dist = _qpd([1e-5, 2e-5, 3e-5, 4e-5])
+    np.random.seed(0)
+    spl = dist.sample(100).to_numpy()
+    assert np.all(spl >= dist.ppf(0).iloc[0, 0])
+    assert np.all(spl <= dist.ppf(1).iloc[0, 0])
+    assert np.all(spl > 0)

@@ -228,6 +228,13 @@ class HistogramQPD(_DelegatedDistribution):
             ppf[m, n] = np.interp(p[m, n], cum_mass, bins[m][n])
         return np.where((p < 0) | (p > 1), np.nan, ppf)
 
+    def _sample(self, n_samples=None):
+        """Sample from the distribution."""
+        if not isinstance(self.delegate_, Histogram):
+            return super()._sample(n_samples=n_samples)
+        # inverse transform sampling with the ppf of self, not of the delegate
+        return BaseDistribution._sample(self, n_samples=n_samples)
+
     def _build_tail_components(
         self, tails, q_low, q_high, lower_mass, upper_mass, index, columns
     ):
