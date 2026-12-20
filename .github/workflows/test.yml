@@ -265,6 +265,10 @@ jobs:
         env:
           UV_SYSTEM_PYTHON: 1
 
+      - name: Install OpenMP runtime (macOS)
+        if: ${{ runner.os == 'macOS' }}
+        run: brew install libomp
+
       - name: Install dependencies for ${{ matrix.flag }}
         run: |
           python -c "from skpro.registry import deps; print('\n'.join(deps('${{ matrix.flag }}', include_test_deps=True)))" > deps.txt
