@@ -45,8 +45,9 @@ class MultipleQuantileRegressor(BaseProbaRegressor):
 
     Parameters
     ----------
-    quantile_regressor : Sklearn compatible quantile regressor
+    quantile_regressor : Sklearn compatible quantile regressor, default=None
         Tabular quantile regressor for probabilistic prediction methods.
+        If None, ``GradientBoostingRegressor(loss="quantile")`` is used.
     alpha_name : str, default="alpha"
         Alpha parameter name that sets the quantile probability level for the
         quantile_regressor.
@@ -159,7 +160,7 @@ class MultipleQuantileRegressor(BaseProbaRegressor):
         if quantile_regressor is None:
             from sklearn.ensemble import GradientBoostingRegressor
 
-            self._quantile_regressor = GradientBoostingRegressor()
+            self._quantile_regressor = GradientBoostingRegressor(loss="quantile")
         else:
             self._quantile_regressor = quantile_regressor
 
