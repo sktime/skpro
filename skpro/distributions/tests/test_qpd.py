@@ -128,3 +128,29 @@ def test_qpd_u_symmetric():
     np.testing.assert_allclose(
         [qpd.ppf(p) for p in ps], [qpd_near.ppf(p) for p in ps], atol=1e-5
     )
+
+
+@pytest.mark.skipif(
+    not run_test_for_class(QPD_U),
+    reason="run test only if softdeps are present and incrementally (if requested)",
+)
+@pytest.mark.parametrize(
+    "triplet",
+    [(-0.6, 0.1, 0.8), (-0.8, -0.1, 0.6), (-1.9, -0.8, 0.3), (-0.3, 0.8, 1.9)],
+)
+def test_qpd_u_symmetric_roundoff(triplet):
+    """Test qpd with un-bounded mode for triplets symmetric up to roundoff.
+
+    For these triplets, ``qv_low + qv_high - 2 * qv_median`` is not exactly 0 in
+    floating point. This used to give infinite delta and kappa, and nan results.
+    """
+    alpha = 0.2
+    low, median, high = triplet
+    qpd = QPD_U(alpha=alpha, qv_low=low, qv_median=median, qv_high=high)
+
+    np.testing.assert_allclose(
+        [qpd.ppf(p) for p in [alpha, 0.5, 1 - alpha]], [low, median, high], atol=1e-12
+    )
+    x = np.linspace(low - 1, high + 1, 9)
+    assert np.all(np.isfinite([qpd.cdf(x_) for x_ in x]))
+    assert np.all(np.isfinite([qpd.pdf(x_) for x_ in x]))
