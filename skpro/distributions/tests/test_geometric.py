@@ -86,6 +86,29 @@ def test_geometric_energy_small_probability():
     np.testing.assert_allclose(d.energy(1.0), (1 - p) / p, rtol=1e-12)
 
 
+@pytest.mark.parametrize(
+    "p, x, expected",
+    [
+        (1e-12, 1e12, 735758882342.5167),
+        (1e-8, 5e7, 71306131.63926135),
+        (1e-20, 1e20, 7.357588823428846e19),
+    ],
+)
+def test_geometric_energy_near_mean(p, x, expected):
+    """Check energy for small p when x is on the scale of the mean."""
+    # For integer x >= 1, the energy is x + (2 * (1 - p)**x - 1) / p.
+    # Expected values were computed with 80-digit decimal precision.
+    np.testing.assert_allclose(Geometric(p=p).energy(x), expected, rtol=1e-12, atol=0)
+
+
+def test_geometric_energy_near_one():
+    """Check energy at x=1 when the success probability is close to one."""
+    p = 1 - 1e-12
+    expected = (1 - p) / p
+
+    np.testing.assert_allclose(Geometric(p=p).energy(1.0), expected, rtol=1e-12, atol=0)
+
+
 @pytest.mark.parametrize("x", [np.inf, -np.inf])
 def test_geometric_energy_infinite_input(x):
     """Check energy at infinite input values."""
