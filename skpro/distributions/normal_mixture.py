@@ -237,10 +237,7 @@ class NormalMixture(BaseDistribution):
         log_comp_pdf = -0.5 * z**2 - np.log(sigma * np.sqrt(2 * np.pi))
 
         # Log-sum-exp for numerical stability
-        log_pi = np.log(np.clip(pi, 1e-300, None))
-        log_weighted = log_pi + log_comp_pdf
-
-        lpdf_arr = logsumexp(log_weighted, axis=1, keepdims=False)
+        lpdf_arr = logsumexp(log_comp_pdf, b=pi, axis=1, keepdims=False)
         if self.ndim == 0:
             return float(lpdf_arr[0, 0])
         return lpdf_arr
