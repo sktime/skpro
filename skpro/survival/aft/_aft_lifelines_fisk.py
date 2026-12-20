@@ -77,6 +77,19 @@ class AFTFisk(_LifelinesAdapter, BaseSurvReg):
         the standard errors of the estimates
     score_: float
         the concordance index of the model.
+
+    Examples
+    --------
+    >>> from lifelines.datasets import load_rossi
+    >>> from skpro.survival.aft import AFTFisk
+    >>> df = load_rossi()
+    >>> X, y = df.drop(columns=["week", "arrest"]), df[["week"]]
+    >>> C = 1 - df[["arrest"]]
+    >>> model = AFTFisk(penalizer=0.01)
+    >>> model.fit(X, y, C=C)
+    AFTFisk(penalizer=0.01)
+    >>> y_pred = model.predict(X.iloc[:5])
+    >>> y_pred_proba = model.predict_proba(X.iloc[:5])
     """
 
     _tags = {
@@ -85,7 +98,6 @@ class AFTFisk(_LifelinesAdapter, BaseSurvReg):
         #
         # CI and test flags
         # -----------------
-        "tests:skip_by_name": ["test_class_has_doctest_example"],
     }
 
     def __init__(
