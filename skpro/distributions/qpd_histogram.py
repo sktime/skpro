@@ -185,16 +185,13 @@ class HistogramQPD(_DelegatedDistribution):
 
         def cell(qvals):
             edges, masses = list(qvals), list(interior_mass)
+            # tail has the density of the bin next to it, so tied knots give width 0
             if tails == "uniform" and lower_mass > 0:
-                d = interior_mass[0] / (qvals[1] - qvals[0])
-                edges, masses = [qvals[0] - lower_mass / d] + edges, [
-                    lower_mass
-                ] + masses
+                width = lower_mass * (qvals[1] - qvals[0]) / interior_mass[0]
+                edges, masses = [qvals[0] - width] + edges, [lower_mass] + masses
             if tails == "uniform" and upper_mass > 0:
-                d = interior_mass[-1] / (qvals[-1] - qvals[-2])
-                edges, masses = edges + [qvals[-1] + upper_mass / d], masses + [
-                    upper_mass
-                ]
+                width = upper_mass * (qvals[-1] - qvals[-2]) / interior_mass[-1]
+                edges, masses = edges + [qvals[-1] + width], masses + [upper_mass]
             # renormalize to one (exact for "uniform", drops tails for "none")
             masses = np.array(masses) / np.sum(masses)
             return np.array(edges), masses
@@ -203,6 +200,40 @@ class HistogramQPD(_DelegatedDistribution):
         bins = [[edges for edges, _ in row] for row in cells]
         bin_mass = [[masses for _, masses in row] for row in cells]
         return bins, bin_mass
+
+    def ppf(self, p):
+        """Quantile function = percent point function = inverse cdf."""
+        if not isinstance(self.delegate_, Histogram):
+            # "mass" or distribution tails: use the mixture
+            return super().ppf(p)
+        return BaseDistribution.ppf(self, p)
+
+    def _ppf(self, p):
+        """Quantile function, linear interpolation between the bin edges.
+
+        Parameters
+        ----------
+        p : 2D np.ndarray, same shape as ``self``
+            values to evaluate the ppf at
+
+        Returns
+        -------
+        2D np.ndarray, same shape as ``self``
+            ppf values at the given points
+        """
+        bins, bin_mass = self.delegate_.bins, self.delegate_.bin_mass
+        ppf = np.empty(p.shape, dtype=float)
+        for m, n in np.ndindex(p.shape):
+            cum_mass = np.concatenate([[0.0], np.cumsum(bin_mass[m][n])])
+            ppf[m, n] = np.interp(p[m, n], cum_mass, bins[m][n])
+        return np.where((p < 0) | (p > 1), np.nan, ppf)
+
+    def _sample(self, n_samples=None):
+        """Sample from the distribution."""
+        if not isinstance(self.delegate_, Histogram):
+            return super()._sample(n_samples=n_samples)
+        # inverse transform sampling with the ppf of self, not of the delegate
+        return BaseDistribution._sample(self, n_samples=n_samples)
 
     def _build_tail_components(
         self, tails, q_low, q_high, lower_mass, upper_mass, index, columns
