@@ -213,7 +213,7 @@ class PoissonRegressor(BaseProbaRegressor):
         from skpro.distributions.poisson import Poisson
 
         y_cols = self._y_cols
-        y_pred = self.predict(X).values
+        y_pred = self._predict(X).values
         y_pred_proba = Poisson(y_pred, index=X.index, columns=y_cols)
         return y_pred_proba
 

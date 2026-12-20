@@ -58,3 +58,43 @@ def test_predict_quantiles_from_interval_multivariate():
         for a in alpha:
             expected = mean + 10 * (j + 1) * (2 * a - 1)
             np.testing.assert_allclose(pred_q[(var, a)].values, expected)
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.regression"),
+    reason="run only if skpro.regression has been changed",
+)
+@pytest.mark.parametrize("y_type", ["dataframe", "series", "numpy"])
+def test_default_predict_proba_shape_matches_for_1d_y(y_type):
+    """Default `_predict_proba` returns (n, 1) distribution for 1D `y` inputs."""
+    from sklearn.datasets import load_diabetes
+    from sklearn.linear_model import BayesianRidge
+
+    from skpro.metrics import CRPS
+    from skpro.regression.adapters.sklearn import SklearnProbaReg
+
+    X, y = load_diabetes(return_X_y=True, as_frame=True)
+    X_train, X_test = X.iloc[:100], X.iloc[100:130]
+    y_train, y_test = y.iloc[:100], y.iloc[100:130]
+
+    ref = SklearnProbaReg(BayesianRidge()).fit(X_train, y_train.to_frame())
+    ref_pred = ref.predict_proba(X_test)
+
+    if y_type == "dataframe":
+        y_fit = y_train.to_frame()
+    elif y_type == "series":
+        y_fit = y_train
+    else:
+        y_fit = y_train.to_numpy()
+
+    reg = SklearnProbaReg(BayesianRidge()).fit(X_train, y_fit)
+    y_pred = reg.predict_proba(X_test)
+
+    assert y_pred.shape == (len(X_test), 1)
+    y_eval = (
+        pd.DataFrame({0: y_test.to_numpy()}, index=y_test.index)
+        if y_type == "numpy"
+        else y_test
+    )
+    assert np.isclose(CRPS()(y_eval, y_pred), CRPS()(y_test, ref_pred))
+    assert reg.predict_interval(X_test).shape == (len(X_test), 2)
