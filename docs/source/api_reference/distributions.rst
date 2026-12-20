@@ -37,6 +37,7 @@ Continuous support - full reals
 
     Arcsine
     Cauchy
+    GeneralizedExtremeValue
     Gumbel
     Laplace
     Logistic

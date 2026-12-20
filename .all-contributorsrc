@@ -375,11 +375,12 @@
       ]
     },
     {
-      "login": "khushiYadav-01",
-      "name": "Khushi Yadav",
-      "avatar_url": "https://avatars.githubusercontent.com/u/248807215?v=4",
-      "profile": "https://github.com/khushiYadav-01",
+      "login": "PraptiPatra",
+      "name": "Prapti Patra",
+      "avatar_url": "https://avatars.githubusercontent.com/u/208524989?v=4",
+      "profile": "https://github.com/PraptiPatra",
       "contributions": [
+        "bug",
         "code"
       ]
     },
@@ -390,6 +391,15 @@
       "profile": "https://github.com/ShreyanshuGhosh",
       "contributions": [
         "bug",
+        "code"
+      ]
+    },
+    {
+      "login": "khushiYadav-01",
+      "name": "Khushi Yadav",
+      "avatar_url": "https://avatars.githubusercontent.com/u/248807215?v=4",
+      "profile": "https://github.com/khushiYadav-01",
+      "contributions": [
         "code"
       ]
     }
