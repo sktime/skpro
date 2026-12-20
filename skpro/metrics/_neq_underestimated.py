@@ -134,7 +134,7 @@ class Underestimated(BaseProbaMetric):
 
         # Match y_true columns to the variable names in y_pred
         y_true_indexer = y_true_df.columns.get_indexer(
-            y_pred.columns.get_level_values(0)
+            alpha_preds.columns.get_level_values(0)
         )
         if np.any(y_true_indexer < 0):
             raise ValueError("Some variables in y_pred are missing from y_true")

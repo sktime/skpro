@@ -1,4 +1,5 @@
 """Tests for probabilistic quantile and interval metrics."""
+import numpy as np
 import pandas as pd
 import pytest
 from sklearn.datasets import load_diabetes
@@ -8,12 +9,16 @@ from skpro.metrics import (
     ConstraintViolation,
     EmpiricalCoverage,
     IntervalWidth,
+    Overestimated,
     PinballLoss,
+    Underestimated,
 )
 from skpro.regression.residual import ResidualDouble
 
 quantile_metrics = [
     PinballLoss,
+    Underestimated,
+    Overestimated,
 ]
 
 interval_metrics = [
@@ -214,3 +219,33 @@ def test_evaluate_alpha_negative(Metric, y_pred, y_true):
         # 0.3 not in test quantile data so raise error.
         Loss = Metric.create_test_instance().set_params(alpha=0.3)
         res = Loss(y_true=y_true, y_pred=y_pred)  # noqa
+
+
+@pytest.mark.parametrize(
+    "Metric, op", [(Underestimated, np.less), (Overestimated, np.greater)]
+)
+@pytest.mark.parametrize("alpha", [0.5, [0.5], [0.05, 0.95]])
+@pytest.mark.parametrize(
+    "y_pred, y_true", list(zip(quantile_data, [y_test_uni] * 2 + [y_test_multi] * 2))
+)
+def test_indicator_alpha_subset_value(Metric, op, alpha, y_pred, y_true):
+    """Test indicator metrics for a subset of the predicted quantiles.
+
+    The value must be the share of selected quantile predictions that are
+    below (Underestimated) or above (Overestimated) the true value.
+    """
+    alpha_list = [alpha] if isinstance(alpha, float) else alpha
+    if not all(a in y_pred.columns.get_level_values(1) for a in alpha_list):
+        pytest.skip("alpha not among the predicted quantiles")
+
+    expected = np.mean(
+        [
+            op(y_pred[(var, a)].to_numpy(), y_true[var].to_numpy()).mean()
+            for var, a in y_pred.columns
+            if a in alpha_list
+        ]
+    )
+
+    result = Metric(alpha=alpha)(y_true, y_pred)
+
+    assert np.isclose(result, expected)
