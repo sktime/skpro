@@ -1,8 +1,11 @@
 # copyright: skpro developers, BSD-3-Clause License (see LICENSE file)
 """Hypergeometric probability distribution."""
 
+import math
+
 import numpy as np
 import pandas as pd
+from scipy.special import gammaln
 from scipy.stats import hypergeom, rv_discrete
 
 from skpro.distributions.adapters.scipy import _ScipyAdapter
@@ -11,6 +14,8 @@ _INT64_MIN = np.iinfo(np.int64).min
 _INT64_MAX = np.iinfo(np.int64).max
 _INT64_MIN_FLOAT = float(_INT64_MIN)
 _INT64_MAX_EXCL_FLOAT = float(1 << 63)
+_LARGE_M_THRESHOLD = 1 << 53
+_EXACT_SUM_N_EFF_LIMIT = 10_000
 
 
 def _contains_bool(val) -> bool:
@@ -81,15 +86,67 @@ def _validate_int64_param(bc_val, raw_val, name: str) -> np.ndarray:
                     raise ValueError(f"Parameter '{name}' must be finite.")
                 if np.floor(el) != el:
                     raise ValueError(f"Parameter '{name}' must be integer-valued.")
-                val_float = float(el)
-                if val_float < _INT64_MIN_FLOAT or val_float >= _INT64_MAX_EXCL_FLOAT:
+                val_int = int(el)
+                if val_int < _INT64_MIN or val_int > _INT64_MAX:
                     raise ValueError(f"Parameter '{name}' must be within int64 range.")
-                converted.append(int(val_float))
+                converted.append(val_int)
             else:
                 raise ValueError(f"Parameter '{name}' must be integer-valued.")
         return np.array(converted, dtype=np.int64).reshape(arr.shape)
 
     raise ValueError(f"Parameter '{name}' must be integer-valued.")
+
+
+def _log_comb_gammaln(a: int, b: int) -> float:
+    """Compute log(C(a, b)) using float64 gammaln without int64 overflow."""
+    af = float(a)
+    bf = float(b)
+    return float(gammaln(af + 1.0) - gammaln(bf + 1.0) - gammaln(af - bf + 1.0))
+
+
+def _large_M_log_pmf_scalar(k_val, M_val, n_val, N_val) -> float:
+    """Compute overflow-safe log-PMF for large population size M >= 2**53."""
+    if isinstance(k_val, (int, np.integer)):
+        k = int(k_val)
+    else:
+        if np.isnan(k_val):
+            return float("nan")
+        if not np.isfinite(k_val) or np.floor(k_val) != k_val:
+            return float("-inf")
+        k = int(k_val)
+
+    M = int(M_val)
+    n = int(n_val)
+    N = int(N_val)
+
+    if k < max(0, n + N - M) or k > min(n, N):
+        return float("-inf")
+
+    if N > M - N:
+        N = M - N
+        k = n - k
+    if n > M - n:
+        n = M - n
+        k = N - k
+    if n < N:
+        n, N = N, n
+
+    if N <= _EXACT_SUM_N_EFF_LIMIT:
+        res = sum(math.log1p(-n / (M - i)) for i in range(N - k)) + sum(
+            math.log(n - j)
+            + math.log(N - j)
+            - math.log(j + 1)
+            - math.log(M - N + k - j)
+            for j in range(k)
+        )
+        return min(0.0, res)
+
+    res = (
+        _log_comb_gammaln(n, k)
+        + _log_comb_gammaln(M - n, N - k)
+        - _log_comb_gammaln(M, N)
+    )
+    return min(0.0, res)
 
 
 class Hypergeometric(_ScipyAdapter):
@@ -244,6 +301,23 @@ class Hypergeometric(_ScipyAdapter):
         self._bc_params["n"] = n_arr
         self._bc_params["N"] = N_arr
 
+    def _subset_param(self, val, rowidx=None, colidx=None, coerce_scalar=False):
+        """Subset distribution parameter while preserving int64 dtype."""
+        if val is None:
+            return None
+        arr = np.array(val)
+        if len(arr.shape) == 2 and rowidx is not None:
+            arr = arr[rowidx, :]
+        if len(arr.shape) == 1 and colidx is not None:
+            arr = arr[colidx]
+        if len(arr.shape) >= 2 and colidx is not None:
+            arr = arr[:, colidx]
+        if np.issubdtype(arr.dtype, np.integer):
+            arr = arr.astype(np.int64, copy=False)
+        if coerce_scalar:
+            arr = arr[(0,) * len(arr.shape)]
+        return arr
+
     def _get_scipy_object(self) -> rv_discrete:
         return hypergeom
 
@@ -253,6 +327,69 @@ class Hypergeometric(_ScipyAdapter):
         N = self._bc_params["N"].astype(np.int64, copy=False)
 
         return [], {"M": M, "n": n, "N": N}
+
+    def _log_pmf(self, x):
+        M = self._bc_params["M"]
+        if np.all(M < _LARGE_M_THRESHOLD):
+            return super()._log_pmf(x)
+
+        n = self._bc_params["n"]
+        N = self._bc_params["N"]
+        x_arr = np.asarray(x)
+        x_bc, M_bc, n_bc, N_bc = np.broadcast_arrays(x_arr, M, n, N)
+        large_mask = M_bc >= _LARGE_M_THRESHOLD
+
+        if np.all(large_mask):
+            res = np.empty(x_bc.shape, dtype=float)
+        else:
+            M_safe = np.where(large_mask, 1, M_bc)
+            n_safe = np.where(large_mask, 0, n_bc)
+            N_safe = np.where(large_mask, 0, N_bc)
+            res = np.array(
+                hypergeom.logpmf(x_bc, M=M_safe, n=n_safe, N=N_safe),
+                dtype=float,
+                copy=True,
+            )
+
+        for idx in np.argwhere(large_mask):
+            t = tuple(idx)
+            res[t] = _large_M_log_pmf_scalar(x_bc[t], M_bc[t], n_bc[t], N_bc[t])
+
+        if x_bc.ndim == 0:
+            return np.float64(res[()])
+        return res
+
+    def _pmf(self, x):
+        M = self._bc_params["M"]
+        if np.all(M < _LARGE_M_THRESHOLD):
+            return super()._pmf(x)
+
+        n = self._bc_params["n"]
+        N = self._bc_params["N"]
+        x_arr = np.asarray(x)
+        x_bc, M_bc, n_bc, N_bc = np.broadcast_arrays(x_arr, M, n, N)
+        large_mask = M_bc >= _LARGE_M_THRESHOLD
+
+        if np.all(large_mask):
+            res = np.exp(self._log_pmf(x))
+        else:
+            M_safe = np.where(large_mask, 1, M_bc)
+            n_safe = np.where(large_mask, 0, n_bc)
+            N_safe = np.where(large_mask, 0, N_bc)
+            res = np.array(
+                hypergeom.pmf(x_bc, M=M_safe, n=n_safe, N=N_safe),
+                dtype=float,
+                copy=True,
+            )
+            for idx in np.argwhere(large_mask):
+                t = tuple(idx)
+                res[t] = math.exp(
+                    _large_M_log_pmf_scalar(x_bc[t], M_bc[t], n_bc[t], N_bc[t])
+                )
+
+        if x_bc.ndim == 0:
+            return np.float64(res[()])
+        return res
 
     def _var(self):
         M = self._bc_params["M"]

@@ -1,6 +1,8 @@
 # copyright: skpro developers, BSD-3-Clause License (see LICENSE file)
 """Tests for the Hypergeometric distribution."""
 
+import math
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -192,3 +194,76 @@ def test_hypergeometric_invalid_params(M, n, N):
     """Check that invalid parameters raise ValueError."""
     with pytest.raises(ValueError):
         Hypergeometric(M=M, n=n, N=N)
+
+
+def test_hypergeometric_object_array_longdouble_precision():
+    """Check object-array np.longdouble integers preserve >53-bit precision."""
+    if np.finfo(np.longdouble).nmant <= 53:
+        pytest.skip("Platform longdouble does not exceed 53-bit significand.")
+
+    exact_val = 9007199254740993  # 2**53 + 1
+    M = np.array([np.longdouble("9007199254740993")], dtype=object)
+    d = Hypergeometric(M=M, n=1, N=1)
+
+    assert int(d._bc_params["M"].flat[0]) == exact_val
+    assert d._bc_params["M"].dtype == np.int64
+
+
+def test_hypergeometric_int64_max_subsetting_and_dataframe_eval():
+    """Check int64 max M survives iloc/loc subsetting and DataFrame evaluation."""
+    max_i64 = (1 << 63) - 1
+    index = pd.Index(["r0"])
+    columns = pd.Index(["c0"])
+    d = Hypergeometric(M=[[max_i64]], n=1, N=1, index=index, columns=columns)
+
+    cell_iloc = d.iloc[0, 0]
+    assert int(cell_iloc._bc_params["M"]) == max_i64
+    assert cell_iloc._bc_params["M"].dtype == np.int64
+
+    sub_loc = d.loc[index, columns]
+    assert int(sub_loc._bc_params["M"][0, 0]) == max_i64
+    assert sub_loc._bc_params["M"].dtype == np.int64
+
+    x = pd.DataFrame([[0]], index=index, columns=columns)
+    log_pmf_df = d.log_pmf(x)
+    pmf_df = d.pmf(x)
+
+    assert isinstance(log_pmf_df, pd.DataFrame)
+    assert isinstance(pmf_df, pd.DataFrame)
+    assert np.isfinite(log_pmf_df.iloc[0, 0])
+    assert np.isclose(log_pmf_df.iloc[0, 0], -1.0 / max_i64, rtol=1e-12)
+    assert np.isclose(pmf_df.iloc[0, 0], 1.0)
+
+
+def test_hypergeometric_large_M_overflow_safe_pmf_and_log_pmf():
+    """Check overflow-safe log_pmf and pmf at M=2**63-1 and control M=20."""
+    max_i64 = (1 << 63) - 1
+    d_large = Hypergeometric(M=max_i64, n=1, N=1)
+
+    lp0 = d_large.log_pmf(0)
+    assert np.isfinite(lp0)
+    assert np.isclose(lp0, -1.0 / max_i64, rtol=1e-12)
+    assert np.isclose(d_large.log_pmf(1), -math.log(max_i64), rtol=1e-12)
+    assert np.isclose(d_large.pmf(0), 1.0)
+    assert np.isneginf(d_large.log_pmf(-1))
+    assert np.isneginf(d_large.log_pmf(2))
+    assert np.isneginf(d_large.log_pmf(0.5))
+    assert d_large.pmf(-1) == 0.0
+    assert d_large.pmf(2) == 0.0
+
+    # Mixed array combining small-M fast path and large-M overflow-safe path
+    d_mixed = Hypergeometric(M=[[20, max_i64]], n=1, N=1)
+    x_mixed = pd.DataFrame([[0, 0]])
+    lp_mixed = d_mixed.log_pmf(x_mixed)
+    pmf_mixed = d_mixed.pmf(x_mixed)
+    assert np.isclose(lp_mixed.iloc[0, 0], hypergeom.logpmf(0, M=20, n=1, N=1))
+    assert np.isclose(lp_mixed.iloc[0, 1], -1.0 / max_i64, rtol=1e-12)
+    assert np.isclose(pmf_mixed.iloc[0, 0], hypergeom.pmf(0, M=20, n=1, N=1))
+    assert np.isclose(pmf_mixed.iloc[0, 1], 1.0)
+
+    # Ordinary control case matches scipy.stats.hypergeom
+    d_ctrl = Hypergeometric(M=20, n=7, N=12)
+    ref_ctrl = hypergeom(M=20, n=7, N=12)
+    for k in range(8):
+        np.testing.assert_allclose(d_ctrl.log_pmf(k), ref_ctrl.logpmf(k))
+        np.testing.assert_allclose(d_ctrl.pmf(k), ref_ctrl.pmf(k))
