@@ -9,6 +9,7 @@ from skbase.testing import QuickTester
 from skpro.datatypes import check_is_mtype, check_raise
 from skpro.distributions.base import BaseDistribution
 from skpro.tests.test_all_estimators import BaseFixtureGenerator, PackageConfig
+from skpro.utils.deep_equals import deep_equals
 
 TEST_ALPHAS = [0.05, [0.1], [0.25, 0.75], [0.3, 0.1, 0.9]]
 
@@ -210,8 +211,23 @@ class TestAllRegressors(PackageConfig, BaseFixtureGenerator, QuickTester):
         assert (y_pred_test.index == X_test.index).all()
         assert (y_pred_test.columns == y_fit.columns).all()
 
-    def test_predict_proba_no_param_mutation(self, object_instance):
-        """Test that predict_proba does not mutate constructor parameters."""
+    @pytest.mark.parametrize(
+        "method_nsc",
+        [
+            "predict",
+            "predict_proba",
+            "predict_interval",
+            "predict_quantiles",
+            "predict_var",
+        ],
+    )
+    def test_non_state_changing_method_contract(self, object_instance, method_nsc):
+        """Check that non-state-changing methods do not mutate state or params.
+
+        Mirrors ``sktime``'s ``test_non_state_changing_method_contract`` and
+        additionally checks ``get_params(deep=True)`` for parameter mutations,
+        including inside component estimators.
+        """
         import pandas as pd
         from sklearn.datasets import load_diabetes
         from sklearn.model_selection import train_test_split
@@ -226,30 +242,33 @@ class TestAllRegressors(PackageConfig, BaseFixtureGenerator, QuickTester):
         regressor = object_instance
         regressor.fit(X_train, y_train)
 
-        params_before = copy.deepcopy(regressor.get_params())
+        dict_before = regressor.__dict__.copy()
+        params_before = copy.deepcopy(regressor.get_params(deep=True))
 
-        regressor.predict_proba(X_test)
-        regressor.predict_proba(X_test[:5])
+        method = getattr(regressor, method_nsc)
+        for X_pred in (X_test, X_test[:5]):
+            method(X_pred)
 
-        # constructor params must be unchanged after predict_proba calls
-        params_after = regressor.get_params()
-
-        for key in params_before:
-            before_val = params_before[key]
-            after_val = params_after[key]
-
-            # skip estimator objects - they have fitted state attrs
-            if hasattr(before_val, "fit"):
-                continue
-
-            assert type(before_val) == type(after_val), (  # noqa: E721
-                f"Parameter '{key}' type changed after predict_proba: "
-                f"before={type(before_val)}, after={type(after_val)}"
+            is_equal, msg = deep_equals(
+                regressor.__dict__, dict_before, return_msg=True
             )
-            # We use repr() to compare values because they might contain estimators
-            #  which fail `==` checks after being deepcopied.
-
-            assert repr(before_val) == repr(after_val), (
-                f"Parameter '{key}' was mutated by predict_proba: "
-                f"before={before_val}, after={after_val}"
+            assert is_equal, (
+                f"Estimator: {type(regressor).__name__} changes __dict__ "
+                f"during {method_nsc}, "
+                f"reason/location of discrepancy (x=after, y=before): {msg}"
             )
+
+            params_after = regressor.get_params(deep=True)
+            for key, before_val in params_before.items():
+                after_val = params_after[key]
+                # skip estimator objects - they may fail == checks after deepcopy
+                if hasattr(before_val, "fit"):
+                    continue
+                assert type(before_val) is type(after_val), (
+                    f"Parameter '{key}' type changed after {method_nsc}: "
+                    f"before={type(before_val)}, after={type(after_val)}"
+                )
+                assert repr(before_val) == repr(after_val), (
+                    f"Parameter '{key}' was mutated by {method_nsc}: "
+                    f"before={before_val}, after={after_val}"
+                )
