@@ -159,3 +159,27 @@ def test_gumbel_energy_x_large_location_and_x(skew):
     d = Gumbel(mu=0.0, beta=1.0, skew=skew)
     assert np.isclose(d.energy(sign * 1e308), 1e308)
     assert np.isclose(d.energy(-sign * 1e308), 1e308)
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+def test_gumbel_energy_x_extreme_scale_and_difference():
+    """No overflow for a tiny scale, or for x - mu beyond the float range."""
+    import numpy as np
+
+    from skpro.distributions.gumbel_r import GumbelR
+
+    with np.errstate(over="raise", invalid="raise"):
+        # sigma = 1e-310: (x - mu) / sigma overflows, the energy is about |x - mu|
+        d = GumbelR(mu=0.0, sigma=1e-310)
+        assert np.isclose(d.energy(1.0), 1.0)
+        assert np.isclose(d.energy(-1.0), 1.0)
+
+        # x - mu = 1.8e308 overflows, but the energy (about 1.54e308) does not.
+        # E|X - x| scales with sigma: it is sigma times the standard energy at z.
+        got = GumbelR(mu=-9e307, sigma=5e307).energy(9e307)
+        ref = 5e307 * GumbelR(mu=0.0, sigma=1.0).energy(3.6)  # z = 1.8e308 / 5e307
+        assert np.isfinite(got)
+        assert np.isclose(got, ref, rtol=1e-9)
