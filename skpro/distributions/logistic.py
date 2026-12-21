@@ -154,13 +154,7 @@ class Logistic(BaseDistribution):
         2D np.ndarray, same shape as ``self``
             pdf values at the given points
         """
-        mu = self._bc_params["mu"]
-        scale = self._bc_params["scale"]
-
-        numerator = np.exp(-(x - mu) / scale)
-        denominator = scale * ((1 + np.exp(-(x - mu) / scale)) ** 2)
-        pdf_arr = numerator / denominator
-        return pdf_arr
+        return np.exp(self._log_pdf(x))
 
     def _log_pdf(self, x):
         """Logarithmic probability density function.
@@ -178,9 +172,8 @@ class Logistic(BaseDistribution):
         mu = self._bc_params["mu"]
         scale = self._bc_params["scale"]
 
-        y = -(x - mu) / scale
-        lpdf_arr = y - np.log(scale) - 2 * np.logaddexp(0, y)
-        return lpdf_arr
+        z = np.abs((x - mu) / scale)
+        return -z - np.log(scale) - 2 * np.logaddexp(0, -z)
 
     def _cdf(self, x):
         """Cumulative distribution function.
