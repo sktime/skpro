@@ -32,6 +32,7 @@ __all__ = [
     "HalfNormal",
     "HistogramQPD",
     "Hurdle",
+    "Hypergeometric",
     "IID",
     "KernelMixture",
     "InverseGamma",
@@ -100,6 +101,7 @@ from skpro.distributions.halflogistic import HalfLogistic
 from skpro.distributions.halfnormal import HalfNormal
 from skpro.distributions.histogram import Histogram
 from skpro.distributions.hurdle import Hurdle
+from skpro.distributions.hypergeometric import Hypergeometric
 from skpro.distributions.inversegamma import InverseGamma
 from skpro.distributions.inversegaussian import InverseGaussian
 from skpro.distributions.kernel_mixture import KernelMixture
