@@ -323,6 +323,29 @@ def test_multiindex_loc_indexing():
     not run_test_module_changed("skpro.distributions"),
     reason="run only if skpro.distributions has been changed",
 )
+def test_multiindex_loc_list_of_tuples():
+    """Test loc with a list of tuple keys on a MultiIndex distribution, see #1388."""
+    from skpro.distributions import Mixture
+    from skpro.distributions.normal import Normal
+
+    index = pd.MultiIndex.from_tuples([("a", 1), ("a", 2), ("b", 1)])
+    columns = pd.Index(["x"])
+
+    dist = Normal(mu=[[0], [1], [2]], sigma=1, index=index, columns=columns)
+
+    subset = dist.loc[[("a", 1)], ["x"]]
+    assert subset.index.tolist() == [("a", 1)]
+
+    # the generic ppf fallback calls loc with a list containing a tuple
+    mixture = Mixture([("a", dist), ("b", dist)], weights=[0.5, 0.5])
+    result = mixture.ppf(0.5)
+    assert result.shape == dist.shape
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
 def test_pmf_support_method():
     """Test the _pmf_support method for different distribution types."""
     from skpro.distributions.binomial import Binomial
