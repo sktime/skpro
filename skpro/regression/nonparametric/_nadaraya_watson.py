@@ -6,6 +6,7 @@ __all__ = ["NadarayaWatsonCDE"]
 
 import numpy as np
 import pandas as pd
+from scipy.spatial.distance import cdist
 
 from skpro.regression.base import BaseProbaRegressor
 
@@ -354,12 +355,7 @@ class NadarayaWatsonCDE(BaseProbaRegressor):
         -------
         dists : np.ndarray, shape (n, m)
         """
-        A_sq = np.sum(A**2, axis=1, keepdims=True)
-        B_sq = np.sum(B**2, axis=1, keepdims=True)
-        cross = A @ B.T
-        dist_sq = A_sq - 2 * cross + B_sq.T
-        dist_sq = np.maximum(dist_sq, 0)
-        return np.sqrt(dist_sq)
+        return cdist(A, B)
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):
