@@ -53,7 +53,8 @@ class Arcsine(_ScipyAdapter):
         f(x) =
         \begin{cases}
             \frac{1}{\pi \sqrt{(x - a)(b - x)}}, & a < x < b \\
-            0, & \text{otherwise}
+            +\infty, & x = a \text{ or } x = b \\
+            0, & x < a \text{ or } x > b
         \end{cases}
     """,
         #
@@ -65,7 +66,8 @@ class Arcsine(_ScipyAdapter):
         \log f(x) =
         \begin{cases}
             -\log \pi - \frac{1}{2} \log\left((x - a)(b - x)\right), & a < x < b \\
-            -\infty, & \text{otherwise}
+            +\infty, & x = a \text{ or } x = b \\
+            -\infty, & x < a \text{ or } x > b
         \end{cases}
     """,
         #
