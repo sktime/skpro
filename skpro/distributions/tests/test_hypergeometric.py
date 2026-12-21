@@ -9,6 +9,7 @@ import pytest
 from scipy.stats import hypergeom
 
 from skpro.distributions import Hypergeometric
+from skpro.distributions.hypergeometric import _log_pmf_loader
 
 
 @pytest.mark.parametrize(
@@ -231,7 +232,7 @@ def test_hypergeometric_int64_max_subsetting_and_dataframe_eval():
     assert isinstance(log_pmf_df, pd.DataFrame)
     assert isinstance(pmf_df, pd.DataFrame)
     assert np.isfinite(log_pmf_df.iloc[0, 0])
-    assert np.isclose(log_pmf_df.iloc[0, 0], -1.0 / max_i64, rtol=1e-12)
+    assert np.isclose(log_pmf_df.iloc[0, 0], -1.0 / max_i64, rtol=1e-12, atol=0)
     assert np.isclose(pmf_df.iloc[0, 0], 1.0)
 
 
@@ -242,8 +243,8 @@ def test_hypergeometric_large_M_overflow_safe_pmf_and_log_pmf():
 
     lp0 = d_large.log_pmf(0)
     assert np.isfinite(lp0)
-    assert np.isclose(lp0, -1.0 / max_i64, rtol=1e-12)
-    assert np.isclose(d_large.log_pmf(1), -math.log(max_i64), rtol=1e-12)
+    assert np.isclose(lp0, -1.0 / max_i64, rtol=1e-12, atol=0)
+    assert np.isclose(d_large.log_pmf(1), -math.log(max_i64), rtol=1e-12, atol=0)
     assert np.isclose(d_large.pmf(0), 1.0)
     assert np.isneginf(d_large.log_pmf(-1))
     assert np.isneginf(d_large.log_pmf(2))
@@ -257,7 +258,7 @@ def test_hypergeometric_large_M_overflow_safe_pmf_and_log_pmf():
     lp_mixed = d_mixed.log_pmf(x_mixed)
     pmf_mixed = d_mixed.pmf(x_mixed)
     assert np.isclose(lp_mixed.iloc[0, 0], hypergeom.logpmf(0, M=20, n=1, N=1))
-    assert np.isclose(lp_mixed.iloc[0, 1], -1.0 / max_i64, rtol=1e-12)
+    assert np.isclose(lp_mixed.iloc[0, 1], -1.0 / max_i64, rtol=1e-12, atol=0)
     assert np.isclose(pmf_mixed.iloc[0, 0], hypergeom.pmf(0, M=20, n=1, N=1))
     assert np.isclose(pmf_mixed.iloc[0, 1], 1.0)
 
@@ -267,3 +268,134 @@ def test_hypergeometric_large_M_overflow_safe_pmf_and_log_pmf():
     for k in range(8):
         np.testing.assert_allclose(d_ctrl.log_pmf(k), ref_ctrl.logpmf(k))
         np.testing.assert_allclose(d_ctrl.pmf(k), ref_ctrl.pmf(k))
+
+
+def _exact_log_pmf_product(M: int, n: int, N: int, k: int) -> float:
+    """Reference exact finite-product log-PMF for testing large-M Loader path."""
+    if N > M - N:
+        N = M - N
+        k = n - k
+    if n > M - n:
+        n = M - n
+        k = N - k
+    if n < N:
+        n, N = N, n
+    return sum(math.log1p(-n / (M - i)) for i in range(N - k)) + sum(
+        math.log(n - j) + math.log(N - j) - math.log(j + 1) - math.log(M - N + k - j)
+        for j in range(k)
+    )
+
+
+@pytest.mark.parametrize(
+    "M, n, N, ks",
+    [
+        (1 << 53, 10_001, 10_001, [0, 1, 2]),
+        (1 << 60, 20_000, 20_000, [0, 1, 2]),
+        ((1 << 63) - 1, 20_000, 20_000, [0, 1, 2]),
+        # Symmetry check where n > M - n and N > M - N with N_eff = 10_001
+        (1 << 53, (1 << 53) - 10_001, (1 << 53) - 10_001, [(1 << 53) - 20_002]),
+    ],
+)
+def test_hypergeometric_large_M_loader_path(M, n, N, ks):
+    """Check Loader path (M >= 2**53, N_eff > 10_000) against exact product."""
+    d = Hypergeometric(M=M, n=n, N=N)
+    for k in ks:
+        expected_lp = _exact_log_pmf_product(M, n, N, k)
+        actual_lp = d.log_pmf(k)
+        assert np.isfinite(actual_lp)
+        assert np.isclose(actual_lp, expected_lp, rtol=1e-10, atol=0)
+        assert np.isclose(d.pmf(k), math.exp(expected_lp), rtol=1e-10, atol=0)
+
+
+@pytest.mark.parametrize(
+    "M, n, N, k",
+    [
+        # Both (a == 0 or b == 0) and (c == 0 or d == 0)
+        (10, 4, 6, 0),  # a=0, d=0
+        (10, 4, 4, 4),  # b=0, c=0
+        (20, 8, 12, 0),  # a=0, d=0
+        # Single boundary zero cases
+        (30, 10, 12, 0),  # a=0 (c>0, d>0)
+        (30, 10, 12, 10),  # b=0 (c>0, d>0)
+        (30, 12, 10, 10),  # c=0 (a>0, b>0)
+        (30, 20, 22, 12),  # d=0 (a>0, b>0)
+        # Interior cases (a, b, c, d > 0) including small (<15) and large (>=15) counts
+        (30, 10, 12, 4),
+        (50, 20, 25, 10),
+        (500, 120, 180, 45),
+        (10_000, 3_000, 4_000, 1_200),
+        (10_000, 3_000, 4_000, 1_100),
+    ],
+)
+def test_hypergeometric_loader_parity_with_scipy(M, n, N, k):
+    """Check _log_pmf_loader matches scipy.stats.hypergeom on moderate inputs."""
+    actual = _log_pmf_loader(M, n, N, k)
+    expected = float(hypergeom.logpmf(k, M=M, n=n, N=N))
+    np.testing.assert_allclose(actual, expected, rtol=1e-12, atol=1e-12)
+
+
+def _exact_log_pmf_product(M: int, n: int, N: int, k: int) -> float:
+    """Reference exact finite-product log-PMF for testing large-M Loader path."""
+    if N > M - N:
+        N = M - N
+        k = n - k
+    if n > M - n:
+        n = M - n
+        k = N - k
+    if n < N:
+        n, N = N, n
+    return sum(math.log1p(-n / (M - i)) for i in range(N - k)) + sum(
+        math.log(n - j)
+        + math.log(N - j)
+        - math.log(j + 1)
+        - math.log(M - N + k - j)
+        for j in range(k)
+    )
+
+
+@pytest.mark.parametrize(
+    "M, n, N, ks",
+    [
+        (1 << 53, 10_001, 10_001, [0, 1, 2]),
+        (1 << 60, 20_000, 20_000, [0, 1, 2]),
+        ((1 << 63) - 1, 20_000, 20_000, [0, 1, 2]),
+        # Symmetry check where n > M - n and N > M - N with N_eff = 10_001
+        (1 << 53, (1 << 53) - 10_001, (1 << 53) - 10_001, [(1 << 53) - 20_002]),
+    ],
+)
+def test_hypergeometric_large_M_loader_path(M, n, N, ks):
+    """Check Loader path (M >= 2**53, N_eff > 10_000) against exact product."""
+    d = Hypergeometric(M=M, n=n, N=N)
+    for k in ks:
+        expected_lp = _exact_log_pmf_product(M, n, N, k)
+        actual_lp = d.log_pmf(k)
+        assert np.isfinite(actual_lp)
+        assert np.isclose(actual_lp, expected_lp, rtol=1e-10, atol=0)
+        assert np.isclose(d.pmf(k), math.exp(expected_lp), rtol=1e-10, atol=0)
+
+
+@pytest.mark.parametrize(
+    "M, n, N, k",
+    [
+        # Both (a == 0 or b == 0) and (c == 0 or d == 0)
+        (10, 4, 6, 0),  # a=0, d=0
+        (10, 4, 4, 4),  # b=0, c=0
+        (20, 8, 12, 0),  # a=0, d=0
+        # Single boundary zero cases
+        (30, 10, 12, 0),  # a=0 (c>0, d>0)
+        (30, 10, 12, 10),  # b=0 (c>0, d>0)
+        (30, 12, 10, 10),  # c=0 (a>0, b>0)
+        (30, 20, 22, 12),  # d=0 (a>0, b>0)
+        # Interior cases (a, b, c, d > 0) including small (<15) and large (>=15) counts
+        (30, 10, 12, 4),
+        (50, 20, 25, 10),
+        (500, 120, 180, 45),
+        (10_000, 3_000, 4_000, 1_200),
+        (10_000, 3_000, 4_000, 1_100),
+    ],
+)
+def test_hypergeometric_loader_parity_with_scipy(M, n, N, k):
+    """Check _log_pmf_loader matches scipy.stats.hypergeom on moderate inputs."""
+    actual = _log_pmf_loader(M, n, N, k)
+    expected = float(hypergeom.logpmf(k, M=M, n=n, N=N))
+    np.testing.assert_allclose(actual, expected, rtol=1e-12, atol=1e-12)

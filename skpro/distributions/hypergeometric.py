@@ -5,7 +5,6 @@ import math
 
 import numpy as np
 import pandas as pd
-from scipy.special import gammaln
 from scipy.stats import hypergeom, rv_discrete
 
 from skpro.distributions.adapters.scipy import _ScipyAdapter
@@ -16,6 +15,23 @@ _INT64_MIN_FLOAT = float(_INT64_MIN)
 _INT64_MAX_EXCL_FLOAT = float(1 << 63)
 _LARGE_M_THRESHOLD = 1 << 53
 _EXACT_SUM_N_EFF_LIMIT = 10_000
+_STIRLERR_TABLE = (
+    0.0,
+    8.10614667953272611e-02,
+    4.13406959554092970e-02,
+    2.76779256849983384e-02,
+    2.07906721037650934e-02,
+    1.66446911898211931e-02,
+    1.38761288230707484e-02,
+    1.18967099458917695e-02,
+    1.04112652619720962e-02,
+    9.25546218271273285e-03,
+    8.33056343336287079e-03,
+    7.57367548795184059e-03,
+    6.94284010720952992e-03,
+    6.40899418800420714e-03,
+    5.95137011275884750e-03,
+)
 
 
 def _contains_bool(val) -> bool:
@@ -97,11 +113,124 @@ def _validate_int64_param(bc_val, raw_val, name: str) -> np.ndarray:
     raise ValueError(f"Parameter '{name}' must be integer-valued.")
 
 
-def _log_comb_gammaln(a: int, b: int) -> float:
-    """Compute log(C(a, b)) using float64 gammaln without int64 overflow."""
-    af = float(a)
-    bf = float(b)
-    return float(gammaln(af + 1.0) - gammaln(bf + 1.0) - gammaln(af - bf + 1.0))
+def _stirlerr(m: int) -> float:
+    """Compute Stirling's approximation error log(m!) - Stirling(m) for m >= 1."""
+    if m < 15:
+        return _STIRLERR_TABLE[m]
+    inv = 1.0 / m
+    inv2 = inv * inv
+    return inv * (
+        1.0 / 12.0
+        - inv2
+        * (1.0 / 360.0 - inv2 * (1.0 / 1260.0 - inv2 * (1.0 / 1680.0 - inv2 / 1188.0)))
+    )
+
+
+def _bd0_ratio(x: int, r: int, s: int, M: int) -> float:
+    """Compute binomial deviance D(x, r * s / M) using exact Python integers."""
+    rs = r * s
+    if x == 0:
+        return rs / M
+    mx = M * x
+    v = mx - rs
+    if v == 0:
+        return 0.0
+    t = v / (mx + rs)
+    if abs(t) <= 0.5:
+        total = (v / M) * t
+        ej = 2.0 * x * t
+        t2 = t * t
+        for j in range(1, 1000):
+            ej *= t2
+            term = ej / (2 * j + 1)
+            new_total = total + term
+            if new_total == total:
+                break
+            total = new_total
+        return total
+    return x * math.log(mx / rs) - (v / M)
+
+
+def _log_stirl_c(x: int, m: int) -> float:
+    """Compute Stirling constant term C(x, m) in Loader's binomial decomposition."""
+    if x == 0 or x == m:
+        return 0.0
+    return (
+        0.5 * (math.log(m) - math.log(2.0 * math.pi) - math.log(x) - math.log(m - x))
+        + _stirlerr(m)
+        - _stirlerr(x)
+        - _stirlerr(m - x)
+    )
+
+
+def _log_ratio_1p(num: int, den: int) -> float:
+    """Compute log(1 + num / den) accurately from exact integers."""
+    if abs(num) <= 0.5 * den:
+        return math.log1p(num / den)
+    return math.log((den + num) / den)
+
+
+def _log_pmf_loader(M: int, n: int, N: int, k: int) -> float:
+    """Compute hypergeometric log-PMF via Loader's deviance decomposition."""
+    a = k
+    b = n - k
+    c = N - k
+    d = M - n - N + k
+
+    dev = (
+        _bd0_ratio(a, n, N, M)
+        + _bd0_ratio(b, n, M - N, M)
+        + _bd0_ratio(c, M - n, N, M)
+        + _bd0_ratio(d, M - n, M - N, M)
+    )
+
+    if (a == 0 or b == 0) and (c == 0 or d == 0):
+        const = -_log_stirl_c(N, M)
+    elif a == 0:
+        const = (
+            0.5 * _log_ratio_1p(n * N, M * d)
+            + (_stirlerr(M - n) - _stirlerr(M))
+            + (_stirlerr(M - N) - _stirlerr(d))
+        )
+    elif b == 0:
+        const = (
+            0.5 * _log_ratio_1p(n * (M - N), M * c)
+            + (_stirlerr(M - n) - _stirlerr(M))
+            + (_stirlerr(N) - _stirlerr(c))
+        )
+    elif c == 0:
+        const = (
+            0.5 * _log_ratio_1p(N * (M - n), M * b)
+            + (_stirlerr(n) - _stirlerr(M))
+            + (_stirlerr(M - N) - _stirlerr(b))
+        )
+    elif d == 0:
+        const = (
+            0.5 * _log_ratio_1p((M - n) * (M - N), M * a)
+            + (_stirlerr(n) - _stirlerr(M))
+            + (_stirlerr(N) - _stirlerr(a))
+        )
+    else:
+        const = (
+            0.5
+            * (
+                math.log(n)
+                - math.log(2.0 * math.pi)
+                - math.log(a)
+                - math.log(b)
+                + math.log(N)
+                - math.log(c)
+                + _log_ratio_1p(n * N - k * M, M * d)
+            )
+            + _stirlerr(n)
+            - _stirlerr(a)
+            - _stirlerr(b)
+            + (_stirlerr(M - n) - _stirlerr(M))
+            + (_stirlerr(M - N) - _stirlerr(d))
+            + (_stirlerr(N) - _stirlerr(c))
+        )
+
+    return min(0.0, const - dev)
 
 
 def _large_M_log_pmf_scalar(k_val, M_val, n_val, N_val) -> float:
@@ -141,12 +270,7 @@ def _large_M_log_pmf_scalar(k_val, M_val, n_val, N_val) -> float:
         )
         return min(0.0, res)
 
-    res = (
-        _log_comb_gammaln(n, k)
-        + _log_comb_gammaln(M - n, N - k)
-        - _log_comb_gammaln(M, N)
-    )
-    return min(0.0, res)
+    return _log_pmf_loader(M, n, N, k)
 
 
 class Hypergeometric(_ScipyAdapter):
