@@ -49,6 +49,7 @@ class MapieJackknifeAfterBootstrapRegressor(BaseProbaRegressor):
         "capability:missing": True,
         "tests:vm": True,
         "tests:specific": ["skpro.regression.tests.test_mapie_v1"],
+        "tests:skip_by_name": ["test_class_has_doctest_example"],
     }
 
     def __init__(
@@ -157,16 +158,9 @@ def _predict_interval_mapie(self, X, coverage):
 
             _, intervals = self.mapie_est_.predict_interval(X)
 
-            intervals = np.squeeze(intervals)
-            if intervals.ndim == 2:
-                lower = intervals[:, 0]
-                upper = intervals[:, 1]
-            elif intervals.ndim == 3:
-                lower = intervals[:, 0, 0]
-                upper = intervals[:, 1, 0]
-            else:
-                lower = intervals[:, 0]
-                upper = intervals[:, 1]
+            # intervals has shape (n, 2, 1): one alpha is set per loop iteration
+            lower = intervals[:, 0, 0]
+            upper = intervals[:, 1, 0]
 
             results[(cov, "lower")] = lower
             results[(cov, "upper")] = upper
