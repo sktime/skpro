@@ -111,7 +111,10 @@ class NGBoostAdapter:
             ngboost_params = dist_params[self.dist]
             skp_params = skpro_params[self.dist]
             for ngboost_param, skp_param in zip(ngboost_params, skp_params):
-                kwargs[skp_param] = pred_dist.params[ngboost_param]
+                if ngboost_param == "df":
+                    kwargs[skp_param] = pred_dist.df
+                else:
+                    kwargs[skp_param] = pred_dist.params[ngboost_param]
                 if self.dist == "LogNormal" and ngboost_param == "scale":
                     kwargs[skp_param] = np.log(pred_dist.params[ngboost_param])
                 if self.dist == "Exponential" and ngboost_param == "scale":

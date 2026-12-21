@@ -35,7 +35,7 @@ def test_ngboost_tdistribution_preserves_df():
     assert isinstance(proba, TDistribution)
     np.testing.assert_allclose(
         proba.df.to_numpy().ravel(),
-        raw_pred.params["df"],
+        raw_pred.df,
     )
     np.testing.assert_allclose(
         proba.mu.to_numpy().ravel(),
@@ -69,3 +69,25 @@ def test_ngboost_tfixeddf():
 
     assert isinstance(proba, TDistribution)
     np.testing.assert_allclose(proba.df.to_numpy().ravel(), 3.0)
+
+
+@pytest.mark.parametrize("dist", ["TDistribution", "TFixedDf"])
+def test_ngboost_df_from_attribute_without_params_key(dist):
+    """Adapter should read df from pred_dist.df when params lacks 'df' (ngboost<0.6)."""
+    from types import SimpleNamespace
+
+    reg = NGBoostRegressor(dist=dist)
+    pred_dist = SimpleNamespace(
+        params={
+            "loc": np.array([1.0, 2.0]),
+            "scale": np.array([0.5, 0.7]),
+        },
+        df=np.array([4.0, 5.0]),
+    )
+    index = pd.RangeIndex(2)
+    columns = pd.Index(["y"])
+
+    kwargs = reg._ngb_skpro_dist_params(pred_dist, index=index, columns=columns)
+
+    assert "df" in kwargs
+    np.testing.assert_allclose(np.asarray(kwargs["df"]).ravel(), [4.0, 5.0])
