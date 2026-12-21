@@ -44,6 +44,70 @@ class Arcsine(_ScipyAdapter):
         "broadcast_init": "on",
     }
 
+    _formula_docs = {
+        "pdf": r"""
+    For lower bound :math:`a` and upper bound :math:`b`,
+    the probability density function is given by:
+
+    .. math::
+        f(x) =
+        \begin{cases}
+            \frac{1}{\pi \sqrt{(x - a)(b - x)}}, & a < x < b \\
+            +\infty, & x = a \text{ or } x = b \\
+            0, & x < a \text{ or } x > b
+        \end{cases}
+    """,
+        #
+        "log_pdf": r"""
+    For lower bound :math:`a` and upper bound :math:`b`,
+    the log-density is given by:
+
+    .. math::
+        \log f(x) =
+        \begin{cases}
+            -\log \pi - \frac{1}{2} \log\left((x - a)(b - x)\right), & a < x < b \\
+            +\infty, & x = a \text{ or } x = b \\
+            -\infty, & x < a \text{ or } x > b
+        \end{cases}
+    """,
+        #
+        "cdf": r"""
+    For lower bound :math:`a` and upper bound :math:`b`,
+    the cumulative distribution function is given by:
+
+    .. math::
+        F(x) =
+        \begin{cases}
+            0, & x < a \\
+            \frac{2}{\pi} \arcsin\left(\sqrt{\frac{x - a}{b - a}}\right),
+            & a \le x \le b \\
+            1, & x > b
+        \end{cases}
+    """,
+        #
+        "ppf": r"""
+    The quantile function (inverse cdf) is:
+
+    .. math::
+        F^{-1}(p; a, b) = a + (b - a) \sin^2\left(\frac{\pi p}{2}\right),
+        \quad 0 \le p \le 1
+    """,
+        #
+        "mean": r"""
+    The expected value is:
+
+    .. math::
+        \mathbb{E}[X] = \frac{a + b}{2}
+    """,
+        #
+        "var": r"""
+    The variance is:
+
+    .. math::
+        \text{Var}(X) = \frac{(b - a)^2}{8}
+    """,
+    }
+
     def __init__(self, lower=0, upper=1, index=None, columns=None):
         self.lower = lower
         self.upper = upper
