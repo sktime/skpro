@@ -97,12 +97,14 @@ class SPLL(BaseSurvDistrMetric):
                     C_true = C_true.loc[y_true.index, y_true.columns]
                 c_arr = C_true.to_numpy()
                 censored_loss = -np.log(y_pred.surv(y_true))
+                values = np.where(
+                    c_arr == 0,
+                    uncensored_loss.to_numpy(),
+                    censored_loss.to_numpy(),
+                )
+                values = np.where(np.isnan(c_arr), np.nan, values)
                 res = pd.DataFrame(
-                    np.where(
-                        c_arr == 0,
-                        uncensored_loss.to_numpy(),
-                        censored_loss.to_numpy(),
-                    ),
+                    values,
                     index=uncensored_loss.index,
                     columns=uncensored_loss.columns,
                 )

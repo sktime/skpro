@@ -621,6 +621,8 @@ class BaseDistrMetric(BaseProbaMetric):
 def _normalize_weights(multioutput):
     """Validate and normalize 1D multioutput weights to sum to 1."""
     weights = np.asarray(multioutput, dtype=float)
+    if not np.all(np.isfinite(weights)):
+        raise ValueError("Multioutput weights must be finite.")
     max_abs = np.max(np.abs(weights)) if weights.size > 0 else 0.0
     if max_abs == 0:
         raise ValueError("Sum of multioutput weights must be non-zero.")

@@ -270,3 +270,20 @@ def test_spll_numpy_c_true_positional_alignment_and_large_weights():
     res_large = CRPS(multioutput=[1e308, 1e308]).evaluate(y_true_w, y_pred_w)
     res_unit = CRPS(multioutput=[1.0, 1.0]).evaluate(y_true_w, y_pred_w)
     assert np.isfinite(res_large) and np.isclose(res_large, res_unit)
+
+
+def test_spll_nan_c_true_and_nonfinite_weights():
+    """Verify SPLL propagates NaN in C_true and non-finite weights raise."""
+    from skpro.metrics.base import _normalize_weights
+
+    u = Uniform(lower=[[0.0], [0.0]], upper=[[2.0], [2.0]], columns=pd.Index(["y"]))
+    y_true = pd.DataFrame({"y": [0.5, 0.5]})
+    c_nan = pd.DataFrame({"y": [0.0, np.nan]})
+
+    res = SPLL().evaluate_by_index(y_true, u, C_true=c_nan)
+    assert np.isclose(res.iloc[0, 0], np.log(2.0))
+    assert np.isnan(res.iloc[1, 0])
+
+    for bad_weights in ([np.nan, 1.0], [np.inf, 1.0], [-np.inf, 1.0]):
+        with pytest.raises(ValueError, match="finite"):
+            _normalize_weights(bad_weights)
