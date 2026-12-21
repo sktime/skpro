@@ -83,16 +83,34 @@ class SPLL(BaseSurvDistrMetric):
     def _evaluate_by_index(self, y_true, y_pred, **kwargs):
         C_true = kwargs.get("C_true", None)
 
-        if C_true is None:
-            # then all uncensored, Delta = 0
-            res = -y_pred.log_pdf(y_true)
-        else:
-            cont_term = -y_pred.log_pdf(y_true) * (1 - C_true.to_numpy())
-            disc_term = -np.log(1 - y_pred.cdf(y_true)) * C_true.to_numpy()
-            res = cont_term + disc_term
+        with np.errstate(divide="ignore"):
+            uncensored_loss = -y_pred.log_pdf(y_true)
+            if C_true is None:
+                # then all uncensored, Delta = 0
+                res = uncensored_loss
+            else:
+                if (
+                    isinstance(y_true, pd.DataFrame)
+                    and isinstance(C_true, pd.DataFrame)
+                    and set(y_true.columns).issubset(C_true.columns)
+                ):
+                    C_true = C_true.loc[y_true.index, y_true.columns]
+                c_arr = C_true.to_numpy()
+                censored_loss = -np.log(y_pred.surv(y_true))
+                values = np.where(
+                    c_arr == 0,
+                    uncensored_loss.to_numpy(),
+                    censored_loss.to_numpy(),
+                )
+                values = np.where(np.isnan(c_arr), np.nan, values)
+                res = pd.DataFrame(
+                    values,
+                    index=uncensored_loss.index,
+                    columns=uncensored_loss.columns,
+                )
 
         if self.multivariate:
-            return pd.DataFrame(res.mean(axis=1), columns=["SPLL"])
+            return pd.DataFrame(res.mean(axis=1), index=res.index, columns=["SPLL"])
         else:
             return res
 

@@ -67,21 +67,25 @@ class LinearizedLogLoss(BaseDistrMetric):
         super().__init__(multioutput=multioutput)
 
     def _evaluate_by_index(self, y_true, y_pred, **kwargs):
-        range = self.range
+        range_val = self.range
 
         pdf = y_pred.pdf(y_true)
-        pdf_smaller_range = pdf < range
-        pdf_greater_range = pdf >= range
+        pdf_smaller_range = pdf < range_val
 
-        logloss = -y_pred.log_pdf(y_true)
-        linear = (-1 / range) * pdf - np.log(range) + 1
+        with np.errstate(divide="ignore"):
+            logloss = -y_pred.log_pdf(y_true)
+        linear = (-1 / range_val) * pdf - np.log(range_val) + 1
 
-        res = pdf_smaller_range * linear + pdf_greater_range * logloss
+        res = pd.DataFrame(
+            np.where(pdf_smaller_range, linear, logloss),
+            index=pdf.index,
+            columns=pdf.columns,
+        )
 
         # replace this by multivariate log_pdf once distr implements
         # i.e., pass multivariate on to log_pdf
         if self.multivariate:
-            return pd.DataFrame(res.mean(axis=1), columns=["density"])
+            return pd.DataFrame(res.mean(axis=1), index=pdf.index, columns=["density"])
         else:
             return res
 
