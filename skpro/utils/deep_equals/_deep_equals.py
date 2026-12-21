@@ -107,6 +107,17 @@ def _polars_equals_plugin(x, y, return_msg=False):
     return None
 
 
+def _dict_equals_with_plugins(x, y, deep_equals):
+    """Compare two dicts recursively while preserving active deep_equals plugins."""
+    if x.keys() != y.keys():
+        return False, ".keys"
+    for key in x:
+        is_equal, msg = deep_equals(x[key], y[key], return_msg=True)
+        if not is_equal:
+            return False, f"[{key}]{msg}"
+    return True, ""
+
+
 def _base_object_equals_plugin(x, y, return_msg=False, deep_equals=None):
     """Compare two BaseObject instances using the active deep_equals plugins."""
     if not isinstance(x, BaseObject):
@@ -114,10 +125,10 @@ def _base_object_equals_plugin(x, y, return_msg=False, deep_equals=None):
 
     ret = _make_ret(return_msg)
 
-    is_equal, msg = deep_equals(
+    is_equal, msg = _dict_equals_with_plugins(
         x.get_params(deep=False),
         y.get_params(deep=False),
-        return_msg=True,
+        deep_equals,
     )
     if not is_equal:
         return ret(False, ".params" + msg)
@@ -126,7 +137,10 @@ def _base_object_equals_plugin(x, y, return_msg=False, deep_equals=None):
 
 
 def _sklearn_equals_plugin(x, y, return_msg=False, deep_equals=None):
-    """Compare two scikit-learn estimators or splitters by attribute state."""
+    """Compare two scikit-learn estimators, splitters, or trees by state."""
+    if isinstance(x, BaseObject):
+        return None
+
     sklearn_available = _check_soft_dependencies("scikit-learn", severity="none")
 
     if not sklearn_available:
@@ -134,16 +148,32 @@ def _sklearn_equals_plugin(x, y, return_msg=False, deep_equals=None):
 
     from sklearn.base import BaseEstimator
     from sklearn.model_selection import BaseCrossValidator
+    from sklearn.tree._tree import Tree
 
-    if isinstance(x, BaseObject):
-        return None
+    ret = _make_ret(return_msg)
+
+    if isinstance(x, Tree):
+        state_x = {
+            k: {name: v[name] for name in v.dtype.names}
+            if hasattr(v, "dtype") and v.dtype.names
+            else v
+            for k, v in x.__getstate__().items()
+        }
+        state_y = {
+            k: {name: v[name] for name in v.dtype.names}
+            if hasattr(v, "dtype") and v.dtype.names
+            else v
+            for k, v in y.__getstate__().items()
+        }
+        is_equal, msg = _dict_equals_with_plugins(state_x, state_y, deep_equals)
+        if not is_equal:
+            return ret(False, ".__getstate__" + msg)
+        return ret(True, "")
 
     if not isinstance(x, (BaseEstimator, BaseCrossValidator)):
         return None
 
-    ret = _make_ret(return_msg)
-
-    is_equal, msg = deep_equals(x.__dict__, y.__dict__, return_msg=True)
+    is_equal, msg = _dict_equals_with_plugins(x.__dict__, y.__dict__, deep_equals)
     if not is_equal:
         return ret(False, ".__dict__" + msg)
 

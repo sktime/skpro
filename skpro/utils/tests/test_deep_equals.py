@@ -5,6 +5,7 @@ import copy
 import numpy as np
 from sklearn.linear_model import LinearRegression, Ridge
 from sklearn.model_selection import KFold
+from sklearn.tree import DecisionTreeRegressor
 
 from skpro.regression.residual import ResidualDouble
 from skpro.utils.deep_equals import deep_equals
@@ -70,3 +71,46 @@ def test_deep_equals_skpro_wrapper_with_sklearn_component():
     is_eq, msg = deep_equals(reg, reg_copy, return_msg=True)
     assert not is_eq
     assert ".params" in msg
+
+
+def test_deep_equals_fitted_decision_tree():
+    """Deep-copied fitted tree estimators should compare equal by state."""
+    X = np.array([[0.0], [1.0], [2.0], [3.0]])
+    y = np.array([0.0, 1.0, 4.0, 9.0])
+    tree = DecisionTreeRegressor(random_state=0).fit(X, y)
+    tree_copy = copy.deepcopy(tree)
+    tree_diff = DecisionTreeRegressor(random_state=0).fit(X, y + 1.0)
+
+    is_eq, msg = deep_equals(tree, tree_copy, return_msg=True)
+    assert is_eq
+    assert msg == ""
+
+    is_eq_diff, msg_diff = deep_equals(tree, tree_diff, return_msg=True)
+    assert not is_eq_diff
+    assert ".__dict__" in msg_diff
+
+
+def test_deep_equals_nested_dict_plugin_propagation():
+    """Plugins must remain active for dict values even without dict forwarding."""
+    from skpro.utils.deep_equals._deep_equals import (
+        _base_object_equals_plugin,
+        _sklearn_equals_plugin,
+    )
+
+    def _no_dict_plugin_forward(a, b, return_msg=False):
+        if isinstance(a, dict) and isinstance(b, dict):
+            res = a == b
+            return (res, ".value" if not res else "") if return_msg else res
+        for plugin in (_base_object_equals_plugin, _sklearn_equals_plugin):
+            res = plugin(a, b, return_msg=return_msg, deep_equals=_no_dict_plugin_forward)
+            if res is not None:
+                return res
+        res = a == b
+        return (res, ".value" if not res else "") if return_msg else res
+
+    reg = ResidualDouble(LinearRegression())
+    reg_copy = copy.deepcopy(reg)
+
+    is_eq, msg = _no_dict_plugin_forward(reg, reg_copy, return_msg=True)
+    assert is_eq
+    assert msg == ""
