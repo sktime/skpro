@@ -61,7 +61,14 @@ def check_polars_frame(obj, return_metadata=False, var_name="obj", lazy=False):
         if isinstance(obj, pl.LazyFrame):
             metadata["has_nans"] = "NA"
         else:
-            hasnan = obj.null_count().sum_horizontal().to_numpy()[0] > 0
+            # only feature columns, __index__ columns become the pandas index
+            # null_count does not count IEEE NaN in float columns, so check both
+            feat_cols = [col for col in obj.columns if not col.startswith("__index__")]
+            hasnan = any(
+                obj[col].is_null().any()
+                or (obj[col].dtype.is_float() and obj[col].is_nan().any())
+                for col in feat_cols
+            )
             metadata["has_nans"] = hasnan
 
     return ret(True, None, metadata, return_metadata)
