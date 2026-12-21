@@ -163,12 +163,7 @@ class Pareto(BaseDistribution):
         2D np.ndarray, same shape as ``self``
             pdf values at the given points
         """
-        alpha = self._bc_params["alpha"]
-        scale = self._bc_params["scale"]
-        pdf_arr = alpha * np.power(scale, alpha)
-        pdf_arr /= np.power(x, alpha + 1)
-        pdf_arr = np.where(x >= scale, pdf_arr, 0.0)
-        return pdf_arr
+        return np.exp(self._log_pdf(x))
 
     def _log_pdf(self, x):
         """Logarithmic probability density function.
@@ -185,8 +180,17 @@ class Pareto(BaseDistribution):
         """
         alpha = self._bc_params["alpha"]
         scale = self._bc_params["scale"]
-        log_pdf_arr = np.log(alpha / x) + alpha * np.log(scale / x)
-        return np.where(x >= scale, log_pdf_arr, -np.inf)
+        in_support = x >= scale
+        x_eval = np.where(in_support, x, 1.0)
+        scale_eval = np.where(in_support, scale, 1.0)
+
+        log_x = np.log(x_eval)
+        log_ratio = np.asarray(np.log(scale_eval) - log_x)
+        ratio = scale_eval / x_eval
+        # Close to the support boundary, dividing first avoids cancellation.
+        np.log(ratio, out=log_ratio, where=ratio > 0.5)
+        log_alpha = np.log(alpha, dtype=np.result_type(alpha, log_x))
+        return np.where(in_support, log_alpha - log_x + alpha * log_ratio, -np.inf)
 
     def _cdf(self, x):
         """Cumulative distribution function.
