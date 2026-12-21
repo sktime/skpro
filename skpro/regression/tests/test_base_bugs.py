@@ -64,27 +64,32 @@ def test_predict_quantiles_from_interval_multivariate():
     not run_test_module_changed("skpro.regression"),
     reason="run only if skpro.regression has been changed",
 )
+@pytest.mark.parametrize("y_inner_mtype", ["pd_DataFrame_Table", "numpy1D"])
 @pytest.mark.parametrize("y_type", ["DataFrame", "Series", "numpy1D"])
-def test_predict_proba_default_with_1d_y(y_type):
-    """Regression test for the default ``_predict_proba`` with a 1D ``y`` in ``fit``.
+def test_predict_proba_default_with_1d_y(y_type, y_inner_mtype):
+    """Regression test for the default ``_predict_proba`` with a 1D ``y``.
 
-    The mean was taken from the public ``predict``, which returns a 1D ``y`` here,
-    so the ``Normal`` broadcast to an n x n distribution.
+    The mean was taken from the public ``predict``, which returns a 1D ``y`` if
+    ``y`` in ``fit`` was 1D, so the ``Normal`` broadcast to an n x n distribution.
+    The same happens with ``_predict`` if ``y_inner_mtype`` is 1D.
     """
     from skpro.regression.base import BaseProbaRegressor
 
     class _MeanVarRegressor(BaseProbaRegressor):
         """Regressor with ``_predict`` and ``_predict_var`` only."""
 
+        _tags = {"y_inner_mtype": y_inner_mtype}
+
         def _fit(self, X, y):
-            self.mean_ = y.iloc[:, 0].mean()
+            self.mean_ = np.asarray(y).mean()
             return self
 
         def _predict(self, X):
+            y_pred = self.mean_ + X.iloc[:, 0].values
+            if y_inner_mtype == "numpy1D":
+                return y_pred
             return pd.DataFrame(
-                self.mean_ + X.iloc[:, 0].values,
-                index=X.index,
-                columns=self._y_metadata["feature_names"],
+                y_pred, index=X.index, columns=self._y_metadata["feature_names"]
             )
 
         def _predict_var(self, X):

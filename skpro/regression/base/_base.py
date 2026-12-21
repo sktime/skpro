@@ -339,7 +339,14 @@ class BaseProbaRegressor(BaseEstimator):
         # we use predict_var to get scale, and predict to get location
         pred_var = self.predict_var(X=X)
         pred_std = np.sqrt(pred_var)
-        pred_mean = self._predict(X=X)
+        pred_mean = self.predict(X=X)
+        # predict returns the y mtype seen in fit, e.g., 1D for a pd.Series
+        pred_mean = convert(
+            pred_mean,
+            from_type=self._y_metadata["mtype"],
+            to_type="pd_DataFrame_Table",
+            as_scitype="Table",
+        )
 
         from skpro.distributions.normal import Normal
 

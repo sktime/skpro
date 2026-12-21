@@ -4,6 +4,7 @@
 
 import pandas as pd
 
+from skpro.datatypes import convert
 from skpro.regression.base import BaseProbaRegressor
 from skpro.utils.sklearn import prep_skl_df
 
@@ -213,7 +214,12 @@ class PoissonRegressor(BaseProbaRegressor):
         from skpro.distributions.poisson import Poisson
 
         y_cols = self._y_cols
-        y_pred = self._predict(X).values
+        y_pred = convert(
+            self.predict(X),
+            from_type=self._y_metadata["mtype"],
+            to_type="pd_DataFrame_Table",
+            as_scitype="Table",
+        ).values
         y_pred_proba = Poisson(y_pred, index=X.index, columns=y_cols)
         return y_pred_proba
 
