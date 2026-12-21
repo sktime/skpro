@@ -100,6 +100,7 @@ Integer support
 
     Binomial
     Geometric
+    Hypergeometric
     NegativeBinomial
     Poisson
     ZeroInflated
