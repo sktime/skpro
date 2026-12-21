@@ -98,25 +98,38 @@ class QPD_Empirical(Empirical):
         )
 
     def _get_empirical_weighted_sample(self, empirical_spl):
-        """Compute quantile weights for empirical distribution."""
-        alphas = empirical_spl.index.get_level_values(0).unique()
-        alpha_sorted = sorted(alphas)
+        """Compute quantile weights for empirical distribution.
 
-        # obtain alpha weights for empirical distr such that we take the nearest
-        # available quantile prob (the cum weights match the chosen quantile prob)
-        alpha_np = np.array(alpha_sorted)
-        alpha_diff = np.diff(alpha_np)
-        alpha_diff2 = np.repeat(alpha_diff, 2) / 2
-        weight_double = np.concatenate([[alpha_np[0]], alpha_diff2, [1 - alpha_np[-1]]])
-        weight_double2 = weight_double.reshape(-1, 2)
-        weights = weight_double2.sum(axis=1)
+        Weights are computed per instance, from that instance's own
+        quantile levels only, so instances with different levels do not
+        affect each other's weights.
+        """
+        index = empirical_spl.index
+        alphas = np.asarray(index.get_level_values(0), dtype=float)
+        weights = np.empty(len(index), dtype=float)
 
-        # obtain weights per empirical sample
-        empirical_spl_weights = pd.Series(index=empirical_spl.index)
-        for i, a in enumerate(alpha_sorted):
-            empirical_spl_weights.loc[a] = weights[i]
+        if isinstance(index, pd.MultiIndex) and index.nlevels > 1:
+            instance_ids, _ = pd.factorize(index.droplevel(0), sort=False)
+        else:
+            instance_ids = np.zeros(len(index), dtype=int)
 
-        return empirical_spl_weights
+        for instance_id in np.unique(instance_ids):
+            positions = np.flatnonzero(instance_ids == instance_id)
+            # sort this instance's levels, keeping exact index alignment
+            positions = positions[np.argsort(alphas[positions], kind="stable")]
+            alpha_np = alphas[positions]
+
+            # obtain alpha weights for empirical distr such that we take the
+            # nearest available quantile prob (the cum weights match the
+            # chosen quantile prob)
+            alpha_diff = np.diff(alpha_np)
+            alpha_diff2 = np.repeat(alpha_diff, 2) / 2
+            weight_double = np.concatenate(
+                [[alpha_np[0]], alpha_diff2, [1 - alpha_np[-1]]]
+            )
+            weights[positions] = weight_double.reshape(-1, 2).sum(axis=1)
+
+        return pd.Series(weights, index=index)
 
     def _iloc(self, rowidx=None, colidx=None):
         index = self.index
