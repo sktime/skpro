@@ -33,7 +33,9 @@ def _gumbel_r_energy_x(mu, scale, x):
     with np.errstate(over="ignore"):
         w = np.exp(-z)
     large = z > 30
-    tail = d - scale * np.euler_gamma + 2 * scale * w
+    # the tail term is only used where z is large; elsewhere w can be huge
+    w_tail = np.where(large, w, 0.0)
+    tail = d - scale * np.euler_gamma + 2 * scale * w_tail
     bulk = scale * np.euler_gamma - d + 2 * scale * exp1(np.where(large, 1.0, w))
     return np.where(large, tail, bulk)
 

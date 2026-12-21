@@ -109,6 +109,12 @@ def test_gumbel_energy_x_far_tails():
     # z = -1000: exp(-z) overflows, E_1 of it is 0
     assert np.isclose(d.energy(-1000.0), mean + 1000.0)
 
+    # z = -709: exp(-z) is finite but huge, and the unused tail term must not
+    # overflow when it is multiplied by the scale
+    d = Gumbel(mu=0.0, beta=100.0, skew="right")
+    with np.errstate(over="raise"):
+        assert np.isclose(d.energy(-70900.0), d.mean() + 70900.0)
+
 
 @pytest.mark.skipif(
     not run_test_module_changed("skpro.distributions"),
