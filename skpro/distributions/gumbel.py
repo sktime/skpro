@@ -1,10 +1,12 @@
 # copyright: skpro developers, BSD-3-Clause License (see LICENSE file)
 """Gumbel probability distribution."""
 
+import numpy as np
 import pandas as pd
 from scipy.stats import gumbel_l, gumbel_r, rv_continuous
 
 from skpro.distributions.adapters.scipy import _ScipyAdapter
+from skpro.distributions.gumbel_r import _gumbel_r_energy_x
 
 
 class Gumbel(_ScipyAdapter):
@@ -47,8 +49,16 @@ class Gumbel(_ScipyAdapter):
         "authors": ["direkkakkar319-ops"],
         # estimator tags
         # --------------
-        "capabilities:approx": ["energy", "pdfnorm"],
-        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf"],
+        "capabilities:approx": ["pdfnorm"],
+        "capabilities:exact": [
+            "mean",
+            "var",
+            "energy",
+            "pdf",
+            "log_pdf",
+            "cdf",
+            "ppf",
+        ],
         "distr:measuretype": "continuous",
         "distr:paramtype": "parametric",
         "broadcast_init": "on",
@@ -63,6 +73,36 @@ class Gumbel(_ScipyAdapter):
             raise ValueError('skew parameter must be either "right" or "left".')
 
         super().__init__(index=index, columns=columns)
+
+    def _energy_self(self):
+        r"""Energy of self, w.r.t. self.
+
+        For i.i.d. Gumbel :math:`X, Y` with scale :math:`\beta`, :math:`X - Y` is
+        logistic with scale :math:`\beta`, so :math:`\mathbb{E}|X - Y| = 2\beta\log 2`,
+        for either skew.
+        """
+        energy_arr = 2 * self._bc_params["beta"] * np.log(2)
+        if np.ndim(energy_arr) > 1:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
+
+    def _energy_x(self, x):
+        r"""Energy of self, w.r.t. a constant frame x.
+
+        Right skew: :math:`\mathbb{E}|X - x| = \mu + \beta\gamma - x
+        + 2\beta E_1(e^{-z})`, with :math:`z = (x - \mu)/\beta`, see
+        ``_gumbel_r_energy_x``. Left skew: :math:`-X` is right-skewed with
+        location :math:`-\mu`, so the same formula applies to :math:`-\mu, -x`.
+        """
+        mu = self._bc_params["mu"]
+        beta = self._bc_params["beta"]
+        if self.skew == "right":
+            energy_arr = _gumbel_r_energy_x(mu, beta, x)
+        else:
+            energy_arr = _gumbel_r_energy_x(-mu, beta, -x)
+        if np.ndim(energy_arr) > 1:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
 
     def _get_scipy_object(self) -> rv_continuous:
         if self.skew == "right":

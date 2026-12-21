@@ -1,9 +1,11 @@
 # copyright: skpro developers, BSD-3-Clause License (see LICENSE file)
 """Gumbel Left probability distribution."""
 
+import numpy as np
 from scipy.stats import gumbel_l, rv_continuous
 
 from skpro.distributions.adapters.scipy import _ScipyAdapter
+from skpro.distributions.gumbel_r import _gumbel_r_energy_x
 
 
 class GumbelL(_ScipyAdapter):
@@ -43,7 +45,15 @@ class GumbelL(_ScipyAdapter):
     _tags = {
         "authors": ["an1k3sh"],
         "distr:measuretype": "continuous",
-        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf"],
+        "capabilities:exact": [
+            "mean",
+            "var",
+            "energy",
+            "pdf",
+            "log_pdf",
+            "cdf",
+            "ppf",
+        ],
         "broadcast_init": "on",
     }
 
@@ -51,6 +61,32 @@ class GumbelL(_ScipyAdapter):
         self.mu = mu
         self.sigma = sigma
         super().__init__(index=index, columns=columns)
+
+    def _energy_self(self):
+        r"""Energy of self, w.r.t. self.
+
+        For i.i.d. Gumbel :math:`X, Y` with scale :math:`\sigma`, :math:`X - Y` is
+        logistic with scale :math:`\sigma`, so
+        :math:`\mathbb{E}|X - Y| = 2\sigma\log 2`.
+        """
+        energy_arr = 2 * self._bc_params["sigma"] * np.log(2)
+        if np.ndim(energy_arr) > 1:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
+
+    def _energy_x(self, x):
+        r"""Energy of self, w.r.t. a constant frame x.
+
+        If :math:`X` is left-skewed Gumbel with location :math:`\mu`, then :math:`-X`
+        is right-skewed Gumbel with location :math:`-\mu`, and
+        :math:`\mathbb{E}|X - x| = \mathbb{E}|(-X) - (-x)|`, see ``_gumbel_r_energy_x``.
+        """
+        mu = self._bc_params["mu"]
+        sigma = self._bc_params["sigma"]
+        energy_arr = _gumbel_r_energy_x(-mu, sigma, -x)
+        if np.ndim(energy_arr) > 1:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
 
     def _get_scipy_object(self) -> rv_continuous:
         return gumbel_l
