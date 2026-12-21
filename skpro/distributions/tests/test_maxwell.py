@@ -105,6 +105,22 @@ def test_maxwell_energy_x_exact(x):
     not run_test_module_changed("skpro.distributions"),
     reason="run only if skpro.distributions has been changed",
 )
+@pytest.mark.parametrize("scale", [1e-308, 1e-310])
+def test_maxwell_energy_x_tiny_scale(scale):
+    """Energy at x >> scale is x - mean, without overflow in x / scale."""
+    # mean is negligible at these scales, so E|X - 1| is 1 to machine precision
+    assert_allclose(Maxwell(scale=scale).energy(1.0), 1.0, rtol=1e-12)
+
+    # same in the array case, next to an ordinary scale
+    dist = Maxwell(scale=[[scale, 1.0]])
+    expected = 1.0 + Maxwell(scale=1.0).energy(1.0)
+    assert_allclose(dist.energy([[1.0, 1.0]])["energy"].to_numpy(), [expected])
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
 def test_maxwell_energy_x_array_and_tag():
     """Array energy sums over columns; energy is tagged exact, not approx."""
     scale = np.array([[1.0, 2.0], [3.0, 0.5]])

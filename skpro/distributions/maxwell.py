@@ -158,12 +158,28 @@ class Maxwell(_ScipyAdapter):
         Below the support (:math:`x < 0`) it is just :math:`\mathbb{E}[X] - x`.
         """
         scale = self._bc_params["scale"]
-        z = x / scale
         c = np.sqrt(2 / np.pi)
-        energy_pos = scale * (
+        # Far in the tail (z >= 10) erf and the exp term have saturated, so
+        # the energy is x - E[X]. Going via z there would overflow for tiny
+        # scales, e.g. Maxwell(scale=1e-310).energy(1.0), so only form z
+        # where the closed form is actually used.
+        x_arr, scale_arr = np.broadcast_arrays(x, scale)
+        tail = x_arr / 10 >= scale_arr
+        z = np.divide(
+            x_arr,
+            scale_arr,
+            out=np.zeros(x_arr.shape, dtype=float),
+            where=~(x_arr < 0) & ~tail,
+        )
+        energy_pos = scale_arr * (
             2 * z * erf(z / np.sqrt(2)) - z - 2 * c + 4 * c * np.exp(-0.5 * z**2)
         )
-        energy_arr = np.where(x >= 0, energy_pos, 2 * scale * c - x)
+        mean = scale_arr * (2 * c)
+        energy_arr = np.where(
+            x_arr < 0,
+            mean - x_arr,
+            np.where(tail, x_arr - mean, energy_pos),
+        )
         if energy_arr.ndim > 0:
             energy_arr = energy_arr.sum(axis=1)
         return energy_arr
