@@ -46,8 +46,6 @@ class HistBinnedProbaRegressor(BaseProbaRegressor):
         The key contains the class name assigned to the bin.
         It maps the key (which indicates the ``i``th bin) to the respective
         bin's boundaries np.array([bins[i],bins[i+1]]).
-    classes_proba_ : pd.DataFrame
-        Contains the class probabilities.
 
     Examples
     --------
@@ -218,7 +216,6 @@ class HistBinnedProbaRegressor(BaseProbaRegressor):
                 sorted(classes_proba_.columns, key=lambda x: int(x[5:])), axis=1
             )
 
-        self.classes_proba_ = classes_proba_
         y_pred_proba = np.array(classes_proba_)
 
         if len(X) == 1:
