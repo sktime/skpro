@@ -203,8 +203,10 @@ class Empirical(BaseDistribution):
         spl_values = []
         for spl_ix in self._spl_indices:
             spl_i = self.spl.loc[spl_ix]
-            spl_i = spl_i.loc[self.index]
-            spl_values.append(spl_i.to_numpy())
+            # instances may not all have this sample index (e.g. QPD with
+            # per-instance quantile levels); missing entries become NaN
+            spl_i = spl_i.reindex(self.index)
+            spl_values.append(spl_i.to_numpy(dtype=float))
 
         self._spl_array = np.stack(spl_values, axis=0)
         return self._spl_array
@@ -219,8 +221,10 @@ class Empirical(BaseDistribution):
         weights_values = []
         for spl_ix in self._spl_indices:
             weights_i = self.weights.loc[spl_ix]
-            weights_i = weights_i.loc[self.index]
-            weights_values.append(np.asarray(weights_i))
+            # missing instance/sample combinations get NaN weight, which
+            # _sample already treats as zero probability
+            weights_i = weights_i.reindex(self.index)
+            weights_values.append(np.asarray(weights_i, dtype=float))
 
         self._weights_array = np.stack(weights_values, axis=0)
         return self._weights_array
@@ -566,7 +570,19 @@ class Empirical(BaseDistribution):
 
         if self.time_indep:
             if self.weights is None:
-                sample_indices = rng.integers(0, n_spl, size=(n_samples, n_instances))
+                if np.isnan(spl_values).any():
+                    # heterogeneous sample indices: draw uniformly from the
+                    # rows each instance actually has
+                    sample_indices = np.zeros((n_samples, n_instances), dtype=int)
+                    for j in range(n_instances):
+                        present = np.flatnonzero(~np.isnan(spl_values[:, j, 0]))
+                        sample_indices[:, j] = rng.choice(
+                            present, size=n_samples, replace=True
+                        )
+                else:
+                    sample_indices = rng.integers(
+                        0, n_spl, size=(n_samples, n_instances)
+                    )
             else:
                 weights_arr = self._get_weights_array()
                 sample_indices = np.zeros((n_samples, n_instances), dtype=int)

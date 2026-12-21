@@ -113,8 +113,13 @@ class QPD_Empirical(Empirical):
         else:
             instance_ids = np.zeros(len(index), dtype=int)
 
-        for instance_id in np.unique(instance_ids):
-            positions = np.flatnonzero(instance_ids == instance_id)
+        # group row positions by instance once, instead of scanning all
+        # rows per instance
+        order = np.argsort(instance_ids, kind="stable")
+        _, counts = np.unique(instance_ids, return_counts=True)
+        grouped = np.split(order, np.cumsum(counts)[:-1])
+
+        for positions in grouped:
             # sort this instance's levels, keeping exact index alignment
             positions = positions[np.argsort(alphas[positions], kind="stable")]
             alpha_np = alphas[positions]

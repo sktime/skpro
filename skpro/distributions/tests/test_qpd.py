@@ -139,3 +139,19 @@ def test_qpd_empirical_weights_align_with_shuffled_rows():
     pd.testing.assert_index_equal(dist.weights.index, quantiles.index)
     np.testing.assert_allclose(dist.weights.values, [0.45, 0.3, 0.35, 0.7, 0.2])
     np.testing.assert_allclose(dist.mean().values.ravel(), [11.0, 3.0])
+
+
+def test_qpd_empirical_sample_heterogeneous_levels():
+    """sample() works when instances have different quantile levels."""
+    idx = pd.MultiIndex.from_tuples(
+        [(0.2, 0), (0.8, 0), (0.5, 1)], names=["alpha", "sample"]
+    )
+    quantiles = pd.DataFrame({"a": [0.0, 2.0, 4.0]}, index=idx)
+
+    dist = QPD_Empirical(quantiles, index=pd.RangeIndex(2), columns=pd.Index(["a"]))
+    sample = dist.sample(5)
+
+    assert not sample.isna().any().any()
+    # instance 1 has a single level, so its sample is always that value
+    assert (sample.xs(1, level=1)["a"] == 4.0).all()
+    assert set(sample.xs(0, level=1)["a"]) <= {0.0, 2.0}
