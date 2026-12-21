@@ -3,7 +3,7 @@
 
 import numpy as np
 import pandas as pd
-from scipy.special import erf, erfc, erfinv
+from scipy.special import erfc, ndtr, ndtri
 
 from skpro.distributions.base import BaseDistribution
 
@@ -233,7 +233,7 @@ class Normal(BaseDistribution):
         mu = self._bc_params["mu"]
         sigma = self._bc_params["sigma"]
 
-        cdf_arr = 0.5 + 0.5 * erf((x - mu) / (sigma * np.sqrt(2)))
+        cdf_arr = ndtr((x - mu) / sigma)
         return cdf_arr
 
     def _ppf(self, p):
@@ -252,7 +252,7 @@ class Normal(BaseDistribution):
         mu = self._bc_params["mu"]
         sigma = self._bc_params["sigma"]
 
-        icdf_arr = mu + sigma * np.sqrt(2) * erfinv(2 * p - 1)
+        icdf_arr = mu + sigma * ndtri(p)
         return icdf_arr
 
     def _surv(self, x):
