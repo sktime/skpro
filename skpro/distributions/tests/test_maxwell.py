@@ -8,6 +8,7 @@ from numpy.testing import assert_allclose
 from scipy.integrate import quad
 from scipy.stats import maxwell
 
+from skpro.distributions import maxwell as maxwell_module
 from skpro.distributions.maxwell import Maxwell
 from skpro.tests.test_switch import run_test_module_changed
 
@@ -122,16 +123,29 @@ def test_maxwell_energy_x_tiny_scale(scale):
     reason="run only if skpro.distributions has been changed",
 )
 @pytest.mark.parametrize("scale", [0.01, 1.7, 100.0])
-def test_maxwell_energy_x_tail_switch(scale):
+def test_maxwell_energy_x_tail_switch(scale, monkeypatch):
     """At the z = 10 tail switch, energy is x - mean on both sides."""
     dist = Maxwell(scale=scale)
     mean = 2 * scale * np.sqrt(2 / np.pi)
 
-    # just below the switch the closed form has already saturated,
-    # so there is no jump when the tail branch takes over at z = 10
+    # spy on erf: the values agree on both sides of the switch, so pin
+    # the branch itself -- below it erf sees z / sqrt(2), at and above
+    # it z is never formed and erf only sees the masked-out 0
+    erf_args = []
+    real_erf = maxwell_module.erf
+
+    def erf_spy(arg):
+        erf_args.append(np.asarray(arg, dtype=float))
+        return real_erf(arg)
+
+    monkeypatch.setattr(maxwell_module, "erf", erf_spy)
+
     for z in [10 - 1e-6, 10.0, 10 + 1e-6]:
         x = z * scale
+        erf_args.clear()
         assert_allclose(dist.energy(x), x - mean, rtol=1e-12)
+        expected_arg = z / np.sqrt(2) if z < 10 else 0.0
+        assert_allclose(erf_args, [expected_arg], rtol=1e-12)
 
 
 @pytest.mark.skipif(
