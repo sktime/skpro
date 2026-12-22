@@ -3,7 +3,9 @@
 
 __author__ = ["khushiYadav-01"]
 
+import numpy as np
 import pandas as pd
+from scipy.special import erf
 from scipy.stats import maxwell, rv_continuous
 
 from skpro.distributions.adapters.scipy import _ScipyAdapter
@@ -51,8 +53,8 @@ class Maxwell(_ScipyAdapter):
         "authors": ["khushiYadav-01"],
         # estimator tags
         # --------------
-        "capabilities:approx": ["pdfnorm", "energy"],
-        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf"],
+        "capabilities:approx": ["pdfnorm"],
+        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf", "energy"],
         "distr:measuretype": "continuous",
         "distr:paramtype": "parametric",
         "broadcast_init": "on",
@@ -102,6 +104,24 @@ class Maxwell(_ScipyAdapter):
     .. math::
         \text{Var}(X) = \frac{a^2 (3\pi - 8)}{\pi}
     """,
+        #
+        "energy": r"""
+    The self-energy is:
+
+    .. math::
+        \mathbb{E}[|X - Y|] = a \, \frac{7 - 4\sqrt{2}}{\sqrt{\pi}}
+
+    and, with :math:`z = x / a`, the energy w.r.t. a point :math:`x \geq 0` is:
+
+    .. math::
+        \mathbb{E}[|X - x|] = a \left( 2 z \operatorname{erf}
+        \left(\frac{z}{\sqrt{2}}\right)
+        - z - 2\sqrt{\frac{2}{\pi}}
+        + 4\sqrt{\frac{2}{\pi}} \exp\left(-\frac{z^2}{2}\right) \right)
+
+    For :math:`x < 0` it is :math:`\mathbb{E}[X] - x`, since the support
+    is non-negative.
+    """,
     }
 
     def __init__(self, scale=1.0, index=None, columns=None):
@@ -115,6 +135,54 @@ class Maxwell(_ScipyAdapter):
     def _get_scipy_param(self):
         scale = self._bc_params["scale"]
         return [], {"scale": scale}
+
+    def _energy_self(self):
+        r"""Energy of self, w.r.t. self.
+
+        For Maxwell(scale=a), :math:`\mathbb{E}|X-Y| = a (7 - 4\sqrt{2}) / \sqrt{\pi}`,
+        from evaluating :math:`2 \int_0^\infty F(t) (1 - F(t)) dt` in closed form.
+        """
+        scale = self._bc_params["scale"]
+        energy_arr = scale * (7 - 4 * np.sqrt(2)) / np.sqrt(np.pi)
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
+
+    def _energy_x(self, x):
+        r"""Energy of self, w.r.t. a constant frame x.
+
+        With :math:`z = x / a` and :math:`x \geq 0`,
+        :math:`\mathbb{E}|X-x| = a (2 z \operatorname{erf}(z/\sqrt{2}) - z
+        - 2\sqrt{2/\pi} + 4\sqrt{2/\pi} \exp(-z^2/2))`, from
+        :math:`\mathbb{E}[X] + x (2F(x) - 1) - 2 \int_0^x t f(t) dt`.
+        Below the support (:math:`x < 0`) it is just :math:`\mathbb{E}[X] - x`.
+        """
+        scale = self._bc_params["scale"]
+        c = np.sqrt(2 / np.pi)
+        # Far in the tail (z >= 10) erf and the exp term have saturated, so
+        # the energy is x - E[X]. Going via z there would overflow for tiny
+        # scales, e.g. Maxwell(scale=1e-310).energy(1.0), so only form z
+        # where the closed form is actually used.
+        x_arr, scale_arr = np.broadcast_arrays(x, scale)
+        tail = x_arr / 10 >= scale_arr
+        z = np.divide(
+            x_arr,
+            scale_arr,
+            out=np.zeros(x_arr.shape, dtype=float),
+            where=~(x_arr < 0) & ~tail,
+        )
+        energy_pos = scale_arr * (
+            2 * z * erf(z / np.sqrt(2)) - z - 2 * c + 4 * c * np.exp(-0.5 * z**2)
+        )
+        mean = scale_arr * (2 * c)
+        energy_arr = np.where(
+            x_arr < 0,
+            mean - x_arr,
+            np.where(tail, x_arr - mean, energy_pos),
+        )
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):
