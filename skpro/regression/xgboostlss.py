@@ -95,6 +95,23 @@ class XGBoostLSS(BaseProbaRegressor):
         Keyword arguments of xgboost parameters to pass to the model.
         Used only if n_trials=0 (i.e., no hyperparameter optimization).
         See https://xgboost.readthedocs.io/en/stable/parameter.html for valid params.
+
+    Examples
+    --------
+    >>> import pandas as pd
+    >>> from sklearn.datasets import load_diabetes
+    >>> from sklearn.model_selection import train_test_split
+    >>> from skpro.regression.xgboostlss import XGBoostLSS
+    >>>
+    >>> X, y = load_diabetes(return_X_y=True, as_frame=True)
+    >>> y = pd.DataFrame(y)
+    >>> X_train, X_test, y_train, y_test = train_test_split(X, y, random_state=0)
+    >>>
+    >>> reg = XGBoostLSS(n_trials=0, n_estimators=10)
+    >>> reg.fit(X_train, y_train)
+    XGBoostLSS(n_estimators=10, n_trials=0)
+    >>> y_pred_proba = reg.predict_proba(X_test)
+    >>> y_pred_interval = reg.predict_interval(X_test, coverage=0.9)
     """
 
     _tags = {
@@ -104,6 +121,9 @@ class XGBoostLSS(BaseProbaRegressor):
         # StatMixedML, EchoDel for the original xgboostlss package
         "maintainers": ["fkiraly"],
         "python_dependencies": ["xgboostlss"],  # PEP 440 python dependencies specifier,
+        # xgboostlss 0.6.1 caps its dependencies (e.g., pandas<2.3)
+        # at versions that do not support python 3.14 or above
+        "python_version": "<3.14",
         #
         # estimator tags
         # --------------
