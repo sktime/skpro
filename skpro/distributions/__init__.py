@@ -34,6 +34,7 @@ __all__ = [
     "Hurdle",
     "IID",
     "KernelMixture",
+    "Kumaraswamy",
     "InverseGamma",
     "InverseGaussian",
     "Histogram",
@@ -103,6 +104,7 @@ from skpro.distributions.hurdle import Hurdle
 from skpro.distributions.inversegamma import InverseGamma
 from skpro.distributions.inversegaussian import InverseGaussian
 from skpro.distributions.kernel_mixture import KernelMixture
+from skpro.distributions.kumaraswamy import Kumaraswamy
 from skpro.distributions.laplace import Laplace
 from skpro.distributions.left_truncated import LeftTruncated
 from skpro.distributions.levy import Levy
