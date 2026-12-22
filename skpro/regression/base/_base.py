@@ -338,7 +338,7 @@ class BaseProbaRegressor(BaseEstimator):
 
         # we use predict_var to get scale, and predict to get location
         pred_var = self.predict_var(X=X)
-        pred_std = np.sqrt(pred_var)
+        pred_std = np.maximum(np.sqrt(pred_var), 1e-10)
         pred_mean = self.predict(X=X)
 
         from skpro.distributions.normal import Normal
