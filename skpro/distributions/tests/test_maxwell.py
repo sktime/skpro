@@ -121,6 +121,23 @@ def test_maxwell_energy_x_tiny_scale(scale):
     not run_test_module_changed("skpro.distributions"),
     reason="run only if skpro.distributions has been changed",
 )
+@pytest.mark.parametrize("scale", [0.01, 1.7, 100.0])
+def test_maxwell_energy_x_tail_switch(scale):
+    """At the z = 10 tail switch, energy is x - mean on both sides."""
+    dist = Maxwell(scale=scale)
+    mean = 2 * scale * np.sqrt(2 / np.pi)
+
+    # just below the switch the closed form has already saturated,
+    # so there is no jump when the tail branch takes over at z = 10
+    for z in [10 - 1e-6, 10.0, 10 + 1e-6]:
+        x = z * scale
+        assert_allclose(dist.energy(x), x - mean, rtol=1e-12)
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
 def test_maxwell_energy_x_array_and_tag():
     """Array energy sums over columns; energy is tagged exact, not approx."""
     scale = np.array([[1.0, 2.0], [3.0, 0.5]])
