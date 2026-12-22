@@ -23,7 +23,7 @@ def test_gam_normal_distribution():
     y = y.iloc[:200]
     X_train, X_test, y_train, y_test = train_test_split(X, y, random_state=0)
 
-    reg = GAMRegressor(distribution="normal", terms="auto")
+    reg = GAMRegressor(dist="normal", terms="auto")
     reg.fit(X_train, y_train)
     y_pred = reg.predict(X_test)
     y_pred_proba = reg.predict_proba(X_test)
@@ -49,7 +49,7 @@ def test_gam_poisson_distribution():
     y = y.iloc[:200]
     X_train, X_test, y_train, y_test = train_test_split(X, y, random_state=0)
 
-    reg = GAMRegressor(distribution="poisson", link="log", terms="auto")
+    reg = GAMRegressor(dist="poisson", link="log", terms="auto")
     reg.fit(X_train, y_train)
     y_pred = reg.predict(X_test)
     y_pred_proba = reg.predict_proba(X_test)
@@ -75,7 +75,7 @@ def test_gam_gamma_distribution():
     y = y.iloc[:200]
     X_train, X_test, y_train, y_test = train_test_split(X, y, random_state=0)
 
-    reg = GAMRegressor(distribution="gamma", link="log", terms="auto")
+    reg = GAMRegressor(dist="gamma", link="log", terms="auto")
     reg.fit(X_train, y_train)
     y_pred = reg.predict(X_test)
     y_pred_proba = reg.predict_proba(X_test)
@@ -122,7 +122,7 @@ def test_gam_binomial_distribution():
             "ignore", category=RuntimeWarning, message=".*invalid value encountered.*"
         )
 
-        reg = GAMRegressor(distribution="binomial", link="logit", terms="auto")
+        reg = GAMRegressor(dist="binomial", link="logit", terms="auto")
         reg.fit(X_train, y_train)
         y_pred = reg.predict(X_test)
         y_pred_proba = reg.predict_proba(X_test)
@@ -149,7 +149,7 @@ def test_gam_with_custom_terms():
     X_train, X_test, y_train, y_test = train_test_split(X, y, random_state=0)
 
     # Custom terms: spline on first feature
-    reg = GAMRegressor(distribution="normal", terms=s(0), max_iter=50)
+    reg = GAMRegressor(dist="normal", terms=s(0), max_iter=50)
     reg.fit(X_train, y_train)
     y_pred = reg.predict(X_test)
     y_pred_proba = reg.predict_proba(X_test)
@@ -178,7 +178,7 @@ def test_gam_predict_proba_returns_distribution():
     X_train, X_test, y_train, y_test = train_test_split(X, y, random_state=0)
 
     # Test Normal distribution
-    reg_normal = GAMRegressor(distribution="normal")
+    reg_normal = GAMRegressor(dist="normal")
     reg_normal.fit(X_train, y_train)
     y_proba_normal = reg_normal.predict_proba(X_test)
     assert isinstance(y_proba_normal, Normal)
@@ -189,13 +189,13 @@ def test_gam_predict_proba_returns_distribution():
     X_train_pos = X_train
     X_test_pos = X_test
 
-    reg_poisson = GAMRegressor(distribution="poisson", link="log")
+    reg_poisson = GAMRegressor(dist="poisson", link="log")
     reg_poisson.fit(X_train_pos, y_train_pos)
     y_proba_poisson = reg_poisson.predict_proba(X_test_pos)
     assert isinstance(y_proba_poisson, Poisson)
 
     # Test Gamma distribution
-    reg_gamma = GAMRegressor(distribution="gamma", link="log")
+    reg_gamma = GAMRegressor(dist="gamma", link="log")
     reg_gamma.fit(X_train_pos, y_train_pos)
     y_proba_gamma = reg_gamma.predict_proba(X_test_pos)
     assert isinstance(y_proba_gamma, Gamma)

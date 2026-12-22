@@ -216,6 +216,9 @@ class GLMRegressor(BaseProbaRegressor):
         "capability:missing": False,
         "X_inner_mtype": "pd_DataFrame_Table",
         "y_inner_mtype": "pd_DataFrame_Table",
+        # CI and test flags
+        # -----------------
+        "tests:specific": ["skpro.regression.tests.test_glm"],
     }
 
     def _str_to_sm_family(self, dist, link):

@@ -41,7 +41,7 @@ class CyclicBoosting(BaseProbaRegressor):
     form of the Johnson QPD.
 
     The model allows to select unbounded, left semi-bounded, and bounded
-    predictive distribution support, via the ``bound`` parameter.
+    predictive distribution support, via the ``lower`` and ``upper`` parameters.
 
     Parameters
     ----------
@@ -64,9 +64,6 @@ class CyclicBoosting(BaseProbaRegressor):
         as ``[alpha, 0.5, 1-alpha]``.
     mode : str, default='multiplicative'
         the type of quantile regressor. 'multiplicative' or 'additive'
-    bound : str, default='U', one of ``'S'``, ``'B'``, ``'U'``
-        Mode for the predictive distribution support, options are ``S``
-        (semi-bounded), ``B`` (bounded), and ``U`` (unbounded).
     lower : float, default=None
         lower bound of predictive distribution support.
         If ``None`` (default), ``upper`` should also be ``None``, and the
@@ -94,8 +91,6 @@ class CyclicBoosting(BaseProbaRegressor):
         clones of regressor in `estimator` fitted in the ensemble
     quantiles : list, default=[0.2, 0.5, 0.8]
         targets of quantile prediction for j-qpd's param
-    quantile_values: list
-        quantile prediction results
     quantile_est: list
         estimators, each estimator predicts point in the value of quantiles attribute
     qpd: skpro.distributions.J_QPD_S
@@ -131,6 +126,7 @@ class CyclicBoosting(BaseProbaRegressor):
         # -----------------
         "tests:libs": ["skpro.libs.cyclic_boosting"],
         "tests:vm": True,  # requires its own test VM to run
+        "tests:specific": ["skpro.regression.tests.test_cyclic_boosting"],
     }
 
     def __init__(
@@ -176,7 +172,6 @@ class CyclicBoosting(BaseProbaRegressor):
 
         self._dist = self.dist
         self.quantiles = [self.alpha, 0.5, 1 - self.alpha]
-        self.quantile_values = list()
         self.quantile_est = list()
         self.qpd = None
 
@@ -322,17 +317,17 @@ class CyclicBoosting(BaseProbaRegressor):
         y_cols = self._y_cols
 
         # predict quantiles
-        self.quantile_values = list()
+        quantile_values = []
         for est in self.quantile_est:
             yhat = est.predict(X.copy())
-            self.quantile_values.append(yhat)
+            quantile_values.append(yhat)
 
         # Johnson Quantile-Parameterized Distributions
         params = {
             "alpha": self.alpha,
-            "qv_low": self.quantile_values[0].reshape(-1, 1),
-            "qv_median": self.quantile_values[1].reshape(-1, 1),
-            "qv_high": self.quantile_values[2].reshape(-1, 1),
+            "qv_low": quantile_values[0].reshape(-1, 1),
+            "qv_median": quantile_values[1].reshape(-1, 1),
+            "qv_high": quantile_values[2].reshape(-1, 1),
             "lower": self.lower,
             "upper": self.upper,
             "base_dist": self._dist,
@@ -438,7 +433,7 @@ class CyclicBoosting(BaseProbaRegressor):
         )
 
         # predict quantiles
-        self.quantile_values = list()
+        quantile_values = []
         if is_given_proba:
             qpd = self.predict_proba(X.copy())
             pred = np.asarray([np.squeeze(qpd.ppf(q)) for q in quantiles]).T
@@ -447,10 +442,10 @@ class CyclicBoosting(BaseProbaRegressor):
         else:
             for est in self.quantile_est:
                 yhat = est.predict(X.copy())
-                self.quantile_values.append(yhat)
+                quantile_values.append(yhat)
 
             quantiles = pd.DataFrame(
-                np.transpose(self.quantile_values), index=index, columns=columns
+                np.transpose(quantile_values), index=index, columns=columns
             )
 
         return quantiles
