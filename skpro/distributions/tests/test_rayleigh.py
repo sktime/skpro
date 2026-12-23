@@ -12,3 +12,4 @@ def test_rayleigh_pdf_overflow_and_inf():
 
     d_small = Rayleigh(scale=1e-200)
     assert d_small.pdf(1.0) == 0.0
+    assert np.isnan(d.pdf(np.nan))

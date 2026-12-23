@@ -138,7 +138,7 @@ class Rayleigh(BaseDistribution):
         with np.errstate(over="ignore", divide="ignore", invalid="ignore"):
             r = x / scale
             pdf_arr = (r * np.exp(-0.5 * r * r)) / scale
-        pdf_arr = np.where((x > 0) & np.isfinite(x), pdf_arr, 0.0)
+        pdf_arr = np.where(np.isnan(x), np.nan, np.where((x > 0) & np.isfinite(x), pdf_arr, 0.0))
         return pdf_arr
 
     def _log_pdf(self, x):
