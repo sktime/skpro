@@ -56,6 +56,20 @@ class NGBoostSurvival(BaseSurvReg, NGBoostAdapter):
     Returns
     -------
         An NGBSurvival object that can be fit.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> import pandas as pd
+    >>> from skpro.survival.ensemble import NGBoostSurvival
+    >>> rng = np.random.default_rng(42)
+    >>> X = pd.DataFrame({"x0": rng.normal(size=30), "x1": rng.normal(size=30)})
+    >>> y = pd.DataFrame({"time": rng.uniform(1.0, 10.0, size=30)})
+    >>> C = pd.DataFrame({"time": rng.integers(0, 2, size=30)})
+    >>> model = NGBoostSurvival(n_estimators=50, verbose=False)
+    >>> model = model.fit(X, y, C=C)
+    >>> y_pred = model.predict(X.iloc[:5])
+    >>> y_pred_proba = model.predict_proba(X.iloc[:5])
     """
 
     _tags = {
