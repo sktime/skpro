@@ -3,7 +3,7 @@
 
 import numpy as np
 import pandas as pd
-from scipy.special import betaln
+from scipy.special import betaln, xlog1py, xlogy
 
 from skpro.distributions.base import BaseDistribution
 
@@ -153,7 +153,9 @@ class Kumaraswamy(BaseDistribution):
         2D np.ndarray, same shape as ``self``
             variance of the distribution (entry-wise)
         """
-        return self._raw_moment(2) - self._raw_moment(1) ** 2
+        var_arr = self._raw_moment(2) - self._raw_moment(1) ** 2
+        # rounding can give tiny negative values if the variance is close to 0
+        return np.maximum(var_arr, 0.0)
 
     def _pdf(self, x):
         """Probability density function.
@@ -197,8 +199,8 @@ class Kumaraswamy(BaseDistribution):
             lpdf_arr = (
                 np.log(a)
                 + np.log(b)
-                + (a - 1) * np.log(xc)
-                + (b - 1) * np.log1p(-(xc**a))
+                + xlogy(a - 1, xc)  # 0 if a = 1, also at xc = 0
+                + xlog1py(b - 1, -(xc**a))  # 0 if b = 1, also at xc = 1
             )
         return np.where(in_support, lpdf_arr, -np.inf)
 

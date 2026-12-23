@@ -54,3 +54,23 @@ def test_kumaraswamy_support_bounds():
     assert np.isneginf(d.log_pdf(above).values).all()
     assert (d.cdf(below).values == 0).all()
     assert (d.cdf(above).values == 1).all()
+
+
+@pytest.mark.skipif(
+    not run_test_for_class(Kumaraswamy),
+    reason="run test only if softdeps are present and incrementally (if requested)",
+)
+def test_kumaraswamy_log_pdf_at_endpoints():
+    """Log-density is finite at the endpoints where the density is finite."""
+    # density is b at x=0 if a=1, and a at x=1 if b=1
+    np.testing.assert_allclose(Kumaraswamy(a=1.0, b=2.5).log_pdf(0.0), np.log(2.5))
+    np.testing.assert_allclose(Kumaraswamy(a=3.0, b=1.0).log_pdf(1.0), np.log(3.0))
+
+
+@pytest.mark.skipif(
+    not run_test_for_class(Kumaraswamy),
+    reason="run test only if softdeps are present and incrementally (if requested)",
+)
+def test_kumaraswamy_var_non_negative():
+    """Variance is not negative due to rounding if it is close to zero."""
+    assert Kumaraswamy(a=1e8, b=1.0).var() >= 0
