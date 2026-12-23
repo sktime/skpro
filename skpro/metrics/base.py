@@ -268,10 +268,46 @@ class BaseProbaMetric(BaseObject):
                 "Must implement one of _evaluate or _evaluate_by_index"
             )
 
+    def _align_rows_and_cols(self, y_true, y_pred):
+        """Standardize column order and do a quick row-order check/sort."""
+        # Column order alignment for DataFrame y_true
+        if isinstance(y_true, pd.DataFrame) and hasattr(y_pred, "columns"):
+            pred_cols = y_pred.columns
+            if isinstance(pred_cols, pd.MultiIndex):
+                # MultiIndex columns: level 0 holds variable names
+                pred_vars = pred_cols.get_level_values(0).unique()
+                if set(y_true.columns) == set(pred_vars) and list(
+                    y_true.columns
+                ) != list(pred_vars):
+                    y_pred = y_pred.loc[:, y_true.columns]
+            elif set(y_true.columns) == set(pred_cols) and list(
+                y_true.columns
+            ) != list(pred_cols):
+                y_pred = y_pred.loc[:, y_true.columns]
+
+        # Quick row-order check on the first 3 index entries
+        if hasattr(y_true, "index") and hasattr(y_pred, "index"):
+            n_check = min(3, len(y_true), len(y_pred))
+            if n_check > 0 and not y_true.index[:n_check].equals(
+                y_pred.index[:n_check]
+            ):
+                if set(y_true.index) == set(y_pred.index):
+                    y_true = y_true.sort_index()
+                    if hasattr(y_pred, "sort_index"):
+                        y_pred = y_pred.sort_index()
+                    else:
+                        y_pred = y_pred.loc[y_true.index]
+
+        return y_true, y_pred
+
     def _check_consistent_input(self, y_true, y_pred, multioutput):
         check_consistent_length(y_true, y_pred)
 
-        y_true = check_array(y_true, ensure_2d=False)
+        # Normalize y_true to pd.DataFrame for inner _evaluate / _evaluate_by_index
+        if isinstance(y_true, pd.Series):
+            y_true = y_true.to_frame()
+        elif not isinstance(y_true, pd.DataFrame):
+            y_true = pd.DataFrame(y_true)
 
         if not isinstance(y_pred, pd.DataFrame):
             raise ValueError("y_pred should be a dataframe.")
@@ -279,8 +315,8 @@ class BaseProbaMetric(BaseObject):
         if not np.all([is_numeric_dtype(y_pred[c]) for c in y_pred.columns]):
             raise ValueError("Data should be numeric.")
 
-        if y_true.ndim == 1:
-            y_true = y_true.reshape((-1, 1))
+        # Align column order and quick-check/sort row order
+        y_true, y_pred = self._align_rows_and_cols(y_true, y_pred)
 
         n_outputs = y_true.shape[1]
 
@@ -334,6 +370,7 @@ class BaseProbaMetric(BaseObject):
         y_true, y_pred, multioutput = self._check_consistent_input(
             y_true, y_pred, multioutput
         )
+        y_true, y_pred_inner = self._align_rows_and_cols(y_true, y_pred_inner)
 
         return y_true, y_pred_inner, multioutput
 
@@ -518,6 +555,10 @@ class BaseDistrMetric(BaseProbaMetric):
             kwargs_inner = {"C_true": C_true}
         else:
             kwargs_inner = {}
+
+        y_true, y_pred = self._align_rows_and_cols(y_true, y_pred)
+        if "C_true" in kwargs_inner and kwargs_inner["C_true"] is not None:
+            kwargs_inner["C_true"] = kwargs_inner["C_true"].loc[y_true.index]
 
         if multivariate:
             res = self._evaluate_by_index(
