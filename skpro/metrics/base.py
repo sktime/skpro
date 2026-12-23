@@ -213,6 +213,9 @@ class BaseProbaMetric(BaseObject):
                 "for interval metrics."
             )
 
+        # index of the return, passed through from the inputs
+        out_index = _get_out_index(y_true, y_pred_inner)
+
         # pass to inner function
         out = self._evaluate_by_index(y_true_inner, y_pred_inner, **kwargs)
 
@@ -232,6 +235,7 @@ class BaseProbaMetric(BaseObject):
             else:
                 out = _groupby_dot(out, multioutput)
 
+        out = _set_index(out, out_index)
         return out
 
     def _evaluate_by_index(self, y_true, y_pred, **kwargs):
@@ -510,26 +514,44 @@ class BaseDistrMetric(BaseProbaMetric):
         else:
             multivariate = False
 
-        y_true = self._coerce_inner_df(y_true)
+        out_index = _get_out_index(y_true, y_pred)
+        y_true = _label_like_y_pred(self._coerce_inner_df(y_true), y_true, y_pred)
 
         if "C_true" in kwargs:
             C_true = kwargs["C_true"]
-            C_true = self._coerce_inner_df(C_true)
+            C_true = _label_like_y_pred(self._coerce_inner_df(C_true), C_true, y_pred)
             kwargs_inner = {"C_true": C_true}
         else:
             kwargs_inner = {}
+
+        # if rows of y_true are ordered differently from y_pred, evaluate in the
+        # order of y_pred, the order of y_true is restored for the return
+        # rows of C_true correspond to rows of y_true by position
+        reordered = _is_reordered(y_true.index, y_pred.index)
+        if reordered:
+            order = y_true.index.get_indexer(y_pred.index)
+            y_true = y_true.iloc[order]
+            if kwargs_inner.get("C_true") is not None:
+                kwargs_inner["C_true"] = kwargs_inner["C_true"].iloc[order]
 
         if multivariate:
             res = self._evaluate_by_index(
                 y_true=y_true, y_pred=y_pred, multioutput=multioutput, **kwargs_inner
             )
             res.columns = ["score"]
-            return res
         else:
             res_by_col = []
-            for col in y_pred.columns:
-                y_pred_col = y_pred.loc[:, [col]]
-                y_true_col = y_true.loc[:, [col]]
+            # y_pred columns are selected by position, since label based
+            # selection via loc is ambiguous for distributions with row pd.MultiIndex.
+            # y_true columns are matched to y_pred columns by label if possible,
+            # otherwise (e.g., y_true passed as np.ndarray) by position.
+            match_by_label = _cols_match_by_label(y_true, y_pred)
+            for i, col in enumerate(y_pred.columns):
+                y_pred_col = y_pred.iloc[:, [i]]
+                if match_by_label:
+                    y_true_col = y_true.loc[:, [col]]
+                else:
+                    y_true_col = y_true.iloc[:, [i]]
                 res_for_col = self._evaluate_by_index(
                     y_true=y_true_col,
                     y_pred=y_pred_col,
@@ -540,7 +562,71 @@ class BaseDistrMetric(BaseProbaMetric):
                 res_by_col += [res_for_col]
             res = pd.concat(res_by_col, axis=1)
 
-        return res
+        if reordered:
+            return _set_index(res, y_pred.index).reindex(out_index)
+        return _set_index(res, out_index)
+
+
+def _label_like_y_pred(obj_inner, obj, y_pred):
+    """Give an unlabelled target the row and column labels of y_pred.
+
+    If ``obj`` was not passed as a pandas object (e.g., np.ndarray), its
+    coerced version ``obj_inner`` only has default integer labels. The
+    distribution methods align on labels, so these would be matched to the
+    wrong rows of ``y_pred``. Here, they are replaced by the labels of
+    ``y_pred``, if the shapes agree.
+    """
+    if obj_inner is None or isinstance(obj, (pd.Series, pd.DataFrame)):
+        return obj_inner
+    if obj_inner.shape != y_pred.shape:
+        return obj_inner
+    obj_inner = obj_inner.copy()
+    obj_inner.index = y_pred.index
+    obj_inner.columns = y_pred.columns
+    return obj_inner
+
+
+def _is_reordered(left, right):
+    """Check whether two indices have the same unique labels in different order."""
+    if not left.is_unique or not right.is_unique or len(left) != len(right):
+        return False
+    return not left.equals(right) and left.isin(right).all()
+
+
+def _cols_match_by_label(y_true, y_pred):
+    """Check whether columns of y_true can be matched to y_pred columns by label.
+
+    True if column labels of both are unique and the same as sets,
+    in which case targets are matched by label, independent of column order.
+    """
+    true_cols = y_true.columns
+    pred_cols = pd.Index(y_pred.columns)
+    if not true_cols.is_unique or not pred_cols.is_unique:
+        return False
+    return len(true_cols) == len(pred_cols) and set(true_cols) == set(pred_cols)
+
+
+def _get_out_index(y_true, y_pred):
+    """Get the row index to use for the return of evaluate_by_index.
+
+    The index of ``y_true`` is used if it is a pandas object,
+    otherwise the index of ``y_pred``, if it has one, otherwise None.
+    This passes through any index, including a ``pd.MultiIndex``.
+    """
+    if isinstance(y_true, (pd.Series, pd.DataFrame)):
+        return y_true.index
+    return getattr(y_pred, "index", None)
+
+
+def _set_index(out, index):
+    """Set row index of out to index, if out is pandas and lengths match."""
+    if index is None or not isinstance(out, (pd.Series, pd.DataFrame)):
+        return out
+    if len(out) != len(index):
+        return out
+    out = out.copy()
+    out.index = index
+    return out
 
 
 def _groupby_dot(df, weights):
