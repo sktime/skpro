@@ -35,7 +35,9 @@ Continuous support - full reals
     :toctree: auto_generated/
     :template: class.rst
 
+    Arcsine
     Cauchy
+    GeneralizedExtremeValue
     Gumbel
     Laplace
     Logistic
@@ -80,6 +82,7 @@ Continuous support - non-negative reals
     InverseGamma
     InverseGaussian
     LogLaplace
+    Maxwell
     Pareto
     Rayleigh
     TruncatedPareto

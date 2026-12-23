@@ -52,6 +52,30 @@ class CoxPH(BaseSurvReg):
     ----------
     results_: statsmodels PHRegResults instance
         results of the fitted model
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> import pandas as pd
+    >>> from skpro.survival.coxph import CoxPH
+    >>> rng = np.random.default_rng(42)
+    >>> n_samples = 60
+    >>> X = pd.DataFrame({
+    ...     "x1": rng.normal(0.0, 1.0, size=n_samples),
+    ...     "x2": rng.normal(0.0, 1.0, size=n_samples),
+    ... })
+    >>> hazard_scale = 0.1 * np.exp(0.4 * X["x1"] - 0.25 * X["x2"])
+    >>> event_time = rng.exponential(1.0 / hazard_scale)
+    >>> censor_time = 6.0
+    >>> y = pd.DataFrame({"duration": np.minimum(event_time, censor_time)})
+    >>> C = pd.DataFrame({"duration": (event_time > censor_time).astype(int)})
+    >>> model = CoxPH(method="lpl", ties="breslow")
+    >>> model.fit(X, y, C=C)
+    CoxPH()
+    >>> len(model.results_.params) == X.shape[1]
+    True
+    >>> y_pred = model.predict(X.iloc[:5])
+    >>> y_pred_proba = model.predict_proba(X.iloc[:5])
     """
 
     _tags = {
@@ -60,7 +84,6 @@ class CoxPH(BaseSurvReg):
         "python_dependencies": ["statsmodels"],
         # CI and test flags
         # -----------------
-        "tests:skip_by_name": ["test_class_has_doctest_example"],
     }
 
     def __init__(
