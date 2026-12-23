@@ -5,6 +5,7 @@
 
 __all__ = [
     "Alpha",
+    "Arcsine",
     "Beta",
     "Binomial",
     "BurrIII",
@@ -20,6 +21,7 @@ __all__ = [
     "Fisk",
     "Gamma",
     "Gumbel",
+    "GeneralizedExtremeValue",
     "GeneralizedPareto",
     "Geometric",
     "Gompertz",
@@ -42,6 +44,7 @@ __all__ = [
     "LogGamma",
     "LogLaplace",
     "LogNormal",
+    "Maxwell",
     "MeanScale",
     "Mixture",
     "NegativeBinomial",
@@ -69,6 +72,7 @@ __all__ = [
 ]
 
 from skpro.distributions.alpha import Alpha
+from skpro.distributions.arcsine import Arcsine
 from skpro.distributions.beta import Beta
 from skpro.distributions.binomial import Binomial
 from skpro.distributions.burr_iii import BurrIII
@@ -84,6 +88,7 @@ from skpro.distributions.f_dist import FDist
 from skpro.distributions.fatigue_life import FatigueLife
 from skpro.distributions.fisk import Fisk
 from skpro.distributions.gamma import Gamma
+from skpro.distributions.gen_extreme import GeneralizedExtremeValue
 from skpro.distributions.gen_pareto import GeneralizedPareto
 from skpro.distributions.geometric import Geometric
 from skpro.distributions.gompertz import Gompertz
@@ -105,6 +110,7 @@ from skpro.distributions.loggamma import LogGamma
 from skpro.distributions.logistic import Logistic
 from skpro.distributions.loglaplace import LogLaplace
 from skpro.distributions.lognormal import LogNormal
+from skpro.distributions.maxwell import Maxwell
 from skpro.distributions.meanscale import MeanScale
 from skpro.distributions.mixture import Mixture
 from skpro.distributions.negative_binomial import NegativeBinomial

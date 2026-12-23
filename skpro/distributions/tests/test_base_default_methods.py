@@ -199,6 +199,38 @@ def test_base_default_minimal_cdf():
     not run_test_module_changed("skpro.distributions"),
     reason="run only if skpro.distributions has been changed",
 )
+def test_ppf_fallback_out_of_range_probabilities():
+    """The generic ppf fallback returns NaN for invalid probabilities."""
+    from skpro.distributions.mixture import Mixture
+    from skpro.distributions.normal import Normal
+
+    scalar = Mixture(
+        distributions=[
+            ("n1", Normal(mu=0, sigma=1)),
+            ("n2", Normal(mu=1, sigma=1)),
+        ]
+    )
+    array = Mixture(
+        distributions=[
+            ("n1", Normal(mu=[[0, 1]], sigma=1)),
+            ("n2", Normal(mu=[[1, 2]], sigma=1)),
+        ]
+    )
+
+    for probability in (-0.1, 1.1):
+        assert np.isnan(scalar.ppf(probability))
+        ppf = array.ppf(np.full(array.shape, probability))
+        assert np.isnan(ppf.to_numpy()).all()
+
+    mixed_ppf = array.ppf(np.array([[-0.1, 0.5]]))
+    assert np.isnan(mixed_ppf.iloc[0, 0])
+    assert np.isfinite(mixed_ppf.iloc[0, 1])
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
 def test_head_negative_n():
     """Test that head(-k) returns all rows except last k."""
     import pandas as pd
@@ -215,3 +247,24 @@ def test_head_negative_n():
     result = d.head(-2)
 
     assert len(result) == max(len(d) - 2, 0)
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+@pytest.mark.parametrize("n", [-1, -3, -4, -10])
+def test_tail_negative_n(n):
+    """Test that tail(-k) returns all rows except the first k, as in pandas."""
+    from skpro.distributions.normal import Normal
+
+    idx = pd.Index(["a", "b", "c", "d"])
+    mu = np.array([[0, 1], [2, 3], [4, 5], [6, 7]])
+
+    d = Normal(mu=mu, sigma=1, index=idx, columns=["u", "v"])
+    expected_index = pd.DataFrame(mu, index=idx).tail(n).index
+
+    result = d.tail(n)
+
+    assert result.shape == (len(expected_index), 2)
+    assert (result.index == expected_index).all()
