@@ -133,9 +133,12 @@ class Rayleigh(BaseDistribution):
         """Probability density function."""
         scale = self._bc_params["scale"]
 
-        # PDF formula: (x / sigma^2) * exp(-x^2 / 2sigma^2) for x >= 0
-        pdf_arr = (x / scale**2) * np.exp(-0.5 * (x / scale) ** 2)
-        pdf_arr = pdf_arr * (x >= 0)
+        # Compute via standardized r = x / scale to avoid scale**2 underflow
+        # and inf * 0 = nan at x = inf or very small scale.
+        with np.errstate(over="ignore", divide="ignore", invalid="ignore"):
+            r = x / scale
+            pdf_arr = (r * np.exp(-0.5 * r * r)) / scale
+        pdf_arr = np.where((x > 0) & np.isfinite(x), pdf_arr, 0.0)
         return pdf_arr
 
     def _log_pdf(self, x):
