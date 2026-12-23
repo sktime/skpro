@@ -524,12 +524,21 @@ class BaseDistrMetric(BaseProbaMetric):
         else:
             kwargs_inner = {}
 
+        # if rows of y_true are ordered differently from y_pred, evaluate in the
+        # order of y_pred, the order of y_true is restored for the return
+        # rows of C_true correspond to rows of y_true by position
+        reordered = _is_reordered(y_true.index, y_pred.index)
+        if reordered:
+            order = y_true.index.get_indexer(y_pred.index)
+            y_true = y_true.iloc[order]
+            if kwargs_inner.get("C_true") is not None:
+                kwargs_inner["C_true"] = kwargs_inner["C_true"].iloc[order]
+
         if multivariate:
             res = self._evaluate_by_index(
                 y_true=y_true, y_pred=y_pred, multioutput=multioutput, **kwargs_inner
             )
             res.columns = ["score"]
-            return _set_index(res, out_index)
         else:
             res_by_col = []
             # y_pred columns are selected by position, since label based
@@ -553,6 +562,8 @@ class BaseDistrMetric(BaseProbaMetric):
                 res_by_col += [res_for_col]
             res = pd.concat(res_by_col, axis=1)
 
+        if reordered:
+            return _set_index(res, y_pred.index).reindex(out_index)
         return _set_index(res, out_index)
 
 
@@ -573,6 +584,13 @@ def _label_like_y_pred(obj_inner, obj, y_pred):
     obj_inner.index = y_pred.index
     obj_inner.columns = y_pred.columns
     return obj_inner
+
+
+def _is_reordered(left, right):
+    """Check whether two indices have the same unique labels in different order."""
+    if not left.is_unique or not right.is_unique or len(left) != len(right):
+        return False
+    return not left.equals(right) and left.isin(right).all()
 
 
 def _cols_match_by_label(y_true, y_pred):

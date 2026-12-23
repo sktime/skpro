@@ -181,3 +181,45 @@ def test_evaluate_by_index_numpy_y_true_same_values(metric_cls, index_type):
         np.testing.assert_allclose(
             np.asarray(res_df, dtype=float), np.asarray(res_np, dtype=float)
         )
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.metrics"),
+    reason="Test only if skpro.metrics has been changed",
+)
+@pytest.mark.parametrize("c_type", [None, "pandas", "numpy"])
+@pytest.mark.parametrize("index_type", ["multiindex", "int"])
+@pytest.mark.parametrize("metric_cls", DISTR_METRICS, ids=DISTR_METRIC_NAMES)
+def test_evaluate_by_index_reordered_rows(metric_cls, index_type, c_type):
+    """Test that scores stay with their row label if y_true rows are reordered."""
+    index = _make_index(index_type)
+    columns = pd.Index(["x"])
+    mu = np.array([3.0, 1.0, 2.0, 0.0, 5.0, 4.0]).reshape(-1, 1)
+    y_pred = Normal(mu=mu, sigma=1.0, index=index, columns=columns)
+    # different residual in each row, so that mislabelled rows are detected
+    y_true = pd.DataFrame(np.arange(6.0), index=index, columns=columns)
+    order = [3, 0, 5, 1, 4, 2]
+
+    kwargs, kwargs_reordered = {}, {}
+    if c_type is not None:
+        C_true = pd.DataFrame([0, 1, 0, 0, 1, 0], index=index, columns=columns)
+        C_reordered = C_true.iloc[order]
+        if c_type == "numpy":
+            C_true, C_reordered = C_true.values, C_reordered.values
+        kwargs = {"C_true": C_true}
+        kwargs_reordered = {"C_true": C_reordered}
+
+    for metric in _instances(metric_cls):
+        np.random.seed(42)
+        res = metric.evaluate_by_index(y_true, y_pred, **kwargs)
+        np.random.seed(42)
+        res_reordered = metric.evaluate_by_index(
+            y_true.iloc[order], y_pred, **kwargs_reordered
+        )
+
+        assert res_reordered.index.equals(index[order])
+        np.testing.assert_allclose(
+            np.asarray(res_reordered, dtype=float),
+            np.asarray(res, dtype=float)[order],
+            atol=0.15,
+        )
