@@ -172,13 +172,13 @@ class Weibull(BaseDistribution):
         scale = self._bc_params["scale"]
 
         # x < 0 is outside the support, and a fractional power of it is nan
-        x_nonneg = np.where(x >= 0, x, 0.0)
+        x_nonneg = np.where(x < 0, 0.0, x)
         pdf_arr = (
             (k / scale)
             * (x_nonneg / scale) ** (k - 1)
             * np.exp(-((x_nonneg / scale) ** k))
         )
-        return np.where(x >= 0, pdf_arr, 0.0)
+        return np.where(x < 0, 0.0, pdf_arr)
 
     def _log_pdf(self, x):
         """Logarithmic probability density function.
@@ -196,7 +196,7 @@ class Weibull(BaseDistribution):
         k = self._bc_params["k"]
         scale = self._bc_params["scale"]
 
-        x_pos = np.where(x > 0, x, scale)
+        x_pos = np.where(x <= 0, scale, x)
         lpdf_arr = (
             np.log(k / scale) + (k - 1) * np.log(x_pos / scale) - (x_pos / scale) ** k
         )
@@ -205,7 +205,7 @@ class Weibull(BaseDistribution):
             k > 1, -np.inf, np.where(k == 1, np.log(k / scale), np.inf)
         )
         lpdf_arr = np.where(x == 0, lpdf_zero, lpdf_arr)
-        return np.where(x >= 0, lpdf_arr, -np.inf)
+        return np.where(x < 0, -np.inf, lpdf_arr)
 
     def _cdf(self, x):
         """Cumulative distribution function.
@@ -223,9 +223,9 @@ class Weibull(BaseDistribution):
         k = self._bc_params["k"]
         scale = self._bc_params["scale"]
 
-        x_nonneg = np.where(x >= 0, x, 0.0)
+        x_nonneg = np.where(x < 0, 0.0, x)
         cdf_arr = 1 - np.exp(-((x_nonneg / scale) ** k))
-        return np.where(x >= 0, cdf_arr, 0.0)
+        return np.where(x < 0, 0.0, cdf_arr)
 
     def _ppf(self, p):
         """Quantile function = percent point function = inverse cdf.

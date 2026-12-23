@@ -9,7 +9,7 @@ from scipy import stats
 from skpro.distributions import Histogram, LogNormal, Weibull
 from skpro.tests.test_switch import run_test_module_changed
 
-X_GRID = [-3.0, -1.0, -0.5, 0.0, 0.5, 2.0]
+X_GRID = [-3.0, -1.0, -0.5, 0.0, 0.5, 2.0, np.nan]
 
 
 def _check_against_scipy(d, ref, x):

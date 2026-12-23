@@ -179,11 +179,11 @@ class LogNormal(BaseDistribution):
         mu = self._bc_params["mu"]
         sigma = self._bc_params["sigma"]
 
-        in_support = x > 0
-        x_pos = np.where(in_support, x, 1.0)
+        outside = x <= 0
+        x_pos = np.where(outside, 1.0, x)
         pdf_arr = np.exp(-0.5 * ((np.log(x_pos) - mu) / sigma) ** 2)
         pdf_arr = pdf_arr / (x_pos * sigma * np.sqrt(2 * np.pi))
-        return np.where(in_support, pdf_arr, 0.0)
+        return np.where(outside, 0.0, pdf_arr)
 
     def _log_pdf(self, x):
         """Logarithmic probability density function.
@@ -201,11 +201,11 @@ class LogNormal(BaseDistribution):
         mu = self._bc_params["mu"]
         sigma = self._bc_params["sigma"]
 
-        in_support = x > 0
-        x_pos = np.where(in_support, x, 1.0)
+        outside = x <= 0
+        x_pos = np.where(outside, 1.0, x)
         lpdf_arr = -0.5 * ((np.log(x_pos) - mu) / sigma) ** 2
         lpdf_arr = lpdf_arr - np.log(x_pos * sigma * np.sqrt(2 * np.pi))
-        return np.where(in_support, lpdf_arr, -np.inf)
+        return np.where(outside, -np.inf, lpdf_arr)
 
     def _cdf(self, x):
         """Cumulative distribution function.
@@ -223,10 +223,10 @@ class LogNormal(BaseDistribution):
         mu = self._bc_params["mu"]
         sigma = self._bc_params["sigma"]
 
-        in_support = x > 0
-        x_pos = np.where(in_support, x, 1.0)
+        outside = x <= 0
+        x_pos = np.where(outside, 1.0, x)
         cdf_arr = 0.5 + 0.5 * erf((np.log(x_pos) - mu) / (sigma * np.sqrt(2)))
-        cdf_arr = np.where(in_support, cdf_arr, 0.0)
+        cdf_arr = np.where(outside, 0.0, cdf_arr)
         return cdf_arr
 
     def _ppf(self, p):
