@@ -138,6 +138,8 @@ class IID(BaseDistribution):
         or has a single entry, which is then returned as a scalar distribution.
         """
         distr = self.distribution
+        if isinstance(distr, IID):
+            return distr._entry_distribution()
         if distr.ndim > 0:
             distr = distr.iat[0, 0]
         return distr

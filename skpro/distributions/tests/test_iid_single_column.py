@@ -36,6 +36,25 @@ def test_iid_of_single_entry_distribution():
     not run_test_for_class(IID),
     reason="run test only if softdeps are present and incrementally (if requested)",
 )
+@pytest.mark.parametrize("mu", [1.0, [[1.0]]])
+def test_iid_of_iid(mu):
+    """A nested IID broadcasts the entry of the innermost distribution."""
+    inner = IID(Normal(mu=mu, sigma=2.0), index=[0], columns=["c"])
+    iid = IID(inner, index=INDEX, columns=COLUMNS)
+    expected = Normal(mu=1.0, sigma=2.0, index=INDEX, columns=COLUMNS)
+
+    for method in ["pdf", "log_pdf", "cdf"]:
+        pd.testing.assert_frame_equal(
+            getattr(iid, method)(X), getattr(expected, method)(X)
+        )
+    pd.testing.assert_frame_equal(iid.ppf(P), expected.ppf(P))
+    assert iid.sample().shape == (3, 2)
+
+
+@pytest.mark.skipif(
+    not run_test_for_class(IID),
+    reason="run test only if softdeps are present and incrementally (if requested)",
+)
 def test_iid_of_single_entry_distribution_sample():
     """Sampling broadcasts a 1 x 1 distribution without ``_ppf`` to all entries."""
     from skpro.distributions import Mixture
