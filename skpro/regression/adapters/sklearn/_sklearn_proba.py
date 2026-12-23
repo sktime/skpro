@@ -65,7 +65,7 @@ class SklearnProbaReg(BaseProbaRegressor):
         obj : object
             Coerced object
         """
-        obj = prep_skl_df(obj)
+        obj = prep_skl_df(obj, copy_df=True)
         if self.inner_type == "np.ndarray":
             obj = obj.to_numpy()
         return obj

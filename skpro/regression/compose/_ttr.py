@@ -9,7 +9,6 @@ from sklearn import clone
 
 from skpro.distributions.trafo import TransformedDistribution
 from skpro.regression.base import BaseProbaRegressor
-from skpro.utils.sklearn import prep_skl_df
 
 
 class TransformedTargetRegressor(BaseProbaRegressor):
@@ -117,9 +116,6 @@ class TransformedTargetRegressor(BaseProbaRegressor):
         -------
         self : reference to self
         """
-        # coerce X to pandas DataFrame with string column names
-        X = prep_skl_df(X, copy_df=True)
-
         # transform y
         if self.transformer_ is not None:
             t = self.transformer_
