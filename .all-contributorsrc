@@ -351,6 +351,57 @@
         "maintenance",
         "security"
       ]
+    },
+    {
+      "login": "stackSentinel-32",
+      "name": "Piyush Madheshiya",
+      "avatar_url": "https://github.com/stackSentinel-32.png",
+      "profile": "https://github.com/stackSentinel-32",
+      "contributions": [
+        "code",
+        "doc"
+      ]
+    },
+    {
+      "login": "pratham-vd",
+      "name": "Pratham V Doyizode",
+      "avatar_url": "https://avatars.githubusercontent.com/u/121844912?v=4",
+      "profile": "https://github.com/pratham-vd",
+      "contributions": [
+        "bug",
+        "code",
+        "doc",
+        "maintenance"
+      ]
+    },
+    {
+      "login": "PraptiPatra",
+      "name": "Prapti Patra",
+      "avatar_url": "https://avatars.githubusercontent.com/u/208524989?v=4",
+      "profile": "https://github.com/PraptiPatra",
+      "contributions": [
+        "bug",
+        "code"
+      ]
+    },
+    {
+      "login": "ShreyanshuGhosh",
+      "name": "Shreyanshu Ghosh",
+      "avatar_url": "https://avatars.githubusercontent.com/u/86399626?v=4",
+      "profile": "https://github.com/ShreyanshuGhosh",
+      "contributions": [
+        "bug",
+        "code"
+      ]
+    },
+    {
+      "login": "khushiYadav-01",
+      "name": "Khushi Yadav",
+      "avatar_url": "https://avatars.githubusercontent.com/u/248807215?v=4",
+      "profile": "https://github.com/khushiYadav-01",
+      "contributions": [
+        "code"
+      ]
     }
   ]
 }

@@ -274,7 +274,7 @@ class BaseDistribution(BaseObject):
             raise TypeError(f"tail: n must be an integer, got {type(n).__name__}")
         N = len(self)
         if n < 0:
-            start = n
+            start = -n
         else:
             start = N - n
         start = max(0, start)
