@@ -81,6 +81,7 @@ Continuous support - non-negative reals
     HalfNormal
     InverseGamma
     InverseGaussian
+    Kumaraswamy
     LogLaplace
     Maxwell
     Pareto
