@@ -218,11 +218,6 @@ class HistBinnedProbaRegressor(BaseProbaRegressor):
 
         y_pred_proba = np.array(classes_proba_)
 
-        if len(X) == 1:
-            bin_mass = y_pred_proba[0]
-            pred_proba = Histogram(bins=bins, bin_mass=bin_mass)
-            return pred_proba
-
         # converting it to a 2D shape
         bin_mass = np.array([y_pred_proba])
         # Reshape and swap axes to get the desired structure

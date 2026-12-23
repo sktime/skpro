@@ -2,6 +2,7 @@
 
 import copy
 
+import numpy as np
 import pandas as pd
 import pytest
 from skbase.testing import QuickTester
@@ -253,3 +254,42 @@ class TestAllRegressors(PackageConfig, BaseFixtureGenerator, QuickTester):
                 f"Parameter '{key}' was mutated by predict_proba: "
                 f"before={before_val}, after={after_val}"
             )
+
+    def test_predict_row_invariance(self, object_instance):
+        """Test that the prediction for a row does not depend on the other rows.
+
+        Predictions for a single row, and for rows in reversed order,
+        must agree with the predictions for the same rows in the full data.
+        """
+        from sklearn.datasets import load_diabetes
+
+        X, y = load_diabetes(return_X_y=True, as_frame=True)
+        X_train, y_train = X.iloc[:50], pd.DataFrame(y.iloc[:50])
+        X_test, y_test = X.iloc[50:56], pd.DataFrame(y.iloc[50:56])
+
+        regressor = object_instance
+        regressor.fit(X_train, y_train)
+
+        def _predict_all(rows):
+            X_rows, y_rows = X_test.iloc[rows], y_test.iloc[rows]
+            y_pred_proba = regressor.predict_proba(X_rows)
+            assert y_pred_proba.shape == y_rows.shape
+            return {
+                "predict": regressor.predict(X_rows),
+                "predict_var": regressor.predict_var(X_rows),
+                "predict_quantiles": regressor.predict_quantiles(X_rows, alpha=0.3),
+                "predict_proba, cdf": y_pred_proba.cdf(y_rows),
+            }
+
+        res_full = _predict_all([0, 1, 2, 3, 4, 5])
+
+        for rows in [[3], [5, 4, 3, 2, 1, 0]]:
+            res_rows = _predict_all(rows)
+            for method, res in res_rows.items():
+                np.testing.assert_allclose(
+                    res.to_numpy(dtype=float),
+                    res_full[method].iloc[rows].to_numpy(dtype=float),
+                    rtol=1e-3,
+                    atol=1e-6,
+                    err_msg=f"{method} depends on other rows, rows={rows}",
+                )
