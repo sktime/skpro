@@ -5,7 +5,7 @@ __author__ = ["amaydixit11"]
 
 import numpy as np
 import pandas as pd
-from scipy.special import erf
+from scipy.special import erf, logsumexp
 
 from skpro.distributions.base import BaseDistribution
 
@@ -306,6 +306,21 @@ class KernelMixture(BaseDistribution):
         else:
             raise ValueError(f"Unsupported kernel '{self.kernel}'.")
 
+    def _kernel_log_pdf(self, u):
+        """Evaluate logarithm of kernel pdf, vectorized."""
+        if self._kernel_mode == "distribution":
+            # the default _log_pdf does not accept arrays if the kernel is scalar
+            if self.kernel._has_implementation_of("_log_pdf"):
+                u_arr = np.asarray(u, dtype=float)
+                log_pdf = self.kernel._log_pdf(u_arr)
+                return np.asarray(log_pdf, dtype=float).reshape(u_arr.shape)
+        elif self.kernel == "gaussian":
+            return -0.5 * u**2 - 0.5 * np.log(2 * np.pi)
+
+        # log pdf is -inf where the kernel is 0, e.g., outside of a bounded support
+        with np.errstate(divide="ignore"):
+            return np.log(self._kernel_pdf(u))
+
     def _kernel_cdf(self, u):
         """Evaluate kernel cdf, vectorized."""
         if self._kernel_mode == "distribution":
@@ -448,12 +463,25 @@ class KernelMixture(BaseDistribution):
 
     def _log_pdf(self, x):
         """Logarithmic probability density function."""
-        pdf_val = self._pdf(x)
-        if np.isscalar(pdf_val):
-            pdf_val = max(pdf_val, 1e-300)
+        h = self._h
+        support = self._support
+        weights = self._weights
+
+        # sum in log space, as the pdf underflows to 0 far from the support points
+        if self.ndim == 0:
+            u = (float(x) - support) / h
+            return logsumexp(self._kernel_log_pdf(u), b=weights) - np.log(h)
+
+        x_flat = x.ravel()
+        u = (x_flat[:, None] - support[None, :]) / h
+        log_K = self._kernel_log_pdf(u)
+
+        if self._weights_2d:
+            w_exp = np.repeat(weights, self.shape[1], axis=0)
         else:
-            pdf_val = np.clip(pdf_val, 1e-300, None)
-        return np.log(pdf_val)
+            w_exp = weights[None, :]
+        lpdf_flat = logsumexp(log_K, b=w_exp, axis=1) - np.log(h)
+        return lpdf_flat.reshape(x.shape)
 
     def _cdf(self, x):
         """Cumulative distribution function."""
