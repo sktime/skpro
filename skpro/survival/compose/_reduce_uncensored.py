@@ -94,10 +94,11 @@ class FitUncensored(_DelegatedProbaRegressor):
             self.estimator_.fit(X, y)
             return self
 
-        uncensored_index = C.index[C.iloc[:, 0] == 0].tolist()
+        # select by position, index labels can be repeated
+        uncensored = (C.iloc[:, 0] == 0).to_numpy()
 
-        X_uncensored = X.loc[uncensored_index, :]
-        y_uncensored = y.loc[uncensored_index, :]
+        X_uncensored = X.loc[uncensored]
+        y_uncensored = y.loc[uncensored]
 
         self.estimator_ = self.estimator.clone()
         self.estimator_.fit(X_uncensored, y_uncensored)
