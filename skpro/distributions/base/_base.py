@@ -417,7 +417,10 @@ class BaseDistribution(BaseObject):
         """
         if val is None:
             return None
-        arr = np.array(val)
+        # asarray first, copy only the subset below: cached broadcast
+        # params are views over the full grid, and copying before
+        # slicing makes single-cell access cost O(grid), not O(subset)
+        arr = np.asarray(val)
         # if len(arr.shape) == 0:
         # do nothing with arr
         if len(arr.shape) == 2 and rowidx is not None:
@@ -428,6 +431,8 @@ class BaseDistribution(BaseObject):
             arr = arr[:, colidx]
         if np.issubdtype(arr.dtype, np.integer):
             arr = arr.astype("float")
+        else:
+            arr = np.array(arr)
         if coerce_scalar:
             arr = arr[(0,) * len(arr.shape)]
         return arr
