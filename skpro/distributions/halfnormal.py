@@ -1,6 +1,7 @@
 # copyright: skpro developers, BSD-3-Clause License (see LICENSE file)
 """Half-Normal probability distribution."""
 
+import numpy as np
 import pandas as pd
 from scipy.stats import halfnorm, rv_continuous
 
@@ -47,7 +48,7 @@ class HalfNormal(_ScipyAdapter):
         # estimator tags
         # --------------
         "capabilities:approx": ["pdfnorm"],
-        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf"],
+        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf", "energy"],
         "distr:measuretype": "continuous",
         "distr:paramtype": "parametric",
         "broadcast_init": "on",
@@ -64,6 +65,39 @@ class HalfNormal(_ScipyAdapter):
     def _get_scipy_param(self):
         sigma = self._bc_params["sigma"]
         return [], {"scale": sigma}
+
+    def _energy_self(self):
+        r"""Energy of self, w.r.t. self.
+
+        For HalfNormal(sigma),
+        :math:`\mathbb{E}[|X - Y|] = \frac{2(2 - \sqrt{2})}{\sqrt{\pi}} \sigma`.
+        """
+        sigma = np.asarray(self._bc_params["sigma"], dtype=float)
+        energy_arr = (2.0 * (2.0 - np.sqrt(2.0)) / np.sqrt(np.pi)) * sigma
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
+
+    def _energy_x(self, x):
+        r"""Energy of self, w.r.t. a constant frame x.
+
+        For standardized :math:`Z \sim \mathrm{HalfNormal}(1)` and :math:`z = x / \sigma`:
+        - if :math:`z \le 0`: :math:`\sqrt{2/\pi} - z`
+        - if :math:`z > 0`:
+          :math:`z(2 F_Z(z) - 1) + \sqrt{2/\pi}(2 e^{-z^2/2} - 1)`
+        """
+        sigma = np.asarray(self._bc_params["sigma"], dtype=float)
+        z = x / sigma
+        zp = np.maximum(z, 0.0)
+        c = np.sqrt(2.0 / np.pi)
+        pos = zp * (2.0 * halfnorm.cdf(zp) - 1.0) + c * (
+            2.0 * np.exp(-0.5 * zp**2) - 1.0
+        )
+        std_energy = np.where(z <= 0.0, c - z, pos)
+        energy_arr = sigma * std_energy
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):
