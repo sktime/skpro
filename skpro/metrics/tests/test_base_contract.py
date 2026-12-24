@@ -30,7 +30,7 @@ def _make_quantile_inputs(index=None):
     return y_true, y_pred
 
 
-def test_y_true_normalized_to_dataframe_in_proba_metric():
+def test_y_true_normalized_to_dataframe_in_proba_metric(monkeypatch):
     """Passing y_true as Series or ndarray should match DataFrame input."""
     y_true_df = pd.DataFrame({"a": [1.0, 2.0, 3.0, 4.0]})
     y_true_series = y_true_df["a"]
@@ -40,10 +40,20 @@ def test_y_true_normalized_to_dataframe_in_proba_metric():
     y_pred = pd.DataFrame([[1.5], [2.5], [2.5], [4.5]], columns=cols)
 
     metric = PinballLoss(alpha=0.5)
+    seen_types = []
+    orig_eval = metric._evaluate_by_index
+
+    def spy_eval(y_true, y_pred, **kwargs):
+        seen_types.append(type(y_true))
+        return orig_eval(y_true, y_pred, **kwargs)
+
+    monkeypatch.setattr(metric, "_evaluate_by_index", spy_eval)
+
     res_df = metric.evaluate(y_true_df, y_pred)
     res_series = metric.evaluate(y_true_series, y_pred)
     res_arr = metric.evaluate(y_true_arr, y_pred)
 
+    assert seen_types == [pd.DataFrame, pd.DataFrame, pd.DataFrame]
     _assert_close(res_df, res_series)
     _assert_close(res_df, res_arr)
 
