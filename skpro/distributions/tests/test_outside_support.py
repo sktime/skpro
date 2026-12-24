@@ -48,6 +48,20 @@ def test_weibull_matches_scipy(k, x):
     not run_test_module_changed("skpro.distributions"),
     reason="run only if skpro.distributions has been changed",
 )
+@pytest.mark.parametrize("method", ["pdf", "log_pdf", "cdf"])
+@pytest.mark.parametrize(
+    "d", [LogNormal(mu=0.0, sigma=1.0), Weibull(scale=2.0, k=0.5), Weibull(2.0, k=1.5)]
+)
+def test_no_floating_point_error_outside_support(d, method):
+    """Values below the support are not used in the calculation."""
+    with np.errstate(all="raise"):
+        assert getattr(d, method)(-1.0) == (-np.inf if method == "log_pdf" else 0)
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
 def test_outside_support_array():
     """Values outside the support are handled elementwise on 2D distributions."""
     x = np.array([[-1.0, 0.0], [1.0, -2.0]])

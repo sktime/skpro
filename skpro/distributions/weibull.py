@@ -171,12 +171,13 @@ class Weibull(BaseDistribution):
         k = self._bc_params["k"]
         scale = self._bc_params["scale"]
 
-        # x < 0 is outside the support, and a fractional power of it is nan
-        x_nonneg = np.where(x < 0, 0.0, x)
+        # x < 0 is outside the support, and a fractional power of it is nan.
+        # Replaced by scale and not by 0, which has no negative power
+        x_valid = np.where(x < 0, scale, x)
         pdf_arr = (
             (k / scale)
-            * (x_nonneg / scale) ** (k - 1)
-            * np.exp(-((x_nonneg / scale) ** k))
+            * (x_valid / scale) ** (k - 1)
+            * np.exp(-((x_valid / scale) ** k))
         )
         return np.where(x < 0, 0.0, pdf_arr)
 
