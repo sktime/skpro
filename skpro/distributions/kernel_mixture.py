@@ -309,13 +309,15 @@ class KernelMixture(BaseDistribution):
     def _kernel_log_pdf(self, u):
         """Evaluate logarithm of kernel pdf, vectorized."""
         if self._kernel_mode == "distribution":
-            u_arr = np.asarray(u, dtype=float)
-            log_pdf = self.kernel._log_pdf(u_arr)
-            return np.asarray(log_pdf, dtype=float).reshape(u_arr.shape)
-
-        if self.kernel == "gaussian":
+            # the default _log_pdf does not accept arrays if the kernel is scalar
+            if self.kernel._has_implementation_of("_log_pdf"):
+                u_arr = np.asarray(u, dtype=float)
+                log_pdf = self.kernel._log_pdf(u_arr)
+                return np.asarray(log_pdf, dtype=float).reshape(u_arr.shape)
+        elif self.kernel == "gaussian":
             return -0.5 * u**2 - 0.5 * np.log(2 * np.pi)
-        # the other kernels have bounded support, log pdf is -inf outside of it
+
+        # log pdf is -inf where the kernel is 0, e.g., outside of a bounded support
         with np.errstate(divide="ignore"):
             return np.log(self._kernel_pdf(u))
 

@@ -11,6 +11,7 @@ from skbase.utils.dependencies import _check_soft_dependencies
 
 from skpro.distributions.kernel_mixture import KernelMixture
 from skpro.distributions.normal import Normal
+from skpro.distributions.qpd import QPD_U
 from skpro.tests.test_switch import run_test_for_class
 
 
@@ -151,6 +152,18 @@ class TestKernelMixture:
         km_scalar = KernelMixture(**km_params)
         for x_, expected_ in zip(x.ravel(), expected.to_numpy().ravel()):
             np.testing.assert_allclose(km_scalar.log_pdf(x_), expected_)
+
+    def test_log_pdf_kernel_without_log_pdf(self):
+        """Test log_pdf with a distribution kernel that only implements pdf."""
+        kernel = QPD_U(alpha=0.2, qv_low=-1.0, qv_median=0.0, qv_high=1.1)
+        km_params = {"support": [0.0, 1.0], "h": 0.5, "kernel": kernel}
+
+        km_scalar = KernelMixture(**km_params)
+        np.testing.assert_allclose(km_scalar.log_pdf(0.3), np.log(km_scalar.pdf(0.3)))
+
+        km = KernelMixture(**km_params, index=range(2), columns=["a"])
+        x = np.array([[0.3], [2.0]])
+        np.testing.assert_allclose(km.log_pdf(x), np.log(km.pdf(x)))
 
     @pytest.mark.parametrize("kernel", ["epanechnikov", "tophat", "cosine", "linear"])
     def test_log_pdf_outside_bounded_support(self, kernel):
