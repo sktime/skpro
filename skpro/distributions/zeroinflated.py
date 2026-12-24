@@ -46,7 +46,7 @@ class ZeroInflated(BaseDistribution):
         "authors": ["khushmagrawal"],
         # estimator tags
         # --------------
-        "capabilities:approx": ["energy"],
+        "capabilities:approx": [],
         "capabilities:exact": [
             "ppf",
             "mean",
@@ -56,6 +56,7 @@ class ZeroInflated(BaseDistribution):
             "cdf",
             "pdf",
             "log_pdf",
+            "energy",
         ],
         "distr:measuretype": "mixed",
         "distr:paramtype": "parametric",
@@ -189,6 +190,49 @@ class ZeroInflated(BaseDistribution):
         prob_non_negative = self.distribution.cdf(x)
 
         return np.where(is_non_negative, (1.0 - p) + p * prob_non_negative, 0.0)
+
+    def _energy_self(self):
+        r"""Energy of self, w.r.t. self.
+
+        For a non-negative base distribution :math:`X`,
+        :math:`\mathbb{E}[|Y - Y'|] = 2p(1-p)\mathbb{E}[X] + p^2\mathbb{E}[|X - X'|]`.
+        """
+        if "energy" not in self.distribution.get_tag("capabilities:exact", []):
+            return self._energy_default()
+        p = np.asarray(self._bc_params["p"], dtype=float)
+        if p.ndim == 0:
+            mean_val = float(np.asarray(self.distribution._mean()).item())
+            eself_val = float(np.asarray(self.distribution._energy_self()).item())
+            return 2.0 * p * (1.0 - p) * mean_val + (p**2) * eself_val
+        out = np.zeros(p.shape[0], dtype=float)
+        for j in range(p.shape[1]):
+            pj = p[:, j]
+            col = self.distribution.iloc[:, [j]]
+            mean_j = np.asarray(col._mean(), dtype=float).ravel()
+            eself_j = np.asarray(col._energy_self(), dtype=float).ravel()
+            out += 2.0 * pj * (1.0 - pj) * mean_j + (pj**2) * eself_j
+        return out
+
+    def _energy_x(self, x):
+        r"""Energy of self, w.r.t. a constant frame x.
+
+        :math:`\mathbb{E}[|Y - x|] = (1-p)|x| + p\mathbb{E}[|X - x|]`.
+        """
+        if "energy" not in self.distribution.get_tag("capabilities:exact", []):
+            return self._energy_default(x)
+        p = np.asarray(self._bc_params["p"], dtype=float)
+        x_arr = np.asarray(x, dtype=float)
+        if p.ndim == 0:
+            ex_val = float(np.asarray(self.distribution._energy_x(x_arr)).item())
+            return (1.0 - p) * np.abs(x_arr) + p * ex_val
+        out = np.zeros(p.shape[0], dtype=float)
+        for j in range(p.shape[1]):
+            pj = p[:, j]
+            xj = x_arr[:, j : j + 1]
+            col = self.distribution.iloc[:, [j]]
+            ex_j = np.asarray(col._energy_x(xj), dtype=float).ravel()
+            out += (1.0 - pj) * np.abs(xj.ravel()) + pj * ex_j
+        return out
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):
