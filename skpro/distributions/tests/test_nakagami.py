@@ -77,3 +77,27 @@ def test_nakagami_invalid_array_element():
     """One bad element in an array is enough to reject."""
     with pytest.raises(ValueError, match="positive and finite"):
         Nakagami(nu=[[1.0, -1.0]], scale=1.0)
+
+
+def test_nakagami_broadcast_params_subset():
+    """Broadcast params must subset like explicitly expanded ones."""
+    d = Nakagami(nu=[[0.5, 1.0]], scale=[[1.0], [2.0]])
+    expanded = Nakagami(nu=[[0.5, 1.0], [0.5, 1.0]], scale=[[1.0, 1.0], [2.0, 2.0]])
+    x = pd.DataFrame(np.ones((2, 2)))
+    assert_allclose(d.pdf(x).to_numpy(), expanded.pdf(x).to_numpy())
+    assert_allclose(d.iloc[[0, 1]].mean().to_numpy(), expanded.mean().to_numpy())
+    assert_allclose(float(d.iat[1, 0].mean()), float(expanded.iat[1, 0].mean()))
+    # constructor params stay as passed, so cloning is unaffected
+    assert d.get_params()["nu"] == [[0.5, 1.0]]
+
+
+def test_nakagami_extreme_params_stay_finite():
+    """Tiny nu / huge scale must not underflow or overflow the moments."""
+    assert_allclose(
+        float(Nakagami(nu=1e-309, scale=1e154).mean()),
+        0.5604991216397933,
+        rtol=1e-12,
+    )
+    var = float(Nakagami(nu=1e4, scale=1e155).var())
+    assert np.isfinite(var)
+    assert_allclose(var, 2.49996874921875e305, rtol=1e-12)

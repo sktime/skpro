@@ -136,7 +136,9 @@ class Nakagami(_ScipyAdapter):
         # Pochhammer symbol, with an asymptotic branch where 1 - m^2
         # would otherwise cancel. mean = scale * m, var = scale^2 (1 - m^2).
         nu = np.asarray(self._bc_params["nu"], dtype=float)
-        m = poch(nu, 0.5) / np.sqrt(nu)
+        # shifted ratio: poch(nu, 0.5) underflows to 0 for tiny nu,
+        # while sqrt(nu) / poch(nu + 0.5, 0.5) is the same value
+        m = np.sqrt(nu) / poch(nu + 0.5, 0.5)
         var_factor = -np.expm1(2 * np.log(m))
 
         large = nu >= 1e4
@@ -156,7 +158,9 @@ class Nakagami(_ScipyAdapter):
     def _var(self):
         scale = np.asarray(self._bc_params["scale"], dtype=float)
         _, var_factor = self._mean_var_factor()
-        return scale**2 * var_factor
+        # factor first: scale**2 alone can overflow even when the
+        # variance itself still fits in a float
+        return (scale * np.sqrt(var_factor)) ** 2
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):

@@ -374,10 +374,16 @@ class BaseDistribution(BaseObject):
         """
         params = self._get_dist_params()
 
+        # subset the broadcast values, not the raw constructor params:
+        # params passed in broadcastable shapes (e.g. (1, 2) with (2, 1))
+        # do not line up with the distribution shape. The raw params
+        # stay untouched, so get_params/cloning are unaffected.
+        bc_params = getattr(self, "_bc_params", {})
+
         subset_param_dict = {}
         for param, val in params.items():
             subset_param_dict[param] = self._subset_param(
-                val=val,
+                val=bc_params.get(param, val),
                 rowidx=rowidx,
                 colidx=colidx,
                 coerce_scalar=coerce_scalar,
