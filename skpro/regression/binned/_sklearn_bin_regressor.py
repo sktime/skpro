@@ -154,7 +154,7 @@ class HistBinnedProbaRegressor(BaseProbaRegressor):
         class_series = pd.cut(y.iloc[:, 0], bins=bins, labels=class_bins, right=True)
         y_binned = pd.DataFrame(class_series, columns=self._y_cols)
 
-        X = prep_skl_df(X)
+        X = prep_skl_df(X, copy_df=True)
         y_binned = prep_skl_df(y_binned)
 
         if isinstance(y_binned, pd.DataFrame) and len(y_binned.columns) == 1:
@@ -188,7 +188,7 @@ class HistBinnedProbaRegressor(BaseProbaRegressor):
         """
         from warnings import warn
 
-        X = prep_skl_df(X)
+        X = prep_skl_df(X, copy_df=True)
         bins = self._bins
         classes_ = self.classes_
         class_bins = self._class_bins

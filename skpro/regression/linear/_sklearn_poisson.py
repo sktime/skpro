@@ -147,8 +147,8 @@ class PoissonRegressor(BaseProbaRegressor):
         -------
         self : reference to self
         """
-        X_inner = prep_skl_df(X).to_numpy()
-        y_inner = prep_skl_df(y).to_numpy()
+        X_inner = prep_skl_df(X, copy_df=True).to_numpy()
+        y_inner = prep_skl_df(y, copy_df=True).to_numpy()
 
         self._y_cols = y.columns
 
@@ -182,7 +182,7 @@ class PoissonRegressor(BaseProbaRegressor):
         y : pandas DataFrame, same length as `X`, same columns as `y` in `fit`
             labels predicted for `X`
         """
-        X_inner = prep_skl_df(X).to_numpy()
+        X_inner = prep_skl_df(X, copy_df=True).to_numpy()
         y_pred = self.estimator_.predict(X_inner)
         y_pred_df = pd.DataFrame(y_pred, index=X.index, columns=self._y_cols)
         return y_pred_df
