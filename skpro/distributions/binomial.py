@@ -1,6 +1,7 @@
 # copyright: skpro developers, BSD-3-Clause License (see LICENSE file)
 """Binomial probability distribution."""
 
+import numpy as np
 import pandas as pd
 from scipy.stats import binom, rv_discrete
 
@@ -93,7 +94,7 @@ class Binomial(_ScipyAdapter):
         # estimator tags
         # --------------
         "capabilities:approx": ["pmf"],
-        "capabilities:exact": ["mean", "var", "pmf", "log_pmf", "cdf", "ppf"],
+        "capabilities:exact": ["mean", "var", "pmf", "log_pmf", "cdf", "ppf", "energy"],
         "distr:measuretype": "discrete",
         "distr:paramtype": "parametric",
         "broadcast_init": "on",
@@ -113,6 +114,45 @@ class Binomial(_ScipyAdapter):
         p = self._bc_params["p"]
 
         return [], {"n": n, "p": p}
+
+    def _energy_self(self):
+        r"""Energy of self, w.r.t. self.
+
+        For Binomial(n, p),
+        :math:`\mathbb{E}[|X - Y|] = 2 \sum_{k=0}^{n-1} F(k)(1 - F(k))`.
+        """
+        n = np.asarray(self._bc_params["n"], dtype=int)
+        p = np.asarray(self._bc_params["p"], dtype=float)
+        flat_out = np.empty(n.size, dtype=float)
+        for i, (ni, pi) in enumerate(zip(n.flat, p.flat, strict=True)):
+            if ni <= 0:
+                flat_out[i] = 0.0
+            else:
+                k = np.arange(ni)
+                flat_out[i] = 2.0 * np.sum(binom.cdf(k, ni, pi) * binom.sf(k, ni, pi))
+        energy_arr = flat_out.reshape(n.shape)
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
+
+    def _energy_x(self, x):
+        r"""Energy of self, w.r.t. a constant frame x.
+
+        For Binomial(n, p) and :math:`m = \lfloor x \rfloor`,
+        :math:`\mathbb{E}[|X - x|] = x(2 F(m) - 1) + np - 2 np F_{n-1, p}(m - 1)`.
+        """
+        n = np.asarray(self._bc_params["n"], dtype=int)
+        p = np.asarray(self._bc_params["p"], dtype=float)
+        x_arr = np.asarray(x, dtype=float)
+        m = np.floor(x_arr)
+        cdf_x = binom.cdf(m, n, p)
+        partial_mean = np.where(
+            n > 0, n * p * binom.cdf(m - 1, np.maximum(n - 1, 0), p), 0.0
+        )
+        energy_arr = x_arr * (2.0 * cdf_x - 1.0) + n * p - 2.0 * partial_mean
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):
