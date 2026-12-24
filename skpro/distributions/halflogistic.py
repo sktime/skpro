@@ -1,6 +1,7 @@
 # copyright: skpro developers, BSD-3-Clause License (see LICENSE file)
 """Half-Logistic probability distribution."""
 
+import numpy as np
 import pandas as pd
 from scipy.stats import halflogistic, rv_continuous
 
@@ -52,7 +53,7 @@ class HalfLogistic(_ScipyAdapter):
         # estimator tags
         # --------------
         "capabilities:approx": ["pdfnorm"],
-        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf"],
+        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf", "energy"],
         "distr:measuretype": "continuous",
         "distr:paramtype": "parametric",
         "broadcast_init": "on",
@@ -69,6 +70,35 @@ class HalfLogistic(_ScipyAdapter):
     def _get_scipy_param(self):
         beta = self._bc_params["beta"]
         return [], {"scale": beta}
+
+    def _energy_self(self):
+        r"""Energy of self, w.r.t. self.
+
+        For HalfLogistic(beta), :math:`\mathbb{E}[|X - Y|] = 4(1 - \ln 2) \beta`.
+        """
+        beta = np.asarray(self._bc_params["beta"], dtype=float)
+        energy_arr = 4.0 * (1.0 - np.log(2.0)) * beta
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
+
+    def _energy_x(self, x):
+        r"""Energy of self, w.r.t. a constant frame x.
+
+        For standardized :math:`Z \sim \mathrm{HalfLogistic}(1)` and :math:`z = x / \beta`:
+        - if :math:`z \le 0`: :math:`2\ln 2 - z`
+        - if :math:`z > 0`: :math:`4\ln(1 + e^{-z}) + z - 2\ln 2`
+        """
+        beta = np.asarray(self._bc_params["beta"], dtype=float)
+        z = x / beta
+        zp = np.maximum(z, 0.0)
+        ln2 = np.log(2.0)
+        pos = 4.0 * np.log1p(np.exp(-zp)) + zp - 2.0 * ln2
+        std_energy = np.where(z <= 0.0, 2.0 * ln2 - z, pos)
+        energy_arr = beta * std_energy
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):
