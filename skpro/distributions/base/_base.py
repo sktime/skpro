@@ -378,12 +378,18 @@ class BaseDistribution(BaseObject):
         # params passed in broadcastable shapes (e.g. (1, 2) with (2, 1))
         # do not line up with the distribution shape. The raw params
         # stay untouched, so get_params/cloning are unaffected.
+        # Params excluded from broadcasting (e.g. QPD's scalar base_dist)
+        # keep their raw value: their cached form is not aligned with
+        # the distribution shape and must not be indexed.
         bc_params = getattr(self, "_bc_params", {})
+        broadcast_params = self.get_tags()["broadcast_params"]
 
         subset_param_dict = {}
         for param, val in params.items():
+            if broadcast_params is None or param in broadcast_params:
+                val = bc_params.get(param, val)
             subset_param_dict[param] = self._subset_param(
-                val=bc_params.get(param, val),
+                val=val,
                 rowidx=rowidx,
                 colidx=colidx,
                 coerce_scalar=coerce_scalar,
