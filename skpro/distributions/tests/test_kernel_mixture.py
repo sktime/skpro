@@ -10,6 +10,7 @@ import pytest
 from skbase.utils.dependencies import _check_soft_dependencies
 
 from skpro.distributions.kernel_mixture import KernelMixture
+from skpro.distributions.normal import Normal
 from skpro.tests.test_switch import run_test_for_class
 
 
@@ -130,6 +131,33 @@ class TestKernelMixture:
         """Test log_pdf consistency with pdf."""
         for x in [0.0, 1.0, 2.0, 3.0]:
             assert abs(simple_km.log_pdf(x) - np.log(simple_km.pdf(x))) < 1e-10
+
+    @pytest.mark.parametrize("kernel", ["gaussian", Normal(mu=0, sigma=1)])
+    def test_log_pdf_far_from_support(self, kernel):
+        """Test log_pdf where the pdf underflows to 0.
+
+        With one support point, the distribution is the kernel, shifted and scaled.
+        """
+        x = np.array([[2.0], [50.0], [-300.0]])
+        expected = Normal(mu=2, sigma=0.5, index=range(3), columns=["a"]).log_pdf(x)
+
+        km_params = {"support": [2.0], "h": 0.5, "kernel": kernel}
+        km = KernelMixture(**km_params, index=range(3), columns=["a"])
+        np.testing.assert_allclose(km.log_pdf(x), expected)
+
+        km_2d_weights = KernelMixture(**km_params, weights=np.ones((3, 1)))
+        np.testing.assert_allclose(km_2d_weights.log_pdf(x), expected)
+
+        km_scalar = KernelMixture(**km_params)
+        for x_, expected_ in zip(x.ravel(), expected.to_numpy().ravel()):
+            np.testing.assert_allclose(km_scalar.log_pdf(x_), expected_)
+
+    @pytest.mark.parametrize("kernel", ["epanechnikov", "tophat", "cosine", "linear"])
+    def test_log_pdf_outside_bounded_support(self, kernel):
+        """Test log_pdf is -inf where the pdf is exactly 0."""
+        km = KernelMixture(support=[0.0, 1.0], h=0.5, kernel=kernel)
+        assert km.pdf(5.0) == 0
+        assert km.log_pdf(5.0) == -np.inf
 
     @pytest.mark.parametrize(
         "kernel", ["gaussian", "epanechnikov", "tophat", "cosine", "linear"]
