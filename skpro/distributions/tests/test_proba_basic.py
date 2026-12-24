@@ -89,6 +89,7 @@ def test_proba_subsetters_at_iat():
 )
 def test_iat_does_not_copy_full_broadcast_grid():
     """Single-cell access must not materialize the full broadcast grid."""
+    import os
     import subprocess
     import sys
     import textwrap
@@ -115,8 +116,15 @@ def test_iat_does_not_copy_full_broadcast_grid():
         print(peak)
         """
     )
+    # PYTHONTRACEMALLOC would start tracing in the child before its
+    # imports, inflating the measured peak with import allocations
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONTRACEMALLOC"}
     result = subprocess.run(
-        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        check=True,
+        env=env,
     )
     peak = int(result.stdout.strip())
 

@@ -55,3 +55,9 @@ def test_gumbel_subsetting_keeps_skew_scalar():
     # DataFrame-argument methods subset params internally as well
     pdf = dist.pdf(pd.DataFrame([[0.0, 0.0], [0.0, 0.0]]))
     assert pdf.shape == (2, 2)
+
+    # scalar config still expands to the grid in parameter DataFrames
+    params_df = dist.get_params_df()
+    assert params_df["skew"].shape == (2, 2)
+    assert (params_df["skew"] == "left").all().all()
+    assert dist.to_df().shape == (2, 6)

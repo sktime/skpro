@@ -512,6 +512,9 @@ class BaseDistribution(BaseObject):
 
         def to_df(x):
             if self.ndim > 0:
+                # scalar config params excluded from broadcasting (e.g. a
+                # string flag) are cached un-broadcast; expand them here
+                x = np.broadcast_to(np.asarray(x), self.shape)
                 return pd.DataFrame(x, index=self.index, columns=self.columns)
             return pd.DataFrame([[x]])
 
