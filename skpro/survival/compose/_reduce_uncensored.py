@@ -94,8 +94,11 @@ class FitUncensored(_DelegatedProbaRegressor):
             self.estimator_.fit(X, y)
             return self
 
-        # select by position, index labels can be repeated
         uncensored = (C.iloc[:, 0] == 0).to_numpy()
+        # labels align rows if X, y, C are ordered differently,
+        # but repeated labels would also select censored rows
+        if C.index.is_unique:
+            uncensored = C.index[uncensored]
 
         X_uncensored = X.loc[uncensored]
         y_uncensored = y.loc[uncensored]
