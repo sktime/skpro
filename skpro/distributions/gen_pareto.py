@@ -1,4 +1,6 @@
 """Generalized Pareto probability distribution for skpro."""
+
+import numpy as np
 from scipy.stats import genpareto
 
 from skpro.distributions.adapters.scipy import _ScipyAdapter
@@ -37,7 +39,7 @@ class GeneralizedPareto(_ScipyAdapter):
     _tags = {
         "authors": ["arnavk23", "direkkakkar319-ops"],
         "distr:measuretype": "continuous",
-        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf"],
+        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf", "energy"],
         "broadcast_init": "on",
     }
 
@@ -57,13 +59,61 @@ class GeneralizedPareto(_ScipyAdapter):
         return [c], {"loc": mu, "scale": scale}
 
     def _var(self):
-        import numpy as np
-
         c = self._bc_params["c"]
         mu = self._bc_params["mu"]
         scale = self._bc_params["scale"]
         v = genpareto.var(c, loc=mu, scale=scale)
         return np.where(np.isnan(v), np.inf, v)
+
+    def _energy_self(self):
+        r"""Energy of self, w.r.t. self.
+
+        For GeneralizedPareto(c, scale, mu):
+        - for :math:`c < 1`: :math:`\frac{2 \cdot \mathrm{scale}}{(1 - c)(2 - c)}`
+        - for :math:`c \ge 1`: :math:`\infty`
+        """
+        c = np.asarray(self._bc_params["c"], dtype=float)
+        scale = np.asarray(self._bc_params["scale"], dtype=float)
+        safe_c = np.where(c < 1.0, c, 0.0)
+        energy_arr = np.where(
+            c < 1.0, 2.0 * scale / ((1.0 - safe_c) * (2.0 - safe_c)), np.inf
+        )
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
+
+    def _energy_x(self, x):
+        r"""Energy of self, w.r.t. a constant frame x.
+
+        For standardized :math:`Z \sim \mathrm{GeneralizedPareto}(c, 1, 0)` and
+        :math:`z = (x - \mu) / s`:
+        - for :math:`c \ge 1`: :math:`\infty`
+        - for :math:`c = 0`: exponential closed form
+        - for :math:`c < 1, c \ne 0`:
+          :math:`z - \frac{1}{1-c} + \frac{2}{1-c}(1 + cz)^{1 - 1/c}` on the support
+        """
+        c = np.asarray(self._bc_params["c"], dtype=float)
+        mu = np.asarray(self._bc_params["mu"], dtype=float)
+        scale = np.asarray(self._bc_params["scale"], dtype=float)
+        z = (x - mu) / scale
+
+        safe_c = np.where((c < 1.0) & (c != 0.0), c, 0.5)
+        mean_z = 1.0 / (1.0 - safe_c)
+        upper_z = np.where(safe_c < 0.0, -1.0 / safe_c, np.inf)
+        in_support = (z >= 0.0) & (z <= upper_z)
+        base = np.where(in_support, np.maximum(1.0 + safe_c * z, 0.0), 1.0)
+        inside_c = z - mean_z + 2.0 * mean_z * np.power(base, 1.0 - 1.0 / safe_c)
+        energy_c = np.where(
+            z <= 0.0, mean_z - z, np.where(z >= upper_z, z - mean_z, inside_c)
+        )
+        energy_0 = np.where(
+            z <= 0.0, 1.0 - z, z - 1.0 + 2.0 * np.exp(-np.maximum(z, 0.0))
+        )
+        std_energy = np.where(c >= 1.0, np.inf, np.where(c == 0.0, energy_0, energy_c))
+        energy_arr = scale * std_energy
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):
