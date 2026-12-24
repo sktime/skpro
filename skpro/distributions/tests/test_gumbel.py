@@ -36,3 +36,22 @@ def test_gumbel_methods():
     # check broadcast
     dist_b = Gumbel(mu=[[1, 1], [2, 3], [4, 5]], beta=2, skew="right")
     assert dist_b.shape == (3, 2)
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+def test_gumbel_subsetting_keeps_skew_scalar():
+    """Subsetting must not broadcast the string ``skew`` config into a grid."""
+    import pandas as pd
+
+    dist = Gumbel(mu=[[0, 1], [2, 3]], beta=1, skew="left")
+
+    subset = dist.iloc[[0]]
+    assert subset.shape == (1, 2)
+    assert subset.skew == "left"
+
+    # DataFrame-argument methods subset params internally as well
+    pdf = dist.pdf(pd.DataFrame([[0.0, 0.0], [0.0, 0.0]]))
+    assert pdf.shape == (2, 2)

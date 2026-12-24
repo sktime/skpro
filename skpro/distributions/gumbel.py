@@ -52,6 +52,8 @@ class Gumbel(_ScipyAdapter):
         "distr:measuretype": "continuous",
         "distr:paramtype": "parametric",
         "broadcast_init": "on",
+        # only mu/beta broadcast over the grid; skew is scalar config
+        "broadcast_params": ["mu", "beta"],
     }
 
     def __init__(self, mu=0.0, beta=1.0, skew="right", index=None, columns=None):

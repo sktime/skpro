@@ -89,22 +89,37 @@ def test_proba_subsetters_at_iat():
 )
 def test_iat_does_not_copy_full_broadcast_grid():
     """Single-cell access must not materialize the full broadcast grid."""
-    import tracemalloc
+    import subprocess
+    import sys
+    import textwrap
 
-    from skpro.distributions.normal import Normal
+    # measure in a fresh subprocess: if the test session already runs
+    # tracemalloc, start() would not reset the peak and stop() would
+    # disable tracing this test does not own
+    code = textwrap.dedent(
+        """
+        import tracemalloc
 
-    # scalar params broadcast over a large grid: copying the cached
-    # broadcast views before slicing would allocate ~16 MB per param
-    n = Normal(mu=0.0, sigma=1.0, index=range(200_000), columns=range(10))
+        from skpro.distributions.normal import Normal
 
-    tracemalloc.start()
-    try:
+        # scalar params broadcast over a large grid: copying the cached
+        # broadcast views before slicing would allocate ~16 MB per param
+        n = Normal(mu=0.0, sigma=1.0, index=range(200_000), columns=range(10))
+
+        tracemalloc.start()
         cell = n.iat[0, 0]
         _, peak = tracemalloc.get_traced_memory()
-    finally:
         tracemalloc.stop()
 
-    assert cell.shape == ()
+        assert cell.shape == ()
+        print(peak)
+        """
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+    )
+    peak = int(result.stdout.strip())
+
     assert peak < 2_000_000
 
 
