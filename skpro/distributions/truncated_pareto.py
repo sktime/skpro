@@ -186,26 +186,28 @@ class TruncatedPareto(BaseDistribution):
         return pareto.ppf(p_adj, b, scale=scale)
 
     @staticmethod
-    def _int_pow(a, c, exponent):
+    def _int_pow_rel(log_r, exponent):
         safe = np.where(exponent == 0, 1.0, exponent)
-        return np.where(exponent == 0, np.log(c / a), (c**safe - a**safe) / safe)
+        return np.where(exponent == 0, log_r, np.expm1(safe * log_r) / safe)
 
     def _energy_self(self):
         r"""Energy of self, w.r.t. self.
 
-        Computed analytically from :math:`2 \int_l^u F(x)(1 - F(x))\,dx`.
+        Computed analytically relative to ``lower`` from
+        :math:`2 \int_l^u F(x)(1 - F(x))\,dx` to avoid overflow for large ``b``.
         """
         b = np.asarray(self._bc_params["b"], dtype=float)
-        scale = np.asarray(self._bc_params["scale"], dtype=float)
         lower = np.asarray(self._bc_params["lower"], dtype=float)
         upper = np.asarray(self._bc_params["upper"], dtype=float)
-        sl = (scale / lower) ** b
-        su = (scale / upper) ** b
-        norm = sl - su
-        term1 = (sl + su) * scale**b * self._int_pow(lower, upper, 1.0 - b)
-        term2 = scale ** (2.0 * b) * self._int_pow(lower, upper, 1.0 - 2.0 * b)
-        term3 = (scale**2 / (lower * upper)) ** b * (upper - lower)
-        energy_arr = (2.0 / norm**2) * (term1 - term2 - term3)
+        r_m1 = (upper - lower) / lower
+        log_r = np.log1p(r_m1)
+        su = np.exp(-b * log_r)
+        norm = -np.expm1(-b * log_r)
+        energy_arr = (2.0 * lower / norm**2) * (
+            (1.0 + su) * self._int_pow_rel(log_r, 1.0 - b)
+            - self._int_pow_rel(log_r, 1.0 - 2.0 * b)
+            - su * r_m1
+        )
         if energy_arr.ndim > 0:
             energy_arr = energy_arr.sum(axis=1)
         return energy_arr
@@ -213,23 +215,24 @@ class TruncatedPareto(BaseDistribution):
     def _energy_x(self, x):
         r"""Energy of self, w.r.t. a constant frame x.
 
-        Computed analytically from
-        :math:`\mathbb{E}[|X - x|] = x(2F(x) - 1) + \mathbb{E}[X] - 2\int_l^x t f(t)\,dt`.
+        Computed analytically relative to ``lower`` from
+        :math:`\mathbb{E}[|X - x|] = x(2F(x) - 1) + \mathbb{E}[X] - 2\int_l^x t f(t)\,dt`
+        to avoid overflow for large ``b``.
         """
         b = np.asarray(self._bc_params["b"], dtype=float)
-        scale = np.asarray(self._bc_params["scale"], dtype=float)
         lower = np.asarray(self._bc_params["lower"], dtype=float)
         upper = np.asarray(self._bc_params["upper"], dtype=float)
-        sl = (scale / lower) ** b
-        su = (scale / upper) ** b
-        norm = sl - su
-        mean = b * scale**b / norm * self._int_pow(lower, upper, 1.0 - b)
-        xc = np.clip(x, lower, upper)
-        cdf_xc = (sl - (scale / xc) ** b) / norm
-        partial_mean = b * scale**b / norm * self._int_pow(lower, xc, 1.0 - b)
+        log_r = np.log1p((upper - lower) / lower)
+        norm = -np.expm1(-b * log_r)
+        mean = b * lower / norm * self._int_pow_rel(log_r, 1.0 - b)
+        x_arr = np.asarray(x, dtype=float)
+        xc = np.clip(x_arr, lower, upper)
+        log_rc = np.log1p((xc - lower) / lower)
+        cdf_xc = -np.expm1(-b * log_rc) / norm
+        partial_mean = b * lower / norm * self._int_pow_rel(log_rc, 1.0 - b)
         inside = xc * (2.0 * cdf_xc - 1.0) + mean - 2.0 * partial_mean
         energy_arr = np.where(
-            x <= lower, mean - x, np.where(x >= upper, x - mean, inside)
+            x_arr <= lower, mean - x_arr, np.where(x_arr >= upper, x_arr - mean, inside)
         )
         if energy_arr.ndim > 0:
             energy_arr = energy_arr.sum(axis=1)
