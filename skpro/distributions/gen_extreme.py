@@ -3,6 +3,7 @@
 
 import numpy as np
 import pandas as pd
+from scipy.special import exp1, gamma, gammaincc
 from scipy.stats import genextreme, rv_continuous
 
 from skpro.distributions.adapters.scipy import _ScipyAdapter
@@ -69,8 +70,8 @@ class GeneralizedExtremeValue(_ScipyAdapter):
         "authors": ["PraptiPatra"],
         # estimator tags
         # --------------
-        "capabilities:approx": ["energy", "pdfnorm"],
-        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf"],
+        "capabilities:approx": ["pdfnorm"],
+        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf", "energy"],
         "distr:measuretype": "continuous",
         "distr:paramtype": "parametric",
         "broadcast_init": "on",
@@ -194,6 +195,78 @@ class GeneralizedExtremeValue(_ScipyAdapter):
         var = super()._var()
         # scipy returns nan instead of inf for part of the range xi >= 1/2
         return np.where(xi >= 0.5, np.inf, var)
+
+    def _energy_self(self):
+        r"""Energy of self, w.r.t. self.
+
+        Computed analytically for :math:`\xi < 1`:
+        :math:`2\sigma\Gamma(1-\xi)(2^{\xi} - 1)/\xi` for :math:`\xi \neq 0`
+        and :math:`2\sigma\ln 2` for :math:`\xi = 0`;
+        returns :math:`\infty` for :math:`\xi \ge 1`.
+        """
+        sigma = np.asarray(self._bc_params["sigma"], dtype=float)
+        xi = np.asarray(self._bc_params["xi"], dtype=float)
+        finite = xi < 1.0
+        is_zero = np.abs(xi) < 1e-12
+        safe_xi = np.where(finite & ~is_zero, xi, 0.5)
+        g_term = np.where(
+            is_zero,
+            np.log(2.0),
+            gamma(1.0 - safe_xi) * np.expm1(safe_xi * np.log(2.0)) / safe_xi,
+        )
+        energy_arr = np.where(finite, 2.0 * sigma * g_term, np.inf)
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
+
+    def _energy_x(self, x):
+        r"""Energy of self, w.r.t. a constant frame x.
+
+        Computed analytically for :math:`\xi < 1` via incomplete gamma
+        functions (and :math:`E_1` for :math:`\xi = 0`);
+        returns :math:`\infty` for :math:`\xi \ge 1`.
+        """
+        mu = np.asarray(self._bc_params["mu"], dtype=float)
+        sigma = np.asarray(self._bc_params["sigma"], dtype=float)
+        xi = np.asarray(self._bc_params["xi"], dtype=float)
+        x_arr = np.asarray(x, dtype=float)
+        z = (x_arr - mu) / sigma
+        finite = xi < 1.0
+        is_zero = np.abs(xi) < 1e-12
+
+        # Gumbel limit (xi = 0)
+        mean_0 = mu + sigma * np.euler_gamma
+        low_z = z < -700.0
+        high_z = z > 700.0
+        fin_z = np.where(low_z | high_z, 0.0, z)
+        t0 = np.exp(-fin_z)
+        f0 = np.exp(-t0)
+        part_0 = mu * f0 - sigma * (-fin_z * f0 + exp1(t0))
+        e0_mid = x_arr * (2.0 * f0 - 1.0) + mean_0 - 2.0 * part_0
+        energy_0 = np.where(
+            low_z, mean_0 - x_arr, np.where(high_z, x_arr - mean_0, e0_mid)
+        )
+
+        # General case (xi < 1, xi != 0)
+        safe_xi = np.where(finite & ~is_zero, xi, 0.5)
+        mean_xi = mu + sigma * (gamma(1.0 - safe_xi) - 1.0) / safe_xi
+        sz = safe_xi * z
+        in_sup = sz > -1.0
+        safe_sz = np.where(in_sup, sz, 0.0)
+        log_arg = np.log1p(safe_sz)
+        t_xi = np.exp(-log_arg / safe_xi)
+        f_xi = np.exp(-t_xi)
+        part_xi = (mu - sigma / safe_xi) * f_xi + (sigma / safe_xi) * gamma(
+            1.0 - safe_xi
+        ) * gammaincc(1.0 - safe_xi, t_xi)
+        e_mid = x_arr * (2.0 * f_xi - 1.0) + mean_xi - 2.0 * part_xi
+        outside = np.where(safe_xi > 0.0, mean_xi - x_arr, x_arr - mean_xi)
+        energy_xi = np.where(in_sup, e_mid, outside)
+
+        energy_arr = np.where(finite, np.where(is_zero, energy_0, energy_xi), np.inf)
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):
