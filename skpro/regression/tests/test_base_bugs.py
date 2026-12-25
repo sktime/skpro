@@ -99,3 +99,33 @@ def test_predict_proba_zero_variance():
     assert np.all(np.isfinite(pred_dist.pdf(0.0).to_numpy()))
     assert np.all(np.isfinite(pred_dist.log_pdf(0.0).to_numpy()))
     assert np.all(pred_dist.var().to_numpy() > 0)
+
+
+def test_predict_proba_small_nonzero_variance_not_clamped():
+    """Small non-zero variance should not be inflated to the zero-variance floor."""
+    from skpro.regression.base import BaseProbaRegressor
+
+    class _SmallVarRegressor(BaseProbaRegressor):
+        def _fit(self, X, y):
+            return self
+
+        def _predict(self, X):
+            return pd.DataFrame(
+                np.zeros((len(X), 1)),
+                index=X.index,
+                columns=self._y_metadata["feature_names"],
+            )
+
+        def _predict_var(self, X):
+            return pd.DataFrame(
+                np.full((len(X), 1), (1e-12) ** 2),
+                index=X.index,
+                columns=self._y_metadata["feature_names"],
+            )
+
+    X = pd.DataFrame({"x": [0.0, 1.0, 2.0]})
+    y = pd.DataFrame({"y": [0.0, 0.0, 0.0]})
+
+    reg = _SmallVarRegressor().fit(X, y)
+    pred_dist = reg.predict_proba(X)
+    np.testing.assert_allclose(pred_dist.std().to_numpy(), 1e-12, rtol=1e-6)

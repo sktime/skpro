@@ -338,7 +338,14 @@ class BaseProbaRegressor(BaseEstimator):
 
         # we use predict_var to get scale, and predict to get location
         pred_var = self.predict_var(X=X)
-        pred_std = np.maximum(np.sqrt(pred_var), 1e-10)
+        pred_std = np.sqrt(pred_var)
+        if hasattr(pred_std, "mask"):
+            zero_mask = pred_std == 0
+            if zero_mask.to_numpy().any():
+                pred_std = pred_std.astype("float64").mask(zero_mask, 1e-10)
+        else:
+            pred_std = np.asarray(pred_std, dtype="float64")
+            pred_std = np.where(pred_std == 0, 1e-10, pred_std)
         pred_mean = self.predict(X=X)
 
         from skpro.distributions.normal import Normal
