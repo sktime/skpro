@@ -141,3 +141,46 @@ def test_aucalibration_uses_cdf_values():
 
     y_true_sorted = y_true.sort_values("y").reset_index(drop=True)
     np.testing.assert_allclose(metric(y_true_sorted, y_pred), 0.2)
+
+
+def test_aucalibration_ties_match_definition():
+    """Test that AUCalibration handles tied cdf values per the docstring formula."""
+    from scipy.stats import norm
+
+    metric = AUCalibration()
+
+    # Case 1: N=2, all cdf values equal to 0.75 (avg rank = 0.75 gave 0.0 before)
+    y_true_2 = pd.DataFrame(norm.ppf([0.75, 0.75]), columns=["y"])
+    y_pred_2 = Normal(mu=np.zeros((2, 1)), sigma=1, columns=["y"])
+    np.testing.assert_allclose(
+        metric.evaluate_by_index(y_true_2, y_pred_2).values.ravel(), [0.25, 0.25]
+    )
+    np.testing.assert_allclose(metric(y_true_2, y_pred_2), 0.25)
+
+    # Case 2: Unsorted mixed tie block [0.75, 0.25, 0.75, 0.75]
+    # Sorted ranks: 0.25 -> 0.25 (err 0); 0.75 -> {0.5, 0.75, 1.0} (mean err 1/6)
+    cdfs_4 = np.array([0.75, 0.25, 0.75, 0.75])
+    y_true_4 = pd.DataFrame(norm.ppf(cdfs_4), columns=["y"])
+    y_pred_4 = Normal(mu=np.zeros((4, 1)), sigma=1, columns=["y"])
+    expected_formula = np.mean(np.abs(np.sort(cdfs_4) - np.arange(1, 5) / 4))
+    np.testing.assert_allclose(
+        metric.evaluate_by_index(y_true_4, y_pred_4).values.ravel(),
+        [1 / 6, 0.0, 1 / 6, 1 / 6],
+    )
+    np.testing.assert_allclose(metric(y_true_4, y_pred_4), expected_formula)
+
+    # Case 3: N=100 degenerate ties at 0.505 (gave 0.0 before instead of 0.25)
+    n = 100
+    cdfs_100 = np.full(n, 0.505)
+    y_true_100 = pd.DataFrame(norm.ppf(cdfs_100), columns=["y"])
+    y_pred_100 = Normal(mu=np.zeros((n, 1)), sigma=1, columns=["y"])
+    expected_100 = np.mean(np.abs(cdfs_100 - np.arange(1, n + 1) / n))
+    np.testing.assert_allclose(metric(y_true_100, y_pred_100), expected_100)
+    np.testing.assert_allclose(metric(y_true_100, y_pred_100), 0.25)
+
+    # Case 4: NaN values are preserved and excluded from N
+    cdfs_nan = np.array([0.75, np.nan, 0.75])
+    y_true_nan = pd.DataFrame(norm.ppf(cdfs_nan), columns=["y"])
+    y_pred_nan = Normal(mu=np.zeros((3, 1)), sigma=1, columns=["y"])
+    res_nan = metric._evaluate_by_index(y_true_nan, y_pred_nan).values.ravel()
+    np.testing.assert_allclose(res_nan, [0.25, np.nan, 0.25], equal_nan=True)

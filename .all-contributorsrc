@@ -402,6 +402,17 @@
       "contributions": [
         "code"
       ]
+    },
+    {
+      "login": "spandanjit-ai",
+      "name": "Spandanjit Mishra",
+      "avatar_url": "https://avatars.githubusercontent.com/u/220617127?v=4",
+      "profile": "https://github.com/spandanjit-ai",
+      "contributions": [
+        "bug",
+        "code",
+        "test"
+      ]
     }
   ]
 }
