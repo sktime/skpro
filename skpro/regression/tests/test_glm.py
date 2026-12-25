@@ -56,3 +56,37 @@ def test_glm_with_offset_exposure():
 
     assert y_pred.shape == y_test.shape
     assert y_pred_proba.shape == y_test.shape
+
+
+@pytest.mark.skipif(
+    not run_test_for_class(GLMRegressor),
+    reason="run test only if softdeps are present and incrementally (if requested)",
+)
+@pytest.mark.parametrize("use_offset", [False, True])
+def test_glm_offset_exposure_scales_mean(use_offset):
+    """Offset/exposure must be used in fit, predict and predict_proba.
+
+    Regression test: counts at a constant rate per unit exposure, so the
+    predicted mean must scale with exposure and predict must agree with
+    the predict_proba mean.
+    """
+    import numpy as np
+
+    rng = np.random.default_rng(0)
+    exposure = np.array([1.0, 10.0, 100.0] * 20)
+    y = pd.DataFrame({"y": rng.poisson(2 * exposure).astype(float)})
+    if use_offset:
+        X = pd.DataFrame({"log_exposure": np.log(exposure)})
+        reg = GLMRegressor(dist="Poisson", add_constant=True, offset_var="log_exposure")
+        X_new = pd.DataFrame({"log_exposure": np.log([10.0, 1000.0])})
+    else:
+        X = pd.DataFrame({"exposure": exposure})
+        reg = GLMRegressor(dist="Poisson", add_constant=True, exposure_var="exposure")
+        X_new = pd.DataFrame({"exposure": [10.0, 1000.0]})
+    reg.fit(X, y)
+
+    y_pred = reg.predict(X_new).values.ravel()
+    y_proba_mean = reg.predict_proba(X_new).mean().values.ravel()
+
+    assert np.allclose(y_pred, [20.0, 2000.0], rtol=0.1)
+    assert np.allclose(y_pred, y_proba_mean)

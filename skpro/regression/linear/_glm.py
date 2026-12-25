@@ -365,7 +365,9 @@ class GLMRegressor(BaseProbaRegressor):
         offset_var = self._offset_var
         exposure_var = self._exposure_var
 
-        X_ = self._prep_x(X, offset_var, exposure_var, False)
+        X_, offset_arr, exposure_arr = self._prep_x(
+            X, offset_var, exposure_var, True
+        )
 
         y_col = y.columns
 
@@ -376,6 +378,8 @@ class GLMRegressor(BaseProbaRegressor):
             exog=X_,
             family=sm_family,
             missing=self._missing,
+            offset=offset_arr,
+            exposure=exposure_arr,
         )
 
         self._estimator = glm_estimator
@@ -531,13 +535,15 @@ class GLMRegressor(BaseProbaRegressor):
         offset_var = self._offset_var
         exposure_var = self._exposure_var
 
-        X_ = self._prep_x(X, offset_var, exposure_var, False)
+        X_, offset_arr, exposure_arr = self._prep_x(
+            X, offset_var, exposure_var, True
+        )
 
         # instead of using the conventional predict() method, we use statsmodels
         # get_prediction method, which returns a pandas df that contains
         # the prediction and prediction variance i.e mu and sigma
         y_column = self.y_col
-        y_predictions_df = self.glm_fit_.get_prediction(X_).summary_frame()
+        y_predictions_df = self.glm_fit_.get_prediction(X_, offset=offset_arr, exposure=exposure_arr).summary_frame()
 
         # convert the returned values to skpro equivalent distribution
         dist = self._dist
