@@ -47,6 +47,8 @@ class ExponentialFitter(BaseDistFitter):
         self : reference to self
         """
         vals = X.values.ravel()
+        if np.any(vals <= 0):
+            raise ValueError("ExponentialFitter requires strictly positive data.")
         self.rate_ = float(len(vals) / np.sum(vals))
         return self
 
