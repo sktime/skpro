@@ -1,5 +1,7 @@
 """Burr III probability distribution for skpro."""
 
+import numpy as np
+from scipy.special import betainc, betaln, expit
 from scipy.stats import burr, rv_continuous
 
 from skpro.distributions.adapters.scipy import _ScipyAdapter
@@ -35,7 +37,7 @@ class BurrIII(_ScipyAdapter):
     _tags = {
         "authors": ["arnavk23"],
         "distr:measuretype": "continuous",
-        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf"],
+        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf", "energy"],
         "broadcast_init": "on",
     }
 
@@ -66,6 +68,55 @@ class BurrIII(_ScipyAdapter):
         if c <= 2:
             return np.inf
         return super()._var()
+
+    def _energy_self(self):
+        r"""Energy of self, w.r.t. self.
+
+        Computed analytically for :math:`c > 1` via Beta functions;
+        returns :math:`\infty` for :math:`c \le 1`.
+        """
+        c = np.asarray(self._bc_params["c"], dtype=float)
+        d = np.asarray(self._bc_params["d"], dtype=float)
+        scale = np.asarray(self._bc_params["scale"], dtype=float)
+        finite = c > 1.0
+        safe_c = np.where(finite, c, 2.0)
+        log_t1 = betaln(2.0 * d + 1.0 / safe_c, 1.0 - 1.0 / safe_c)
+        log_t2 = betaln(d + 1.0 / safe_c, 1.0 - 1.0 / safe_c)
+        energy_arr = np.where(
+            finite,
+            2.0 * scale * d * (2.0 * np.exp(log_t1) - np.exp(log_t2)),
+            np.inf,
+        )
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
+
+    def _energy_x(self, x):
+        r"""Energy of self, w.r.t. a constant frame x.
+
+        Computed analytically for :math:`c > 1` via regularized incomplete
+        Beta functions; returns :math:`\infty` for :math:`c \le 1`.
+        """
+        c = np.asarray(self._bc_params["c"], dtype=float)
+        d = np.asarray(self._bc_params["d"], dtype=float)
+        scale = np.asarray(self._bc_params["scale"], dtype=float)
+        finite = c > 1.0
+        safe_c = np.where(finite, c, 2.0)
+        mean = scale * d * np.exp(betaln(d + 1.0 / safe_c, 1.0 - 1.0 / safe_c))
+        x_arr = np.asarray(x, dtype=float)
+        pos = x_arr > 0.0
+        safe_x = np.where(pos, x_arr, scale)
+        is_inf = np.isposinf(safe_x)
+        fin_x = np.where(is_inf, scale, safe_x)
+        w = np.where(is_inf, 1.0, expit(safe_c * (np.log(fin_x) - np.log(scale))))
+        cdf_val = np.power(w, d)
+        part = mean * betainc(d + 1.0 / safe_c, 1.0 - 1.0 / safe_c, w)
+        inside = fin_x * (2.0 * cdf_val - 1.0) + mean - 2.0 * part
+        energy_pos = np.where(is_inf, np.inf, inside)
+        energy_arr = np.where(finite, np.where(pos, energy_pos, mean - x_arr), np.inf)
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):
