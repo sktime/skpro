@@ -1,6 +1,7 @@
 # copyright: skpro developers, BSD-3-Clause License (see LICENSE file)
 """Log-Laplace probability distribution."""
 
+import numpy as np
 import pandas as pd
 from scipy.stats import loglaplace, rv_continuous
 
@@ -51,7 +52,7 @@ class LogLaplace(_ScipyAdapter):
         # estimator tags
         # --------------
         "capabilities:approx": ["pdfnorm"],
-        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf"],
+        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf", "energy"],
         "distr:measuretype": "continuous",
         "distr:paramtype": "parametric",
         "broadcast_init": "on",
@@ -68,6 +69,60 @@ class LogLaplace(_ScipyAdapter):
     def _get_scipy_param(self):
         scale = self._bc_params["scale"]
         return [scale], {}
+
+    def _energy_self(self):
+        r"""Energy of self, w.r.t. self.
+
+        Computed analytically for :math:`c > 1` as
+        :math:`\frac{6c^3}{(c^2 - 1)(4c^2 - 1)}`;
+        returns :math:`\infty` for :math:`c \le 1`.
+        """
+        c = np.asarray(self._bc_params["scale"], dtype=float)
+        finite = c > 1.0
+        safe_c = np.where(finite, c, 2.0)
+        inv_c2 = (1.0 / safe_c) ** 2
+        energy_arr = np.where(
+            finite,
+            6.0 / (safe_c * (1.0 - inv_c2) * (4.0 - inv_c2)),
+            np.inf,
+        )
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
+
+    def _energy_x(self, x):
+        r"""Energy of self, w.r.t. a constant frame x.
+
+        Computed analytically for :math:`c > 1`;
+        returns :math:`\infty` for :math:`c \le 1`.
+        """
+        c = np.asarray(self._bc_params["scale"], dtype=float)
+        finite = c > 1.0
+        safe_c = np.where(finite, c, 2.0)
+        mean = 1.0 / (1.0 - (1.0 / safe_c) ** 2)
+        x_arr = np.asarray(x, dtype=float)
+        pos = x_arr > 0.0
+        lt_one = pos & (x_arr < 1.0)
+        safe_x = np.where(pos, x_arr, 1.0)
+        is_inf = np.isposinf(safe_x)
+        fin_x = np.where(is_inf, 1.0, safe_x)
+        log_x = np.log(fin_x)
+
+        cdf_lo = 0.5 * np.exp(safe_c * log_x)
+        part_lo = 0.5 * (safe_c / (safe_c + 1.0)) * np.exp((safe_c + 1.0) * log_x)
+        cdf_hi = 1.0 - 0.5 * np.exp(-safe_c * log_x)
+        part_hi = 0.5 * (safe_c / (safe_c + 1.0)) + 0.5 * (safe_c / (safe_c - 1.0)) * (
+            -np.expm1((1.0 - safe_c) * log_x)
+        )
+
+        cdf_val = np.where(lt_one, cdf_lo, cdf_hi)
+        part = np.where(lt_one, part_lo, part_hi)
+        inside = fin_x * (2.0 * cdf_val - 1.0) + mean - 2.0 * part
+        energy_pos = np.where(is_inf, np.inf, inside)
+        energy_arr = np.where(finite, np.where(pos, energy_pos, mean - x_arr), np.inf)
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):
