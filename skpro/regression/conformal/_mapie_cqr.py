@@ -36,6 +36,26 @@ class MapieConformalizedQuantileRegressor(BaseProbaRegressor):
         of the dataset to include in the calibration set.
         If int, represents the absolute number of calibration samples.
     random_state : int, RandomState instance or None, default=None
+
+    Examples
+    --------
+    >>> from skpro.regression.conformal import MapieConformalizedQuantileRegressor
+    >>> from sklearn.datasets import load_diabetes
+    >>> from sklearn.linear_model import QuantileRegressor
+    >>> from sklearn.model_selection import train_test_split
+    >>>
+    >>> X, y = load_diabetes(return_X_y=True, as_frame=True)
+    >>> X_train, X_test, y_train, y_test = train_test_split(X, y, random_state=42)
+    >>>
+    >>> reg = MapieConformalizedQuantileRegressor(
+    ...     estimator=QuantileRegressor(alpha=0),
+    ...     confidence_level=0.9,
+    ...     random_state=42,
+    ... )
+    >>> reg.fit(X_train, y_train)
+    MapieConformalizedQuantileRegressor(...)
+    >>> y_pred = reg.predict(X_test)
+    >>> y_pred_int = reg.predict_interval(X_test, coverage=0.9)
     """
 
     _tags = {
