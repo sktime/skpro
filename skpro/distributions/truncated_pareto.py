@@ -41,7 +41,7 @@ class TruncatedPareto(BaseDistribution):
     _tags = {
         "authors": ["arnavk23"],
         "distr:measuretype": "continuous",
-        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf"],
+        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf", "energy"],
         "broadcast_init": "on",
     }
 
@@ -184,6 +184,59 @@ class TruncatedPareto(BaseDistribution):
         norm = pareto.cdf(upper, b, scale=scale) - pareto.cdf(lower, b, scale=scale)
         p_adj = p * norm + pareto.cdf(lower, b, scale=scale)
         return pareto.ppf(p_adj, b, scale=scale)
+
+    @staticmethod
+    def _int_pow_rel(log_r, exponent):
+        safe = np.where(exponent == 0, 1.0, exponent)
+        return np.where(exponent == 0, log_r, np.expm1(safe * log_r) / safe)
+
+    def _energy_self(self):
+        r"""Energy of self, w.r.t. self.
+
+        Computed analytically relative to ``lower`` from
+        :math:`2 \int_l^u F(x)(1 - F(x))\,dx` to avoid overflow for large ``b``.
+        """
+        b = np.asarray(self._bc_params["b"], dtype=float)
+        lower = np.asarray(self._bc_params["lower"], dtype=float)
+        upper = np.asarray(self._bc_params["upper"], dtype=float)
+        r_m1 = (upper - lower) / lower
+        log_r = np.log1p(r_m1)
+        su = np.exp(-b * log_r)
+        norm = -np.expm1(-b * log_r)
+        energy_arr = (2.0 * lower / norm**2) * (
+            (1.0 + su) * self._int_pow_rel(log_r, 1.0 - b)
+            - self._int_pow_rel(log_r, 1.0 - 2.0 * b)
+            - su * r_m1
+        )
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
+
+    def _energy_x(self, x):
+        r"""Energy of self, w.r.t. a constant frame x.
+
+        Computed analytically relative to ``lower`` from
+        :math:`\mathbb{E}[|X - x|] = x(2F(x) - 1) + \mathbb{E}[X] - 2\int_l^x t f(t)\,dt`
+        to avoid overflow for large ``b``.
+        """
+        b = np.asarray(self._bc_params["b"], dtype=float)
+        lower = np.asarray(self._bc_params["lower"], dtype=float)
+        upper = np.asarray(self._bc_params["upper"], dtype=float)
+        log_r = np.log1p((upper - lower) / lower)
+        norm = -np.expm1(-b * log_r)
+        mean = b * lower / norm * self._int_pow_rel(log_r, 1.0 - b)
+        x_arr = np.asarray(x, dtype=float)
+        xc = np.clip(x_arr, lower, upper)
+        log_rc = np.log1p((xc - lower) / lower)
+        cdf_xc = -np.expm1(-b * log_rc) / norm
+        partial_mean = b * lower / norm * self._int_pow_rel(log_rc, 1.0 - b)
+        inside = xc * (2.0 * cdf_xc - 1.0) + mean - 2.0 * partial_mean
+        energy_arr = np.where(
+            x_arr <= lower, mean - x_arr, np.where(x_arr >= upper, x_arr - mean, inside)
+        )
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):
