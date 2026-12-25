@@ -3,6 +3,8 @@
 
 import pandas as pd
 from numpy.typing import ArrayLike
+import numpy as np
+from scipy.special import hyp2f1
 from scipy.stats import nbinom, rv_discrete
 
 from skpro.distributions.adapters.scipy import _ScipyAdapter
@@ -93,8 +95,8 @@ class NegativeBinomial(_ScipyAdapter):
         "authors": ["tingiskhan"],
         # estimator tags
         # --------------
-        "capabilities:approx": ["energy"],
-        "capabilities:exact": ["mean", "var", "pmf", "log_pmf", "cdf", "ppf"],
+        "capabilities:approx": [],
+        "capabilities:exact": ["mean", "var", "pmf", "log_pmf", "cdf", "ppf", "energy"],
         "distr:measuretype": "discrete",
         "distr:paramtype": "parametric",
         "broadcast_init": "on",
@@ -117,6 +119,57 @@ class NegativeBinomial(_ScipyAdapter):
         p = alpha / (alpha + mu)
 
         return [n, p], {}
+
+    def _energy_self(self):
+        r"""Energy of self, w.r.t. self.
+
+        Computed analytically using the Pfaff-transformed Gauss hypergeometric
+        representation:
+        :math:`\mathbb{E}[|X - Y|] = \frac{2\mu}{2 - p}
+        \,{}_2F_1\!\left(\tfrac{1}{2}, 1 - \alpha; 2;
+        \frac{4(1 - p)}{(2 - p)^2}\right)`
+        with :math:`p = \alpha / (\alpha + \mu)`.
+        """
+        mu = np.asarray(self._bc_params["mu"], dtype=float)
+        alpha = np.asarray(self._bc_params["alpha"], dtype=float)
+        zero_mu = mu == 0.0
+        safe_mu = np.where(zero_mu, 1.0, mu)
+        p = alpha / (alpha + safe_mu)
+        q = safe_mu / (alpha + safe_mu)
+        z = 4.0 * q / (2.0 - p) ** 2
+        energy_arr = np.where(
+            zero_mu,
+            0.0,
+            (2.0 * safe_mu / (2.0 - p)) * hyp2f1(0.5, 1.0 - alpha, 2.0, z),
+        )
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
+
+    def _energy_x(self, x):
+        r"""Energy of self, w.r.t. a constant frame x.
+
+        Uses the exact identity
+        :math:`\mathbb{E}[|X - x|] = x(2F(\lfloor x \rfloor) - 1)
+        + \mu - 2\mu F_{\mathrm{NB}(\alpha + 1, p)}(\lfloor x \rfloor - 1)`
+        for :math:`x \ge 0`, and :math:`\mu - x` for :math:`x < 0`.
+        """
+        mu = np.asarray(self._bc_params["mu"], dtype=float)
+        alpha = np.asarray(self._bc_params["alpha"], dtype=float)
+        p = alpha / (alpha + mu)
+        x_arr = np.asarray(x, dtype=float)
+        k = np.floor(x_arr)
+        non_neg = k >= 0.0
+        k_safe = np.where(non_neg, k, 0.0)
+        cdf_k = nbinom.cdf(k_safe, alpha, p)
+        has_prev = k >= 1.0
+        k_prev = np.where(has_prev, k - 1.0, 0.0)
+        part = np.where(has_prev, mu * nbinom.cdf(k_prev, alpha + 1.0, p), 0.0)
+        inside = x_arr * (2.0 * cdf_k - 1.0) + mu - 2.0 * part
+        energy_arr = np.where(non_neg, inside, mu - x_arr)
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):
