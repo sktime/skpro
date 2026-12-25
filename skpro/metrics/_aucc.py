@@ -3,6 +3,7 @@
 # copyright: skpro developers, BSD-3-Clause License (see LICENSE file)
 # adapted from sktime
 
+import numpy as np
 import pandas as pd
 
 from skpro.metrics.base import BaseDistrMetric
@@ -37,7 +38,12 @@ class AUCalibration(BaseDistrMetric):
     * ``evaluate_by_index`` returns, for the :math:`i`-th test sample, the value
       :math:`\left| c_i - \frac{r_i}{N} \right|`,
       where :math:`r_i` is the rank of :math:`c_i`
-      in the sample of :math:`c_i`. In case of ties, tied ranks are averaged.
+      in the sample of :math:`c_i`. In case of ties occupying sorted ranks
+      :math:`r_{\text{lo}}, \dots, r_{\text{hi}}`, each tied row receives the
+      average :math:`\frac{1}{k} \sum_{j=r_{\text{lo}}}^{r_{\text{hi}}}
+      \left| c_i - \frac{j}{N} \right|` (where
+      :math:`k = r_{\text{hi}} - r_{\text{lo}} + 1`), so that ties remain
+      symmetric and the mean equals the ``evaluate`` formula above.
     * ``multivariate`` controls averaging over variables.
 
     Parameters
@@ -81,11 +87,31 @@ class AUCalibration(BaseDistrMetric):
 
     def _evaluate_by_index(self, y_true, y_pred, **kwargs):
         cdfs = y_pred.cdf(y_true)
-        # using the average in case of ranks is fine
-        # because the absolute sums in the metric average out
-        cdfs_ranked = cdfs.rank(axis=0, method="average", pct=True)
+        out = np.full(cdfs.shape, np.nan, dtype=float)
 
-        res = (cdfs - cdfs_ranked).abs()
+        for col_idx in range(cdfs.shape[1]):
+            col = cdfs.iloc[:, col_idx].to_numpy(dtype=float, na_value=np.nan)
+            valid_idx = np.flatnonzero(~np.isnan(col))
+            n = len(valid_idx)
+            if n == 0:
+                continue
+
+            vals = col[valid_idx]
+            order = np.argsort(vals, kind="mergesort")
+            sorted_vals = vals[order]
+            ranks = np.arange(1, n + 1, dtype=float) / n
+            abs_err = np.abs(sorted_vals - ranks)
+
+            # Average |c - j/N| over tied ranks (not |c - avg(j)/N|), since
+            # abs is convex and |c - avg(j)/N| underestimates when c lies
+            # strictly inside its tied rank interval.
+            _, inverse, counts = np.unique(
+                sorted_vals, return_inverse=True, return_counts=True
+            )
+            group_means = np.bincount(inverse, weights=abs_err) / counts
+            out[valid_idx[order], col_idx] = group_means[inverse]
+
+        res = pd.DataFrame(out, index=cdfs.index, columns=cdfs.columns)
 
         if self.multivariate:
             return pd.DataFrame(res.mean(axis=1), columns=["score"])
