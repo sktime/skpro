@@ -632,6 +632,7 @@ class MDNRegressor(BaseProbaRegressor):
 
                 losses.append(epoch_loss / max(n_batches, 1))
 
+        model.eval()
         self.model_ = model
         self.losses_ = losses
         self._device = device
