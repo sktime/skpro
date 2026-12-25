@@ -194,23 +194,22 @@ class ZeroInflated(BaseDistribution):
     def _energy_self(self):
         r"""Energy of self, w.r.t. self.
 
-        For a non-negative base distribution :math:`X`,
-        :math:`\mathbb{E}[|Y - Y'|] = 2p(1-p)\mathbb{E}[X] + p^2\mathbb{E}[|X - X'|]`.
+        :math:`\mathbb{E}[|Y - Y'|] = 2p(1-p)\mathbb{E}[|X|] + p^2\mathbb{E}[|X - X'|]`.
         """
         if "energy" not in self.distribution.get_tag("capabilities:exact", []):
             return self._energy_default()
         p = np.asarray(self._bc_params["p"], dtype=float)
         if p.ndim == 0:
-            mean_val = float(np.asarray(self.distribution._mean()).item())
+            abs_mean_val = float(np.asarray(self.distribution._energy_x(0.0)).item())
             eself_val = float(np.asarray(self.distribution._energy_self()).item())
-            return 2.0 * p * (1.0 - p) * mean_val + (p**2) * eself_val
+            return 2.0 * p * (1.0 - p) * abs_mean_val + (p**2) * eself_val
         out = np.zeros(p.shape[0], dtype=float)
         for j in range(p.shape[1]):
             pj = p[:, j]
             col = self.distribution.iloc[:, [j]]
-            mean_j = np.asarray(col._mean(), dtype=float).ravel()
+            abs_mean_j = np.asarray(col._energy_x(0.0), dtype=float).ravel()
             eself_j = np.asarray(col._energy_self(), dtype=float).ravel()
-            out += 2.0 * pj * (1.0 - pj) * mean_j + (pj**2) * eself_j
+            out += 2.0 * pj * (1.0 - pj) * abs_mean_j + (pj**2) * eself_j
         return out
 
     def _energy_x(self, x):
