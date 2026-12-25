@@ -101,8 +101,13 @@ class GeneralizedPareto(_ScipyAdapter):
         mean_z = 1.0 / (1.0 - safe_c)
         upper_z = np.where(safe_c < 0.0, -1.0 / safe_c, np.inf)
         in_support = (z >= 0.0) & (z <= upper_z)
-        base = np.where(in_support, np.maximum(1.0 + safe_c * z, 0.0), 1.0)
-        inside_c = z - mean_z + 2.0 * mean_z * np.power(base, 1.0 - 1.0 / safe_c)
+        sz = np.where(in_support, safe_c * z, 0.0)
+        at_upper = in_support & (sz <= -1.0)
+        safe_sz = np.where(at_upper, 0.0, sz)
+        pow_term = np.where(
+            at_upper, 0.0, np.exp((1.0 - 1.0 / safe_c) * np.log1p(safe_sz))
+        )
+        inside_c = z - mean_z + 2.0 * mean_z * pow_term
         energy_c = np.where(
             z <= 0.0, mean_z - z, np.where(z >= upper_z, z - mean_z, inside_c)
         )
