@@ -110,7 +110,8 @@ class ConditionUncensored(BaseProbaRegressor):
         X_and_C = pd.concat([X, C], axis=1)
 
         X_colnames = [f"X__{col}" for col in X.columns]
-        C_colnames = [f"C__{col}" for col in C.columns]
+        # use names of y, not C, so that names are the same in fit and predict
+        C_colnames = [f"C__{col}" for col in columns]
 
         X_and_C.columns = X_colnames + C_colnames
         return X_and_C
