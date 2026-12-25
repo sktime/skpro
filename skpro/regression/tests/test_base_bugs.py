@@ -128,4 +128,9 @@ def test_predict_proba_small_nonzero_variance_not_clamped():
 
     reg = _SmallVarRegressor().fit(X, y)
     pred_dist = reg.predict_proba(X)
-    np.testing.assert_allclose(pred_dist.std().to_numpy(), 1e-12, rtol=1e-6)
+    np.testing.assert_allclose(
+        np.sqrt(pred_dist.var().to_numpy()),
+        1e-12,
+        rtol=1e-6,
+        atol=0,
+    )

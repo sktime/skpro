@@ -340,7 +340,7 @@ class BaseProbaRegressor(BaseEstimator):
         pred_var = self.predict_var(X=X)
         pred_std = np.sqrt(pred_var)
         if hasattr(pred_std, "mask"):
-            zero_mask = pred_std == 0
+            zero_mask = (pred_std == 0).fillna(False)
             if zero_mask.to_numpy().any():
                 pred_std = pred_std.astype("float64").mask(zero_mask, 1e-10)
         else:
