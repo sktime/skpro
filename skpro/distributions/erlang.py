@@ -3,7 +3,9 @@
 
 __author__ = ["RUPESH-KUMAR01"]
 
+import numpy as np
 import pandas as pd
+from scipy.special import gammainc, gammaln
 from scipy.stats import erlang
 
 from skpro.distributions.adapters.scipy import _ScipyAdapter
@@ -41,8 +43,8 @@ class Erlang(_ScipyAdapter):
         "authors": ["RUPESH-KUMAR01"],
         # estimator tags
         # --------------
-        "capabilities:approx": ["energy", "pdfnorm"],
-        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf"],
+        "capabilities:approx": ["pdfnorm"],
+        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf", "energy"],
         "distr:measuretype": "continuous",
         "distr:paramtype": "parametric",
         "broadcast_init": "on",
@@ -120,6 +122,41 @@ class Erlang(_ScipyAdapter):
         k = self._bc_params["k"]
 
         return [], {"scale": 1 / rate, "a": k}
+
+    def _energy_self(self):
+        r"""Energy of self, w.r.t. self.
+
+        Computed analytically as
+        :math:`\frac{2}{\lambda}\frac{\Gamma(k + 1/2)}{\sqrt{\pi}\Gamma(k)}`.
+        """
+        rate = np.asarray(self._bc_params["rate"], dtype=float)
+        k = np.asarray(self._bc_params["k"], dtype=float)
+        energy_arr = (
+            (2.0 / rate) * np.exp(gammaln(k + 0.5) - gammaln(k)) / np.sqrt(np.pi)
+        )
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
+
+    def _energy_x(self, x):
+        r"""Energy of self, w.r.t. a constant frame x.
+
+        Computed analytically via regularized lower incomplete gamma functions.
+        """
+        rate = np.asarray(self._bc_params["rate"], dtype=float)
+        k = np.asarray(self._bc_params["k"], dtype=float)
+        mean = k / rate
+        x_arr = np.asarray(x, dtype=float)
+        pos = x_arr > 0.0
+        safe_x = np.where(pos, x_arr, 0.0)
+        z = rate * safe_x
+        cdf_val = gammainc(k, z)
+        part_cdf = gammainc(k + 1.0, z)
+        inside = safe_x * (2.0 * cdf_val - 1.0) + mean * (1.0 - 2.0 * part_cdf)
+        energy_arr = np.where(pos, inside, mean - x_arr)
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):
