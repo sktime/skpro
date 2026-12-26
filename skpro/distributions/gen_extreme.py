@@ -232,7 +232,7 @@ class GeneralizedExtremeValue(_ScipyAdapter):
         x_arr = np.asarray(x, dtype=float)
         z = (x_arr - mu) / sigma
         finite = xi < 1.0
-        is_zero = np.abs(xi) < 1e-12
+        is_zero = np.abs(xi) < 1e-8
 
         # Gumbel limit (xi = 0)
         mean_0 = mu + sigma * np.euler_gamma
