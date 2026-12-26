@@ -3,8 +3,6 @@
 
 import numpy as np
 import pandas as pd
-from scipy.integrate import quad
-
 from skpro.distributions.base import BaseDistribution
 
 
@@ -240,25 +238,16 @@ class Logistic(BaseDistribution):
     def _energy_x(self, x):
         r"""Energy of self, w.r.t. a constant frame x.
 
-        Uses numerical integration:
-        \\mathbb{E}|X - x| = \\int_{-\\infty}^{\\infty} |t - x| f(t) dt.
+        Uses the exact overflow-safe closed form with
+        :math:`z = |x - \mu| / s`:
+        :math:`\mathbb{E}[|X - x|] = s\left(z + 2 \log(1 + e^{-z})\right)`.
         """
-        mu = self._bc_params["mu"]
-        scale = self._bc_params["scale"]
-
-        def energy_cell(m, s, xi):
-            # Compute E|X - xi| by integrating |t - xi| * f(t)
-            # Logistic PDF: f(t) = 1/(4*s) * sech^2((t-m)/(2*s))
-            pdf = lambda t: 1 / (4 * s) / np.cosh((t - m) / (2 * s)) ** 2  # noqa: E731
-
-            # Split integral at xi
-            lower, _ = quad(lambda t: (xi - t) * pdf(t), m - 10 * s, xi, limit=200)
-            upper, _ = quad(lambda t: (t - xi) * pdf(t), xi, m + 10 * s, limit=200)
-            return lower + upper
-
-        vec_energy = np.vectorize(energy_cell)
-        energy_arr = vec_energy(mu, scale, x)
-        if np.ndim(energy_arr) > 1:
+        mu = np.asarray(self._bc_params["mu"], dtype=float)
+        scale = np.asarray(self._bc_params["scale"], dtype=float)
+        x_arr = np.asarray(x, dtype=float)
+        z = np.abs(x_arr - mu) / scale
+        energy_arr = scale * (z + 2.0 * np.log1p(np.exp(-z)))
+        if energy_arr.ndim > 0:
             energy_arr = energy_arr.sum(axis=1)
         return energy_arr
 
