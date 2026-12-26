@@ -109,8 +109,14 @@ class Poisson(_ScipyAdapter):
         absolute first moment gives 2 mu exp(-2 mu) (I0(2 mu) + I1(2 mu)).
         Use scaled Bessel functions to avoid exponential overflow.
         """
-        z = 2.0 * self._bc_params["mu"]
+        mu = np.asarray(self._bc_params["mu"], dtype=float)
+        large = mu > np.finfo(float).max / 2
+        z = 2.0 * np.where(large, 0.0, mu)
         energy = z * (i0e(z) + i1e(z))
+        # When 2*mu cannot be represented, the relative correction to the
+        # leading Bessel asymptotic is O(1/mu), below float64 precision.
+        if np.any(large):
+            energy = np.where(large, 2 * np.sqrt(mu / np.pi), energy)
         if np.ndim(energy) > 1:
             energy = energy.sum(axis=1)
         return energy
@@ -125,7 +131,7 @@ class Poisson(_ScipyAdapter):
         k = np.floor(x)
         # The mass at infinity is zero, but scipy's pmf(inf) evaluates to NaN.
         mass = poisson.pmf(np.where(np.isinf(k), -1, k), mu)
-        energy = (x - mu) * (2 * poisson.cdf(k, mu) - 1) + 2 * mu * mass
+        energy = (x - mu) * (2 * poisson.cdf(k, mu) - 1) + 2 * (mu * mass)
         if np.ndim(energy) > 1:
             energy = energy.sum(axis=1)
         return energy

@@ -21,6 +21,30 @@ def test_poisson_energy(mu):
         np.testing.assert_allclose(dist.energy(x), p @ np.abs(k - x), rtol=1e-12)
 
 
+def test_poisson_self_energy_float16():
+    """Doubling the rate should not overflow the input array's dtype."""
+    mu = np.array([[40000]], dtype=np.float16)
+    expected = Poisson(mu=mu.astype(float)).energy()
+    with np.errstate(over="raise", invalid="raise"):
+        actual = Poisson(mu=mu).energy()
+    pd.testing.assert_frame_equal(actual, expected)
+
+
+def test_poisson_self_energy_large_rate():
+    """At extreme rates the normal limit is accurate to float precision."""
+    mu = 1e308
+    with np.errstate(over="raise", invalid="raise"):
+        energy = Poisson(mu=mu).energy()
+    np.testing.assert_allclose(energy, 2 * np.sqrt(mu / np.pi), rtol=1e-14)
+
+
+def test_poisson_energy_at_zero_large_rate():
+    """Energy against zero equals the mean even if twice the mean overflows."""
+    mu = 1e308
+    with np.errstate(over="raise", invalid="raise"):
+        assert Poisson(mu=mu).energy(0.0) == mu
+
+
 @pytest.mark.parametrize("x", [-np.inf, np.inf])
 def test_poisson_energy_infinite_input(x):
     """The distance to either infinity is infinite."""
