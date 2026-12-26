@@ -99,6 +99,7 @@ class Empirical(BaseDistribution):
         self._sorted_initialized = False
         self._spl_array = None
         self._weights_array = None
+        self._pos_groups = None
 
         # initialized sorted samples
         if not skip_init_sorted:
@@ -123,6 +124,7 @@ class Empirical(BaseDistribution):
         if is_scalar:
             self._shape = ()
             self._spl_pos = None
+            self._spl_sample_codes = None
             _spl_indices = spl.index
             self._spl_indices = _spl_indices
             self._N = len(_spl_indices)
@@ -139,10 +141,11 @@ class Empirical(BaseDistribution):
             else spl.index.has_duplicates
         )
         if has_dup:
-            self._spl_pos, index = self._compute_spl_pos(index)
+            self._spl_pos, self._spl_sample_codes, index = self._compute_spl_pos(index)
             self._instances = index
         else:
             self._spl_pos = None
+            self._spl_sample_codes = None
             self._instances = _instances
             if index is None:
                 index = _instances
@@ -158,9 +161,12 @@ class Empirical(BaseDistribution):
         """Map each row of ``spl`` to its instance position in ``0..n_rows - 1``.
 
         Repeated instance labels within each sample are matched to rows in
-        order of appearance in ``spl``. Raises ``ValueError`` if rows sharing
-        a duplicate label have different sample counts or cannot be matched
-        unambiguously to ``index``.
+        order of appearance in ``spl``. Missing sample IDs and missing instance
+        labels are normalized to match pandas ``MultiIndex`` semantics while
+        preserving original labels, names, and dtypes in outputs. Raises
+        ``ValueError`` if rows sharing a label have inconsistent counts across
+        samples, if any requested label is absent from any sample, or if
+        ``weights.index`` does not equal ``spl.index``.
         """
         spl_idx = self.spl.index
         if self.weights is not None and not self.weights.index.equals(spl_idx):
@@ -168,63 +174,79 @@ class Empirical(BaseDistribution):
                 "Empirical requires weights.index to equal spl.index when "
                 "matching duplicate instance labels by row position."
             )
+        # pd.factorize assigns -1 to all missing values (NaN, NaT, NA, None)
+        # without needing use_na_sentinel (added in pandas 1.5).
+        sample_codes, _ = pd.factorize(spl_idx.get_level_values(0), sort=False)
+        sample_code_list = sample_codes.tolist()
+        n_samples = len(set(sample_code_list))
         inst_idx = spl_idx.droplevel(0)
 
         seen = {}
         inst_keys = []
         counts_by_inst = {}
-        for key, inst in zip(spl_idx, inst_idx):
+        for sc, raw_inst in zip(sample_code_list, inst_idx):
+            norm_inst = _normalize_label(raw_inst)
+            key = (sc, norm_inst)
             occ = seen.get(key, 0)
             seen[key] = occ + 1
-            inst_keys.append((inst, occ))
-            counts_by_inst.setdefault(inst, {})[key] = occ + 1
+            inst_keys.append((norm_inst, occ, raw_inst))
+            counts_by_inst.setdefault(norm_inst, {})[sc] = occ + 1
 
         if index is None:
-            for inst, key_counts in counts_by_inst.items():
-                if len(set(key_counts.values())) > 1:
+            for norm_inst, sc_counts in counts_by_inst.items():
+                if len(sc_counts) != n_samples or len(set(sc_counts.values())) > 1:
+                    label = _format_norm_label(norm_inst)
                     raise ValueError(
-                        f"Empirical received duplicate instance label {inst!r} "
-                        "with different sample counts across rows; cannot match "
-                        "samples to rows unambiguously."
+                        f"Empirical received duplicate or incomplete instance label "
+                        f"{label} with inconsistent sample counts across samples; "
+                        "cannot match samples to rows unambiguously."
                     )
             pos_map = {}
-            orig_labels = []
+            orig_rows = []
             spl_pos = np.empty(len(spl_idx), dtype=int)
-            for k, ik in enumerate(inst_keys):
+            for k, (norm_inst, occ, _) in enumerate(inst_keys):
+                ik = (norm_inst, occ)
                 pos = pos_map.get(ik)
                 if pos is None:
                     pos = len(pos_map)
                     pos_map[ik] = pos
-                    orig_labels.append(ik[0])
+                    orig_rows.append(k)
                 spl_pos[k] = pos
-            if isinstance(inst_idx, pd.MultiIndex):
-                index = pd.MultiIndex.from_tuples(orig_labels, names=inst_idx.names)
-            else:
-                index = pd.Index(orig_labels, name=inst_idx.name)
-            return spl_pos, index
+            index = inst_idx.take(orig_rows)
+            return spl_pos, sample_codes, index
 
         seen_idx = {}
         pos_map = {}
         idx_counts = {}
         for pos, inst in enumerate(index):
-            occ = seen_idx.get(inst, 0)
-            seen_idx[inst] = occ + 1
-            pos_map[(inst, occ)] = pos
-            idx_counts[inst] = occ + 1
+            norm_inst = _normalize_label(inst)
+            occ = seen_idx.get(norm_inst, 0)
+            seen_idx[norm_inst] = occ + 1
+            pos_map[(norm_inst, occ)] = pos
+            idx_counts[norm_inst] = occ + 1
 
-        for inst, expected in idx_counts.items():
-            key_counts = counts_by_inst.get(inst)
-            if expected > 1 or (key_counts and max(key_counts.values()) > 1):
-                if not key_counts or any(c != expected for c in key_counts.values()):
-                    got = sorted(set(key_counts.values())) if key_counts else []
-                    raise ValueError(
-                        f"Empirical received duplicate instance label {inst!r} "
-                        "that cannot be matched unambiguously to index "
-                        f"(expected {expected} rows per sample, got counts {got})."
-                    )
+        for norm_inst, expected in idx_counts.items():
+            sc_counts = counts_by_inst.get(norm_inst)
+            if (
+                not sc_counts
+                or len(sc_counts) != n_samples
+                or any(c != expected for c in sc_counts.values())
+            ):
+                got = sorted(set(sc_counts.values())) if sc_counts else []
+                present = len(sc_counts) if sc_counts else 0
+                label = _format_norm_label(norm_inst)
+                raise ValueError(
+                    f"Empirical received instance label {label} that cannot be "
+                    f"matched unambiguously to index (expected {expected} rows in "
+                    f"each of {n_samples} samples, found in {present} samples with "
+                    f"counts {got})."
+                )
 
-        spl_pos = np.array([pos_map.get(ik, -1) for ik in inst_keys], dtype=int)
-        return spl_pos, index
+        spl_pos = np.array(
+            [pos_map.get((norm_inst, occ), -1) for norm_inst, occ, _ in inst_keys],
+            dtype=int,
+        )
+        return spl_pos, sample_codes, index
 
     def _init_sorted(self):
         """Initialize sorted version of spl."""
@@ -247,16 +269,19 @@ class Empirical(BaseDistribution):
         sorted = {}
         weights = {}
         if self._spl_pos is not None:
+            pos_groups = self._get_pos_groups()
+            spl_col_arrs = {col: self.spl[col].to_numpy() for col in cols}
+            w_arr = self.weights.to_numpy() if self.weights is not None else None
             for pos in range(len(self.index)):
                 sorted[pos] = {}
                 weights[pos] = {}
-                mask = self._spl_pos == pos
+                rows = pos_groups[pos]
                 for col in cols:
-                    spl_t = self.spl[col].to_numpy()[mask]
+                    spl_t = spl_col_arrs[col][rows]
                     sorter = np.argsort(spl_t)
                     sorted[pos][col] = spl_t[sorter]
-                    if self.weights is not None:
-                        weights[pos][col] = self.weights.to_numpy()[mask][sorter]
+                    if w_arr is not None:
+                        weights[pos][col] = w_arr[rows][sorter]
                     else:
                         weights[pos][col] = np.ones(len(spl_t))
             self._sorted = sorted
@@ -295,6 +320,34 @@ class Empirical(BaseDistribution):
             x = (x,)
         return x
 
+    def _get_pos_groups(self):
+        """Return cached tuple of row-index arrays grouped by position."""
+        if self._pos_groups is None:
+            self._pos_groups = _build_pos_groups(self._spl_pos, len(self.index))
+        return self._pos_groups
+
+    def _extract_sample_arrays(self, values):
+        """Stack per-sample row arrays ordered by position using sample codes."""
+        valid = np.flatnonzero(self._spl_pos >= 0)
+        if len(valid) == 0:
+            return np.stack([], axis=0)
+        codes = self._spl_sample_codes[valid]
+        order_by_code = np.argsort(codes, kind="stable")
+        sorted_codes = codes[order_by_code]
+        sorted_rows = valid[order_by_code]
+        split_pts = np.flatnonzero(sorted_codes[1:] != sorted_codes[:-1]) + 1
+        starts = np.concatenate(([0], split_pts))
+        ends = np.concatenate((split_pts, [len(sorted_codes)]))
+        # Since valid is ascending and argsort is stable, sorted_rows[starts]
+        # gives each sample's first appearance in spl (even for NA code -1).
+        group_order = np.argsort(sorted_rows[starts], kind="stable")
+        grouped = []
+        for g in group_order:
+            rows = sorted_rows[starts[g] : ends[g]]
+            order = np.argsort(self._spl_pos[rows], kind="stable")
+            grouped.append(values[rows][order])
+        return np.stack(grouped, axis=0)
+
     def _get_spl_array(self):
         """Return cached sample array of shape (n_samples, n_instances, n_cols)."""
         if self.ndim == 0:
@@ -303,14 +356,7 @@ class Empirical(BaseDistribution):
             return self._spl_array
 
         if self._spl_pos is not None:
-            spl_vals = self.spl.to_numpy()
-            lvl0 = self.spl.index.get_level_values(0)
-            spl_values = []
-            for spl_ix in self._spl_indices:
-                mask = (lvl0 == spl_ix) & (self._spl_pos >= 0)
-                order = np.argsort(self._spl_pos[mask], kind="stable")
-                spl_values.append(spl_vals[mask][order])
-            self._spl_array = np.stack(spl_values, axis=0)
+            self._spl_array = self._extract_sample_arrays(self.spl.to_numpy())
             return self._spl_array
 
         spl_values = []
@@ -330,14 +376,7 @@ class Empirical(BaseDistribution):
             return self._weights_array
 
         if self._spl_pos is not None:
-            w_vals = self.weights.to_numpy()
-            lvl0 = self.weights.index.get_level_values(0)
-            weights_values = []
-            for spl_ix in self._spl_indices:
-                mask = (lvl0 == spl_ix) & (self._spl_pos >= 0)
-                order = np.argsort(self._spl_pos[mask], kind="stable")
-                weights_values.append(w_vals[mask][order])
-            self._weights_array = np.stack(weights_values, axis=0)
+            self._weights_array = self._extract_sample_arrays(self.weights.to_numpy())
             return self._weights_array
 
         weights_values = []
@@ -446,13 +485,13 @@ class Empirical(BaseDistribution):
         if rowidx is not None:
             rowidx_loc = index[rowidx]
             if self._spl_pos is not None or rowidx_loc.has_duplicates:
-                spl_pos = (
-                    self._spl_pos
-                    if self._spl_pos is not None
-                    else self._compute_spl_pos(index)[0]
-                )
+                if self._spl_pos is not None:
+                    pos_groups = self._get_pos_groups()
+                else:
+                    spl_pos = self._compute_spl_pos(index)[0]
+                    pos_groups = _build_pos_groups(spl_pos, len(index))
                 target_pos = np.atleast_1d(np.arange(len(index))[rowidx])
-                take_parts = [np.flatnonzero(spl_pos == p) for p in target_pos]
+                take_parts = [pos_groups[p] for p in target_pos]
                 take_idx = (
                     np.concatenate(take_parts)
                     if take_parts
@@ -577,12 +616,13 @@ class Empirical(BaseDistribution):
                 mean_df = mean_df.reindex(range(len(self.index)))
                 mean_df.index = self.index
                 return mean_df
+            pos_groups = self._get_pos_groups()
             spl_arr = spl.to_numpy()
             w_arr = self.weights.to_numpy()
             rows = [
                 np.average(
-                    spl_arr[self._spl_pos == pos],
-                    weights=w_arr[self._spl_pos == pos],
+                    spl_arr[pos_groups[pos]],
+                    weights=w_arr[pos_groups[pos]],
                     axis=0,
                 )
                 for pos in range(len(self.index))
@@ -636,13 +676,14 @@ class Empirical(BaseDistribution):
                 var_df = var_df.reindex(range(len(self.index)))
                 var_df.index = self.index
                 return var_df
+            pos_groups = self._get_pos_groups()
             mean_arr = self.mean().to_numpy()
             spl_arr = spl.to_numpy()
             w_arr = self.weights.to_numpy()
             rows = [
                 np.average(
-                    (spl_arr[self._spl_pos == pos] - mean_arr[pos]) ** 2,
-                    weights=w_arr[self._spl_pos == pos],
+                    (spl_arr[pos_groups[pos]] - mean_arr[pos]) ** 2,
+                    weights=w_arr[pos_groups[pos]],
                     axis=0,
                 )
                 for pos in range(len(self.index))
@@ -1002,3 +1043,38 @@ def _ppf_np(spl, x, weights=None, assume_sorted=False):
 def is_scalar_notnone(obj):
     """Check if obj is scalar and not None."""
     return obj is not None and np.isscalar(obj)
+
+
+_NA_LABEL = object()
+
+
+def _build_pos_groups(spl_pos, n_pos):
+    """Group row indices by non-negative position in ``0..n_pos - 1``."""
+    valid = np.flatnonzero(spl_pos >= 0)
+    valid_pos = spl_pos[valid]
+    order = np.argsort(valid_pos, kind="stable")
+    sorted_pos = valid_pos[order]
+    sorted_rows = valid[order]
+    bounds = np.searchsorted(sorted_pos, np.arange(n_pos + 1))
+    return tuple(sorted_rows[bounds[pos] : bounds[pos + 1]] for pos in range(n_pos))
+
+
+def _normalize_label(label):
+    """Return a hashable, null-safe key matching pandas MultiIndex NA semantics."""
+    if isinstance(label, tuple):
+        return tuple(_normalize_label(item) for item in label)
+    try:
+        if pd.isna(label):
+            return _NA_LABEL
+    except (TypeError, ValueError):
+        pass
+    return label
+
+
+def _format_norm_label(label):
+    """Format a normalized label key cleanly for error messages."""
+    if label is _NA_LABEL:
+        return "NA"
+    if isinstance(label, tuple):
+        return repr(tuple("NA" if item is _NA_LABEL else item for item in label))
+    return repr(label)

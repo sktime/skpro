@@ -650,3 +650,433 @@ def test_empirical_unique_iloc_duplicate_misaligned_weights_raises():
     assert emp_uniq.mean().shape == (2, 1)
     with pytest.raises(ValueError):
         emp_uniq.iloc[[0, 0]]
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+@pytest.mark.parametrize("use_weights", [False, True])
+def test_empirical_missing_sample_ids_iloc_and_direct(use_weights):
+    """Test missing sample IDs (NaN, NaT, NA) with duplicate instances and iloc."""
+    idx_uniq_ref = pd.MultiIndex.from_product([[0, 1], [0, 1]])
+    vals_dup = {"t": [1.0, 10.0, 3.0, 30.0]}
+    w_dup = [1.0, 4.0, 3.0, 5.0] if use_weights else None
+    emp_ref = Empirical(
+        pd.DataFrame(vals_dup, index=idx_uniq_ref),
+        weights=pd.Series(w_dup, index=idx_uniq_ref) if use_weights else None,
+        index=pd.Index([0, 1]),
+        columns=["t"],
+    )
+
+    # C1: emp.iloc[[0, 0]] with sample IDs (np.nan, 1.0)
+    idx_c1 = pd.MultiIndex.from_tuples([(np.nan, 0), (1.0, 0)])
+    spl_c1 = pd.DataFrame({"t": [1.0, 3.0]}, index=idx_c1)
+    w_c1 = pd.Series([1.0, 3.0], index=idx_c1) if use_weights else None
+    emp_c1 = Empirical(spl_c1, weights=w_c1, index=pd.Index([0]), columns=["t"])
+    emp_c1_dup = emp_c1.iloc[[0, 0]]
+    pd.testing.assert_index_equal(emp_c1_dup.index, pd.Index([0, 0]))
+    # Compare against non-missing sample IDs [0, 1] because pre-existing
+    # unique-index weighted _var fails on NaN sample IDs via means.loc[x.index].
+    idx_c1_ref = pd.MultiIndex.from_tuples([(0, 0), (1, 0)])
+    emp_c1_ref = Empirical(
+        pd.DataFrame({"t": [1.0, 3.0]}, index=idx_c1_ref),
+        weights=pd.Series([1.0, 3.0], index=idx_c1_ref) if use_weights else None,
+        index=pd.Index([0]),
+        columns=["t"],
+    )
+    expected_mean = pd.concat([emp_c1_ref.mean(), emp_c1_ref.mean()])
+    expected_var = pd.concat([emp_c1_ref.var(), emp_c1_ref.var()])
+    _assert_frame_values_and_index(emp_c1_dup.mean(), expected_mean, pd.Index([0, 0]))
+    _assert_frame_values_and_index(emp_c1_dup.var(), expected_var, pd.Index([0, 0]))
+    spl_c1_draws = emp_c1_dup.sample(3)
+    assert spl_c1_draws.shape == (6, 1)
+    assert set(spl_c1_draws["t"]).issubset({1.0, 3.0})
+
+    # C2 & C3: direct duplicate index with NaN, NaT, and Int64 NA sample IDs
+    sample_id_cases = [
+        pd.Index([np.nan, 1.0]),
+        pd.DatetimeIndex([pd.NaT, pd.Timestamp("2020-01-01")]),
+        pd.Index([pd.NA, 1], dtype="Int64"),
+    ]
+    for svals in sample_id_cases:
+        idx_c = pd.MultiIndex.from_product([svals, [0, 0]])
+        ed = Empirical(
+            pd.DataFrame(vals_dup, index=idx_c),
+            weights=pd.Series(w_dup, index=idx_c) if use_weights else None,
+            index=pd.Index([0, 0]),
+            columns=["t"],
+        )
+        _assert_frame_values_and_index(ed.mean(), emp_ref.mean(), pd.Index([0, 0]))
+        _assert_frame_values_and_index(ed.var(), emp_ref.var(), pd.Index([0, 0]))
+        draws = ed.sample(3)
+        for s in range(3):
+            assert draws.iloc[s * 2, 0] in {1.0, 3.0}
+            assert draws.iloc[s * 2 + 1, 0] in {10.0, 30.0}
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+@pytest.mark.parametrize("use_weights", [False, True])
+@pytest.mark.parametrize("explicit_index", [False, True])
+def test_empirical_missing_instance_labels(use_weights, explicit_index):
+    """Test missing instance labels (NaN, None, NaT, NA) group to two rows."""
+    idx_ref = pd.MultiIndex.from_product([[0, 1], [0, 1]])
+    vals = {"t": [1.0, 10.0, 3.0, 30.0]}
+    w_vals = [1.0, 4.0, 3.0, 5.0] if use_weights else None
+    emp_ref = Empirical(
+        pd.DataFrame(vals, index=idx_ref),
+        weights=pd.Series(w_vals, index=idx_ref) if use_weights else None,
+        index=pd.Index([0, 1]),
+        columns=["t"],
+    )
+
+    # Reported reproduction: duplicate np.nan labels, expected mean [2.0, 20.0] (unwt)
+    idx_nan = pd.MultiIndex.from_product(
+        [[0, 1], [np.nan, np.nan]], names=["s", "inst"]
+    )
+    index_arg = pd.Index([np.nan, np.nan], name="inst") if explicit_index else None
+    ed_nan = Empirical(
+        pd.DataFrame(vals, index=idx_nan),
+        weights=pd.Series(w_vals, index=idx_nan) if use_weights else None,
+        index=index_arg,
+        columns=["t"],
+    )
+    assert ed_nan.shape == (2, 1)
+    assert ed_nan.index.name == "inst"
+    assert ed_nan.index.isna().all()
+    pd.testing.assert_frame_equal(
+        ed_nan.mean().reset_index(drop=True), emp_ref.mean().reset_index(drop=True)
+    )
+    pd.testing.assert_frame_equal(
+        ed_nan.var().reset_index(drop=True), emp_ref.var().reset_index(drop=True)
+    )
+    if not use_weights:
+        assert ed_nan.mean()["t"].tolist() == [2.0, 20.0]
+    draws = ed_nan.sample(3)
+    for s in range(3):
+        assert draws.iloc[s * 2, 0] in {1.0, 3.0}
+        assert draws.iloc[s * 2 + 1, 0] in {10.0, 30.0}
+
+    # MultiIndex tuple containing missing element
+    idx_mi = pd.MultiIndex.from_tuples(
+        [(0, "a", np.nan), (0, "a", np.nan), (1, "a", np.nan), (1, "a", np.nan)],
+        names=["s", "grp", "inst"],
+    )
+    mi_arg = (
+        pd.MultiIndex.from_tuples([("a", np.nan), ("a", np.nan)], names=["grp", "inst"])
+        if explicit_index
+        else None
+    )
+    ed_mi = Empirical(
+        pd.DataFrame(vals, index=idx_mi),
+        weights=pd.Series(w_vals, index=idx_mi) if use_weights else None,
+        index=mi_arg,
+        columns=["t"],
+    )
+    assert ed_mi.shape == (2, 1)
+    assert list(ed_mi.index.names) == ["grp", "inst"]
+    pd.testing.assert_frame_equal(
+        ed_mi.mean().reset_index(drop=True), emp_ref.mean().reset_index(drop=True)
+    )
+
+    # Other pandas missing-label representations and dtype preservation
+    missing_indices = [
+        pd.Index([None, None], dtype=object, name="inst"),
+        pd.DatetimeIndex([pd.NaT, pd.NaT], name="inst"),
+        pd.Index([pd.NA, pd.NA], dtype="Int64", name="inst"),
+        pd.Index([pd.NA, pd.NA], dtype="string", name="inst"),
+    ]
+    for mvals in missing_indices:
+        idx_m = pd.MultiIndex.from_product([[0, 1], mvals], names=["s", "inst"])
+        ed_m = Empirical(
+            pd.DataFrame(vals, index=idx_m),
+            weights=pd.Series(w_vals, index=idx_m) if use_weights else None,
+            index=mvals if explicit_index else None,
+            columns=["t"],
+        )
+        assert ed_m.shape == (2, 1)
+        assert ed_m.index.name == "inst"
+        if explicit_index:
+            assert ed_m.index.dtype == mvals.dtype
+        else:
+            assert ed_m.index.dtype == idx_m.droplevel(0).dtype
+        pd.testing.assert_frame_equal(
+            ed_m.mean().reset_index(drop=True), emp_ref.mean().reset_index(drop=True)
+        )
+
+    # Legitimate string labels resembling missing markers must not collide with NaN
+    idx_str = pd.MultiIndex.from_product([[0, 1], ["<NA>", "nan"]])
+    ed_str = Empirical(
+        pd.DataFrame(vals, index=idx_str),
+        weights=pd.Series(w_vals, index=idx_str) if use_weights else None,
+        index=pd.Index(["<NA>", "nan"]),
+        columns=["t"],
+    )
+    assert ed_str.shape == (2, 1)
+    pd.testing.assert_frame_equal(
+        ed_str.mean().reset_index(drop=True), emp_ref.mean().reset_index(drop=True)
+    )
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+@pytest.mark.parametrize("use_weights", [False, True])
+@pytest.mark.parametrize(
+    "case",
+    [
+        "disjoint_explicit",
+        "disjoint_inferred",
+        "absent_singleton",
+        "singleton_missing_in_one_sample",
+        "sample_with_only_unused_label",
+    ],
+)
+def test_empirical_duplicate_index_incomplete_samples_raises(use_weights, case):
+    """Test incomplete duplicate-index sample mappings raise ValueError on init."""
+    if case in ("disjoint_explicit", "disjoint_inferred"):
+        idx = pd.MultiIndex.from_tuples([(0, 0), (0, 0), (1, 1), (1, 1)])
+        vals = {"t": [1.0, 10.0, 3.0, 30.0]}
+        index = pd.Index([0, 0, 1, 1]) if case == "disjoint_explicit" else None
+    elif case == "absent_singleton":
+        idx = pd.MultiIndex.from_product([[0, 1], [0, 0]])
+        vals = {"t": [1.0, 10.0, 3.0, 30.0]}
+        index = pd.Index([0, 0, 1])
+    elif case == "singleton_missing_in_one_sample":
+        idx = pd.MultiIndex.from_tuples([(0, 0), (0, 0), (0, 1), (1, 0), (1, 0)])
+        vals = {"t": [1.0, 10.0, 5.0, 3.0, 30.0]}
+        index = pd.Index([0, 0, 1])
+    else:
+        idx = pd.MultiIndex.from_tuples([(0, 0), (0, 0), (1, 0), (1, 0), (2, 99)])
+        vals = {"t": [1.0, 10.0, 3.0, 30.0, 999.0]}
+        index = pd.Index([0, 0])
+
+    weights = (
+        pd.Series(np.arange(1.0, len(idx) + 1.0), index=idx) if use_weights else None
+    )
+    with pytest.raises(ValueError):
+        Empirical(
+            pd.DataFrame(vals, index=idx), weights=weights, index=index, columns=["t"]
+        )
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+def test_empirical_pos_groups_cache_and_iloc_consistency():
+    """Test cached positional groups stay isolated across repeated/reordered iloc."""
+    # Interleaved samples with an unused extra label (99) and duplicate instance 0.
+    tuples_dup = [
+        (0, 0),
+        (1, 0),
+        (0, 99),
+        (0, 1),
+        (0, 0),
+        (1, 0),
+        (1, 1),
+        (1, 99),
+    ]
+    tuples_uniq = [
+        (0, 0),
+        (1, 0),
+        (0, 99),
+        (0, 2),
+        (0, 1),
+        (1, 1),
+        (1, 2),
+        (1, 99),
+    ]
+    vals = {"t": [1.0, 2.0, 999.0, 100.0, 10.0, 20.0, 200.0, 888.0]}
+    w_vals = [1.0, 3.0, 50.0, 2.0, 4.0, 5.0, 6.0, 60.0]
+
+    idx_dup = pd.MultiIndex.from_tuples(tuples_dup)
+    idx_uniq = pd.MultiIndex.from_tuples(tuples_uniq)
+    emp_dup = Empirical(
+        pd.DataFrame(vals, index=idx_dup),
+        weights=pd.Series(w_vals, index=idx_dup),
+        index=pd.Index([0, 0, 1]),
+        columns=["t"],
+    )
+    emp_uniq = Empirical(
+        pd.DataFrame(vals, index=idx_uniq),
+        weights=pd.Series(w_vals, index=idx_uniq),
+        index=pd.Index([0, 1, 2]),
+        columns=["t"],
+    )
+
+    orig_mean = emp_dup.mean().copy()
+    orig_var = emp_dup.var().copy()
+    orig_groups = emp_dup._pos_groups
+    assert orig_groups is not None
+
+    sel = [2, 0, 2, -1, 1]
+    sub_dup = emp_dup.iloc[sel]
+    sub_uniq = emp_uniq.iloc[sel]
+    expected_idx = emp_dup.index[sel]
+    _assert_frame_values_and_index(sub_dup.mean(), sub_uniq.mean(), expected_idx)
+    _assert_frame_values_and_index(sub_dup.var(), sub_uniq.var(), expected_idx)
+    _assert_frame_values_and_index(sub_dup.energy(), sub_uniq.energy(), expected_idx)
+    np.testing.assert_array_equal(sub_dup._get_spl_array(), sub_uniq._get_spl_array())
+    np.testing.assert_array_equal(
+        sub_dup._get_weights_array(), sub_uniq._get_weights_array()
+    )
+
+    # Parent cached positional groups and statistics must be untouched by iloc.
+    assert emp_dup._pos_groups is orig_groups
+    _assert_frame_values_and_index(emp_dup.mean(), orig_mean, emp_dup.index)
+    _assert_frame_values_and_index(emp_dup.var(), orig_var, emp_dup.index)
+
+    # Repeating rows on a unique-index Empirical must not populate its _pos_groups.
+    emp_uniq_rep = emp_uniq.iloc[[0, 0, -1]]
+    assert emp_uniq._pos_groups is None
+    assert emp_uniq_rep._pos_groups is not None
+    _assert_frame_values_and_index(
+        emp_uniq_rep.mean(),
+        emp_uniq.mean().iloc[[0, 0, -1]],
+        pd.Index([0, 0, 2]),
+    )
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+def test_empirical_extract_sample_arrays_preserves_missing_id_order():
+    """Test sample-array grouping keeps first-appearance order when NA ID is mid/end."""
+    # Sample IDs appear in order [1.0, np.nan, 2.0], interleaved across instances.
+    tuples = [
+        (1.0, 0),
+        (np.nan, 0),
+        (2.0, 0),
+        (1.0, 0),
+        (2.0, 0),
+        (np.nan, 0),
+    ]
+    vals = {"t": [1.0, 2.0, 3.0, 10.0, 30.0, 20.0]}
+    w_vals = [1.0, 2.0, 3.0, 4.0, 6.0, 5.0]
+    idx = pd.MultiIndex.from_tuples(tuples)
+    emp = Empirical(
+        pd.DataFrame(vals, index=idx),
+        weights=pd.Series(w_vals, index=idx),
+        index=pd.Index([0, 0]),
+        columns=["t"],
+    )
+
+    expected_spl = np.array([[[1.0], [10.0]], [[2.0], [20.0]], [[3.0], [30.0]]])
+    expected_w = np.array([[1.0, 4.0], [2.0, 5.0], [3.0, 6.0]])
+    np.testing.assert_array_equal(emp._get_spl_array(), expected_spl)
+    np.testing.assert_array_equal(emp._get_weights_array(), expected_w)
+
+    # Compare statistics against a non-missing reference with unique indices.
+    idx_ref = pd.MultiIndex.from_tuples(
+        [(0, 0), (1, 0), (2, 0), (0, 1), (2, 1), (1, 1)]
+    )
+    emp_ref = Empirical(
+        pd.DataFrame(vals, index=idx_ref),
+        weights=pd.Series(w_vals, index=idx_ref),
+        index=pd.Index([0, 1]),
+        columns=["t"],
+    )
+    _assert_frame_values_and_index(emp.mean(), emp_ref.mean(), pd.Index([0, 0]))
+    _assert_frame_values_and_index(emp.var(), emp_ref.var(), pd.Index([0, 0]))
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+def test_empirical_distinct_string_labels_do_not_collide_with_missing():
+    """Test string labels 'None', 'nan', '<NA>' stay distinct from missing labels."""
+    labels = ["None", "nan", "<NA>", np.nan, np.nan]
+    tuples = [(s, lbl) for s in (0, 1) for lbl in labels]
+    vals = {"t": [1.0, 2.0, 3.0, 4.0, 5.0, 10.0, 20.0, 30.0, 40.0, 50.0]}
+    idx = pd.MultiIndex.from_tuples(tuples)
+    index_arg = pd.Index(["None", "nan", "<NA>", np.nan, np.nan], dtype=object)
+    emp = Empirical(
+        pd.DataFrame(vals, index=idx),
+        index=index_arg,
+        columns=["t"],
+    )
+    assert emp.shape == (5, 1)
+    assert emp.mean()["t"].tolist() == [5.5, 11.0, 16.5, 22.0, 27.5]
+    assert list(emp.index[:3]) == ["None", "nan", "<NA>"]
+    assert emp.index[3:].isna().all()
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+@pytest.mark.parametrize("use_weights", [False, True])
+def test_empirical_inferred_multiindex_preserves_nullable_dtype(use_weights):
+    """Test inferred duplicate MultiIndex preserves nullable extension level dtypes."""
+    vals = {"t": [1.0, 10.0, 3.0, 30.0]}
+    w_vals = [1.0, 4.0, 3.0, 5.0] if use_weights else None
+
+    idx_ref = pd.MultiIndex.from_product([[0, 1], [0, 1]])
+    emp_ref = Empirical(
+        pd.DataFrame(vals, index=idx_ref),
+        weights=pd.Series(w_vals, index=idx_ref) if use_weights else None,
+        index=pd.Index([0, 1]),
+        columns=["t"],
+    )
+
+    # All-NA nullable Int64 level in a MultiIndex (Minor Finding #1 reproduction).
+    idx_int64 = pd.MultiIndex.from_arrays(
+        [
+            [0, 0, 1, 1],
+            ["a", "a", "a", "a"],
+            pd.array([pd.NA, pd.NA, pd.NA, pd.NA], dtype="Int64"),
+        ],
+        names=["s", "g", "i"],
+    )
+    emp_int64 = Empirical(
+        pd.DataFrame(vals, index=idx_int64),
+        weights=pd.Series(w_vals, index=idx_int64) if use_weights else None,
+        columns=["t"],
+    )
+    assert emp_int64.shape == (2, 1)
+    assert list(emp_int64.index.names) == ["g", "i"]
+    assert isinstance(emp_int64.index, pd.MultiIndex)
+    assert emp_int64.index.levels[1].dtype == pd.Int64Dtype()
+    assert emp_int64.index.get_level_values("i").isna().all()
+    if not use_weights:
+        assert emp_int64.mean()["t"].tolist() == [2.0, 20.0]
+    pd.testing.assert_frame_equal(
+        emp_int64.mean().reset_index(drop=True),
+        emp_ref.mean().reset_index(drop=True),
+    )
+    pd.testing.assert_frame_equal(
+        emp_int64.var().reset_index(drop=True),
+        emp_ref.var().reset_index(drop=True),
+    )
+
+    # Mixed concrete + duplicate NA Int64 values and non-default ordering.
+    idx_mix = pd.MultiIndex.from_arrays(
+        [
+            [0, 0, 0, 1, 1, 1],
+            ["a", "a", "b", "a", "a", "b"],
+            pd.array([pd.NA, pd.NA, 7, pd.NA, pd.NA, 7], dtype="Int64"),
+        ],
+        names=["s", "g", "i"],
+    )
+    vals_mix = {"t": [1.0, 10.0, 100.0, 3.0, 30.0, 300.0]}
+    w_mix = [1.0, 4.0, 2.0, 3.0, 5.0, 6.0] if use_weights else None
+    emp_mix = Empirical(
+        pd.DataFrame(vals_mix, index=idx_mix),
+        weights=pd.Series(w_mix, index=idx_mix) if use_weights else None,
+        columns=["t"],
+    )
+    assert emp_mix.index.levels[1].dtype == pd.Int64Dtype()
+    assert list(emp_mix.index.names) == ["g", "i"]
+    assert emp_mix.index.get_level_values("i")[:2].isna().all()
+    assert emp_mix.index.get_level_values("i")[2] == 7
+    if not use_weights:
+        assert emp_mix.mean()["t"].tolist() == [2.0, 20.0, 200.0]
+    assert emp_mix.mean().index.levels[1].dtype == pd.Int64Dtype()
+    assert emp_mix.var().index.levels[1].dtype == pd.Int64Dtype()
