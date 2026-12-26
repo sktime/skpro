@@ -92,6 +92,40 @@ class HistogramQPD(_DelegatedDistribution):
         "distr:measuretype": "continuous",
     }
 
+    _formula_docs = {
+        "pdf": r"""
+    For sorted quantiles :math:`q_1 < \dots < q_N` at quantile points
+    :math:`0 \le p_1 < \dots < p_N \le 1`, the interior probability density
+    function is piecewise constant:
+
+    .. math::
+        f(x) = \frac{p_{i+1} - p_i}{q_{i+1} - q_i},
+        \quad q_i \le x < q_{i+1}
+
+    Tail behaviour outside :math:`[q_1, q_N]` is determined by ``tails``
+    (``"uniform"``, ``"none"``, ``"mass"``, or a ``BaseDistribution``).
+    """,
+        "cdf": r"""
+    On each interior interval :math:`[q_i, q_{i+1}]`, the cumulative
+    distribution function interpolates linearly:
+
+    .. math::
+        F(x) = p_i + (p_{i+1} - p_i) \frac{x - q_i}{q_{i+1} - q_i},
+        \quad q_i \le x \le q_{i+1}
+
+    with tail mass :math:`p_1` below :math:`q_1` and :math:`1 - p_N` above
+    :math:`q_N` handled according to ``tails``.
+    """,
+        "ppf": r"""
+    On each interior interval :math:`[p_i, p_{i+1}]`, the quantile function
+    interpolates linearly:
+
+    .. math::
+        F^{-1}(u) = q_i + (q_{i+1} - q_i) \frac{u - p_i}{p_{i+1} - p_i},
+        \quad p_i \le u \le p_{i+1}
+    """,
+    }
+
     def __init__(self, quantiles, tails="uniform", index=None, columns=None):
         self.quantiles = quantiles
         self.tails = tails
@@ -187,14 +221,16 @@ class HistogramQPD(_DelegatedDistribution):
             edges, masses = list(qvals), list(interior_mass)
             if tails == "uniform" and lower_mass > 0:
                 d = interior_mass[0] / (qvals[1] - qvals[0])
-                edges, masses = [qvals[0] - lower_mass / d] + edges, [
-                    lower_mass
-                ] + masses
+                edges, masses = (
+                    [qvals[0] - lower_mass / d] + edges,
+                    [lower_mass] + masses,
+                )
             if tails == "uniform" and upper_mass > 0:
                 d = interior_mass[-1] / (qvals[-1] - qvals[-2])
-                edges, masses = edges + [qvals[-1] + upper_mass / d], masses + [
-                    upper_mass
-                ]
+                edges, masses = (
+                    edges + [qvals[-1] + upper_mass / d],
+                    masses + [upper_mass],
+                )
             # renormalize to one (exact for "uniform", drops tails for "none")
             masses = np.array(masses) / np.sum(masses)
             return np.array(edges), masses
