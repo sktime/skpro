@@ -1,6 +1,7 @@
 """Skellam probability distribution for skpro."""
 
 import numpy as np
+from scipy.special import i0e, i1e
 from scipy.stats import rv_discrete, skellam
 
 from skpro.distributions.adapters.scipy import _ScipyAdapter
@@ -109,22 +110,17 @@ class Skellam(_ScipyAdapter):
     def _energy_self(self):
         r"""Energy of self, w.r.t. self.
 
-        Uses :math:`\mathbb{E}[|X - Y|] = 2 \sum_{k \in \mathbb{Z}} F(k)(1 - F(k))`
-        truncated to the support between the :math:`10^{-16}` lower and upper tails.
+        If :math:`X, Y` are independent :math:`\text{Skellam}(\mu_1, \mu_2)`, then
+        :math:`X - Y \sim \text{Skellam}(m, m)` with :math:`m = \mu_1 + \mu_2`, so:
+
+        .. math::
+            \mathbb{E}[|X - Y|] = z e^{-z} (I_0(z) + I_1(z)),
+            \quad z = 2(\mu_1 + \mu_2)
         """
         mu1 = np.asarray(self._bc_params["mu1"], dtype=float)
         mu2 = np.asarray(self._bc_params["mu2"], dtype=float)
-
-        def self_energy_cell(m1, m2):
-            if m1 == 0.0 and m2 == 0.0:
-                return 0.0
-            lo = int(skellam.ppf(1e-16, m1, m2)) - 2
-            hi = int(skellam.isf(1e-16, m1, m2)) + 2
-            ks = np.arange(lo, hi + 1)
-            return 2.0 * float(np.sum(skellam.cdf(ks, m1, m2) * skellam.sf(ks, m1, m2)))
-
-        vec_energy = np.vectorize(self_energy_cell, otypes=[float])
-        energy_arr = vec_energy(mu1, mu2)
+        z = 2.0 * (mu1 + mu2)
+        energy_arr = z * (i0e(z) + i1e(z))
         if energy_arr.ndim > 0:
             energy_arr = energy_arr.sum(axis=1)
         return energy_arr
