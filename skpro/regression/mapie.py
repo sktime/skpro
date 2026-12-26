@@ -99,9 +99,6 @@ class MapieRegressor(BaseProbaRegressor):
         in which case an error is raised.
         If ``"mean"`` or ``"median"``, returns the mean or median of the
         predictions computed from the out-of-folds models.
-        Note: if you plan to set the ``ensemble`` argument to ``True`` in the
-        ``predict`` method, you have to specify an aggregation function.
-        Otherwise an error would be raised.
 
         The Jackknife+ interval can be interpreted as an interval around the
         median prediction, and is guaranteed to lie inside the interval,
@@ -129,14 +126,6 @@ class MapieRegressor(BaseProbaRegressor):
         - ``None``, to use the default ``AbsoluteConformityScore`` conformity
           score
         - ConformityScore: any ``ConformityScore`` class
-
-    ensemble: bool, optional, default=False
-        Boolean determining whether predictions are ensembled or not.
-        Ignored if ``cv`` is ``"prefit"`` or ``"split"``.
-
-        If ``False``, predictions areof the model trained on the full training set.
-        If ``True``, predictions from perturbed models are aggregated by
-        the aggregation function specified in the ``agg_function``attribute.
 
     random_state: None (default), ``int``, or ``RandomState`` instance
         Pseudo random number generator state used for random sampling.
