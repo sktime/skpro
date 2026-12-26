@@ -59,11 +59,15 @@ def test_poisson_energy_large_and_ordinary_rates():
     x = pd.DataFrame([[1e307], [1.5], [1e12 + 1e6]])
     with np.errstate(over="raise", invalid="raise"):
         energy = Poisson(mu=mu).energy(x)
-    # For the last row, evaluate the mass one standard deviation above the
-    # mean with 64 decimal digits: exp(k*log(mu) - loggamma(k+1) - mu).
-    mass = 2.4197064386226878e-7
-    offset = 1e6 * (2 * poisson.cdf(1e12 + 1e6, 1e12) - 1)
-    expected = [1e308 - 1e307, Poisson(mu=1.5).energy(1.5), offset + 2e12 * mass]
+    # At the mean 1.5 the energy is 2 * 1.5 * P(X=1).
+    at_mean = 4.5 * np.exp(-1.5)
+    # For k = 1e12 + 1e6, use mpmath at 100 decimal digits. Evaluate
+    # f(t) = exp(k*log(t) - t - loggamma(k+1)) at t = 1e12 for the mass
+    # and integrate f from 1e12 to infinity for the CDF, using t = k + u*sqrt(k).
+    mass = 2.419706438622688e-7
+    cdf = 0.8413448670538447
+    offset = 1e6 * (2 * cdf - 1)
+    expected = [1e308 - 1e307, at_mean, offset + 2e12 * mass]
     np.testing.assert_allclose(energy["energy"], expected, rtol=1e-12)
 
 
