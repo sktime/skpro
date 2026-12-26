@@ -44,6 +44,7 @@ __all__ = [
     "LogGamma",
     "LogLaplace",
     "LogNormal",
+    "LogUniform",
     "Maxwell",
     "MeanScale",
     "Mixture",
@@ -110,6 +111,7 @@ from skpro.distributions.loggamma import LogGamma
 from skpro.distributions.logistic import Logistic
 from skpro.distributions.loglaplace import LogLaplace
 from skpro.distributions.lognormal import LogNormal
+from skpro.distributions.loguniform import LogUniform
 from skpro.distributions.maxwell import Maxwell
 from skpro.distributions.meanscale import MeanScale
 from skpro.distributions.mixture import Mixture
