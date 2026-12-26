@@ -1,7 +1,9 @@
 # copyright: skpro developers, BSD-3-Clause License (see LICENSE file)
 """Poisson probability distribution."""
 
+import numpy as np
 import pandas as pd
+from scipy.special import i0e, i1e
 from scipy.stats import poisson, rv_discrete
 
 from skpro.distributions.adapters.scipy import _ScipyAdapter
@@ -80,8 +82,8 @@ class Poisson(_ScipyAdapter):
         "authors": ["fkiraly", "malikrafsan"],
         # estimator tags
         # --------------
-        "capabilities:approx": ["energy", "pdfnorm"],
-        "capabilities:exact": ["mean", "var", "pmf", "log_pmf", "cdf", "ppf"],
+        "capabilities:approx": ["pdfnorm"],
+        "capabilities:exact": ["mean", "var", "pmf", "log_pmf", "cdf", "ppf", "energy"],
         "distr:measuretype": "discrete",
         "distr:paramtype": "parametric",
         "broadcast_init": "on",
@@ -101,58 +103,32 @@ class Poisson(_ScipyAdapter):
         return [mu], {}
 
     def _energy_self(self):
-        """Energy of self, w.r.t. self (expected |X-Y| for i.i.d. X,Y ~ Poisson)."""
-        import numpy as np
-        from scipy.stats import poisson
+        """Expected absolute difference of two independent Poisson draws.
 
-        mu = np.atleast_1d(self._bc_params["mu"])
-        shape = mu.shape
-        result = np.zeros(shape)
-        for idx in np.ndindex(shape):
-            m = mu[idx]
-            max_k = int(np.ceil(poisson.ppf(0.999, m)))
-            pmf = poisson.pmf(np.arange(0, max_k + 1), m)
-            energy = 0.0
-            for i in range(max_k + 1):
-                for j in range(max_k + 1):
-                    energy += pmf[i] * pmf[j] * abs(i - j)
-            result[idx] = energy
-        # flatten to 1D if needed for DataFrame compatibility
-        if result.ndim > 1:
-            result = result.reshape(result.shape[0], -1).sum(axis=1)
-        # scalarize if needed
-        if getattr(self, "index", None) is None and result.size == 1:
-            return result.item()
-        return result
+        Their difference follows a symmetric Skellam distribution. Summing its
+        absolute first moment gives 2 mu exp(-2 mu) (I0(2 mu) + I1(2 mu)).
+        Use scaled Bessel functions to avoid exponential overflow.
+        """
+        z = 2.0 * self._bc_params["mu"]
+        energy = z * (i0e(z) + i1e(z))
+        if np.ndim(energy) > 1:
+            energy = energy.sum(axis=1)
+        return energy
 
     def _energy_x(self, x):
-        """Energy of self, w.r.t. a constant frame x.
+        """Expected absolute difference between a Poisson draw and x.
 
-        Expected |X-x| for X ~ Poisson.
+        Split the expectation at k = floor(x) and use
+        E[X 1{X <= k}] = mu P(X <= k - 1).
         """
-        import numpy as np
-        from scipy.stats import poisson
-
-        mu = np.atleast_1d(self._bc_params["mu"])
-        x = np.atleast_1d(x)
-        shape = np.broadcast(mu, x).shape
-        result = np.zeros(shape)
-        for idx in np.ndindex(shape):
-            m = np.broadcast_to(mu, shape)[idx]
-            x0 = np.broadcast_to(x, shape)[idx]
-            max_k = int(np.ceil(poisson.ppf(0.999, m)))
-            pmf = poisson.pmf(np.arange(0, max_k + 1), m)
-            energy = 0.0
-            for k in range(max_k + 1):
-                energy += pmf[k] * abs(k - x0)
-            result[idx] = energy
-        # flatten to 1D if needed for DataFrame compatibility
-        if result.ndim > 1:
-            result = result.reshape(result.shape[0], -1).sum(axis=1)
-        # scalarize if needed
-        if getattr(self, "index", None) is None and result.size == 1:
-            return result.item()
-        return result
+        mu = np.asarray(self._bc_params["mu"], dtype=float)
+        k = np.floor(x)
+        # The mass at infinity is zero, but scipy's pmf(inf) evaluates to NaN.
+        mass = poisson.pmf(np.where(np.isinf(k), -1, k), mu)
+        energy = (x - mu) * (2 * poisson.cdf(k, mu) - 1) + 2 * mu * mass
+        if np.ndim(energy) > 1:
+            energy = energy.sum(axis=1)
+        return energy
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):
