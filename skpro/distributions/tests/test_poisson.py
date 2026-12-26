@@ -45,6 +45,28 @@ def test_poisson_energy_at_zero_large_rate():
         assert Poisson(mu=mu).energy(0.0) == mu
 
 
+@pytest.mark.parametrize("mu", [1e16, 1e308])
+def test_poisson_energy_at_mean_large_rate(mu):
+    """At the mean, the central mass gives the normal limit to float precision."""
+    with np.errstate(over="raise", invalid="raise"):
+        energy = Poisson(mu=mu).energy(mu)
+    np.testing.assert_allclose(energy, np.sqrt(mu) * np.sqrt(2 / np.pi), rtol=1e-14)
+
+
+def test_poisson_energy_large_and_ordinary_rates():
+    """Large off-center observations and ordinary inputs can share a batch."""
+    mu = np.array([[1e308], [1.5], [1e12]])
+    x = pd.DataFrame([[1e307], [1.5], [1e12 + 1e6]])
+    with np.errstate(over="raise", invalid="raise"):
+        energy = Poisson(mu=mu).energy(x)
+    # For the last row, evaluate the mass one standard deviation above the
+    # mean with 64 decimal digits: exp(k*log(mu) - loggamma(k+1) - mu).
+    mass = 2.4197064386226878e-7
+    offset = 1e6 * (2 * poisson.cdf(1e12 + 1e6, 1e12) - 1)
+    expected = [1e308 - 1e307, Poisson(mu=1.5).energy(1.5), offset + 2e12 * mass]
+    np.testing.assert_allclose(energy["energy"], expected, rtol=1e-12)
+
+
 @pytest.mark.parametrize("x", [-np.inf, np.inf])
 def test_poisson_energy_infinite_input(x):
     """The distance to either infinity is infinite."""

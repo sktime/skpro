@@ -9,6 +9,32 @@ from scipy.stats import poisson, rv_discrete
 from skpro.distributions.adapters.scipy import _ScipyAdapter
 
 
+def _poisson_cdf_pmf(k, mu):
+    """Evaluate the Poisson CDF and mass at integer k for the energy formula."""
+    k, mu = np.broadcast_arrays(k, mu)
+    # Beyond this cutoff the smaller tail is bounded by exp(-800).
+    # Use its limiting value to avoid overflow inside scipy's cdf.
+    far = np.abs(k - mu) > 40 * np.sqrt(np.maximum(k, mu))
+    k = np.where(far, np.where(k < mu, -1, np.inf), k)
+
+    # At large k, scipy's log-pmf subtracts two huge, nearly equal terms.
+    large = np.isfinite(k) & (k >= 1e8) & (mu >= 0)
+    # The mass at infinity is zero, but scipy's pmf(inf) evaluates to NaN.
+    mass = np.asarray(poisson.pmf(np.where(large | np.isinf(k), -1, k), mu))
+    if np.any(large):
+        n = k[large]
+        root = np.sqrt(n)
+        # After the tail cutoff, |r| < 0.005 for n >= 1e8.
+        z = (n - mu[large]) / root
+        r = z / root
+        # Stirling's formula with n * (log(1-r) + r) expanded to avoid
+        # cancellation near the mean. The next Stirling term is O(n^-3).
+        scale = sum(r**j / (j + 2) for j in range(7))
+        exponent = -(z**2) * scale - 1 / n / 12
+        mass[large] = np.exp(exponent) / (np.sqrt(2 * np.pi) * root)
+    return poisson.cdf(k, mu), mass
+
+
 class Poisson(_ScipyAdapter):
     """Poisson distribution.
 
@@ -128,10 +154,9 @@ class Poisson(_ScipyAdapter):
         E[X 1{X <= k}] = mu P(X <= k - 1).
         """
         mu = np.asarray(self._bc_params["mu"], dtype=float)
-        k = np.floor(x)
-        # The mass at infinity is zero, but scipy's pmf(inf) evaluates to NaN.
-        mass = poisson.pmf(np.where(np.isinf(k), -1, k), mu)
-        energy = (x - mu) * (2 * poisson.cdf(k, mu) - 1) + 2 * (mu * mass)
+        k = np.floor(np.asarray(x, dtype=float))
+        cdf, mass = _poisson_cdf_pmf(k, mu)
+        energy = (x - mu) * (2 * cdf - 1) + 2 * (mu * mass)
         if np.ndim(energy) > 1:
             energy = energy.sum(axis=1)
         return energy
