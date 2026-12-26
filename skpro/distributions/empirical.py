@@ -78,6 +78,52 @@ class Empirical(BaseDistribution):
         "distr:paramtype": "nonparametric",
     }
 
+    _formula_docs = {
+        "cdf": r"""
+    Let :math:`s_1, \dots, s_N` be the empirical support points in ``spl`` with
+    normalized probability weights :math:`p_i = w_i / \sum_{j=1}^N w_j`
+    (or :math:`p_i = 1 / N` when ``weights=None``). The cumulative distribution
+    function is:
+
+    .. math::
+        F(x) = \sum_{i : s_i \le x} p_i
+    """,
+        "ppf": r"""
+    Let :math:`s_{(1)} \le \dots \le s_{(N)}` be the sorted support points with
+    corresponding normalized weights :math:`p_{(i)}`. The quantile function is:
+
+    .. math::
+        F^{-1}(q) = s_{(k)}, \quad
+        k = \min\left\{m \in \{1, \dots, N\} : \sum_{i=1}^{m} p_{(i)} \ge q\right\}
+    """,
+        "mean": r"""
+    The expected value is:
+
+    .. math::
+        \mathbb{E}[X] = \sum_{i=1}^{N} p_i \, s_i
+    """,
+        "var": r"""
+    The variance is:
+
+    .. math::
+        \operatorname{Var}(X) = \sum_{i=1}^{N} p_i \left(s_i - \mathbb{E}[X]\right)^2
+    """,
+        "energy": r"""
+    For i.i.d. draws :math:`X, Y` from the empirical distribution, the
+    self-energy is:
+
+    .. math::
+        \mathbb{E}[|X - Y|]
+        = 2 \sum_{i=1}^{N-1} C_i (1 - C_i) \left(s_{(i+1)} - s_{(i)}\right),
+        \quad C_i = \sum_{j=1}^{i} p_{(j)}
+
+    and the energy with respect to a constant :math:`x` is:
+
+    .. math::
+        \mathbb{E}[|X - x|] = \sum_{i=1}^{N} p_i \, |s_i - x|
+    """,
+    }
+
     def __init__(
         self,
         spl,
