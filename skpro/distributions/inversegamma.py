@@ -1,7 +1,9 @@
 # copyright: skpro developers, BSD-3-Clause License (see LICENSE file)
 """Inverse Gamma probability distribution."""
 
+import numpy as np
 import pandas as pd
+from scipy.special import gammaincc, gammaln
 from scipy.stats import invgamma, rv_continuous
 
 from skpro.distributions.adapters.scipy import _ScipyAdapter
@@ -42,8 +44,8 @@ class InverseGamma(_ScipyAdapter):
         "authors": ["meraldoantonio"],
         # estimator tags
         # --------------
-        "capabilities:approx": ["energy", "pdfnorm"],
-        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf"],
+        "capabilities:approx": ["pdfnorm"],
+        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf", "energy"],
         "distr:measuretype": "continuous",
         "distr:paramtype": "parametric",
         "broadcast_init": "on",
@@ -66,79 +68,53 @@ class InverseGamma(_ScipyAdapter):
         return [], {"a": alpha, "scale": scale}
 
     def _energy_self(self):
-        """Energy of self wrt self (expected |X-Y| for i.i.d. X,Y ~ InverseGamma)."""
-        import numpy as np
-        from scipy.integrate import quad
+        r"""Energy of self, w.r.t. self.
 
-        alpha = np.asarray(self._bc_params["alpha"])
-        beta = np.asarray(self._bc_params["beta"])
-        # Broadcast alpha and beta to the same shape
-        alpha_b, beta_b = np.broadcast_arrays(alpha, beta)
-        result = np.empty_like(alpha_b, dtype=float)
-        it = np.nditer(
-            [alpha_b, beta_b, result],
-            flags=["multi_index"],
-            op_flags=[["readonly"], ["readonly"], ["writeonly"]],
+        Computed analytically for :math:`\alpha > 1`:
+        :math:`\mathbb{E}[|X - Y|] = \frac{4\beta}{\alpha - 1}
+        \frac{\Gamma(2\alpha - 2)}{2^{2\alpha - 2}\Gamma(\alpha)\Gamma(\alpha - 1)}`;
+        returns :math:`\infty` for :math:`\alpha \le 1`.
+        """
+        alpha = np.asarray(self._bc_params["alpha"], dtype=float)
+        beta = np.asarray(self._bc_params["beta"], dtype=float)
+        finite = alpha > 1.0
+        safe_a = np.where(finite, alpha, 2.0)
+        mean = beta / (safe_a - 1.0)
+        log_coef = (
+            gammaln(2.0 * safe_a - 2.0)
+            - (2.0 * safe_a - 2.0) * np.log(2.0)
+            - gammaln(safe_a)
+            - gammaln(safe_a - 1.0)
         )
-        for a, b, out in it:
-            a_val = a.item()
-            b_val = b.item()
-
-            def cdf(x, a_val=a_val, b_val=b_val):
-                from scipy.stats import invgamma
-
-                return invgamma.cdf(x, a=a_val, scale=b_val)
-
-            def integrand(x, cdf=cdf):
-                F = cdf(x)
-                return 2 * F * (1 - F)
-
-            val, _ = quad(integrand, 0, np.inf, limit=200)
-            out[...] = val
-        # Always flatten to 1D of length n_rows for DataFrame compatibility
-        n_rows = 1 if self.index is None else len(self.index)
-        result = np.asarray(result).reshape(-1)
-        if result.shape[0] != n_rows:
-            result = result.reshape(n_rows, -1).sum(axis=1)
-        if self.index is None and n_rows == 1:
-            return result.item()
-        return result
+        energy_arr = np.where(finite, 4.0 * mean * np.exp(log_coef), np.inf)
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
 
     def _energy_x(self, x):
-        """Energy of self wrt constant frame (expected |X-x| for X ~ InverseGamma)."""
-        import numpy as np
-        from scipy.integrate import quad
-        from scipy.stats import invgamma
+        r"""Energy of self, w.r.t. a constant frame x.
 
-        alpha = np.asarray(self._bc_params["alpha"])
-        beta = np.asarray(self._bc_params["beta"])
-        x = np.asarray(x)
-        # Broadcast all to the same shape
-        alpha_b, beta_b, x_b = np.broadcast_arrays(alpha, beta, x)
-        result = np.empty_like(alpha_b, dtype=float)
-        it = np.nditer(
-            [alpha_b, beta_b, x_b, result],
-            flags=["multi_index"],
-            op_flags=[["readonly"], ["readonly"], ["readonly"], ["writeonly"]],
-        )
-        for a, b, x0, out in it:
-            a_val = a.item()
-            b_val = b.item()
-            x0_val = x0.item()
-
-            def integrand(t, a_val=a_val, b_val=b_val, x0_val=x0_val):
-                return np.abs(t - x0_val) * invgamma.pdf(t, a=a_val, scale=b_val)
-
-            val, _ = quad(integrand, 0, np.inf, limit=200)
-            out[...] = val
-        # Always flatten to 1D of length n_rows for DataFrame compatibility
-        n_rows = 1 if self.index is None else len(self.index)
-        result = np.asarray(result).reshape(-1)
-        if result.shape[0] != n_rows:
-            result = result.reshape(n_rows, -1).sum(axis=1)
-        if self.index is None and n_rows == 1:
-            return result.item()
-        return result
+        Computed analytically for :math:`\alpha > 1` via regularized upper
+        incomplete gamma functions; returns :math:`\infty` for :math:`\alpha \le 1`.
+        """
+        alpha = np.asarray(self._bc_params["alpha"], dtype=float)
+        beta = np.asarray(self._bc_params["beta"], dtype=float)
+        x_arr = np.asarray(x, dtype=float)
+        finite = alpha > 1.0
+        safe_a = np.where(finite, alpha, 2.0)
+        mean = beta / (safe_a - 1.0)
+        pos = x_arr > 0.0
+        is_inf = np.isposinf(x_arr)
+        fin_x = np.where(pos & ~is_inf, x_arr, beta)
+        u = beta / fin_x
+        cdf_val = gammaincc(safe_a, u)
+        part = mean * gammaincc(safe_a - 1.0, u)
+        inside = fin_x * (2.0 * cdf_val - 1.0) + mean - 2.0 * part
+        energy_pos = np.where(is_inf, np.inf, inside)
+        energy_arr = np.where(finite, np.where(pos, energy_pos, mean - x_arr), np.inf)
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):
