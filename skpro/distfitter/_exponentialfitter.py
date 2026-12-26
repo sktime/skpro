@@ -13,7 +13,7 @@ class ExponentialFitter(BaseDistFitter):
     distribution as the reciprocal of the sample mean:
     :math:`\hat{\lambda} = n / \sum x_i`.
 
-    The data passed to ``fit`` must be strictly positive.
+    The data passed to ``fit`` must be non-negative, and not all zeros.
 
     Examples
     --------
@@ -39,7 +39,7 @@ class ExponentialFitter(BaseDistFitter):
         Parameters
         ----------
         X : pandas DataFrame
-            Data to fit the distribution to. Must be strictly positive.
+            Data to fit the distribution to. Must be non-negative, not all zeros.
         C : ignored
 
         Returns
@@ -47,6 +47,10 @@ class ExponentialFitter(BaseDistFitter):
         self : reference to self
         """
         vals = X.values.ravel()
+        if np.any(vals < 0) or np.all(vals == 0):
+            raise ValueError(
+                "ExponentialFitter requires non-negative data that is not all zeros."
+            )
         self.rate_ = float(len(vals) / np.sum(vals))
         return self
 

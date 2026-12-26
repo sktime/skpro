@@ -402,6 +402,16 @@
       "contributions": [
         "code"
       ]
+    },
+    {
+      "login": "S-Shipra",
+      "name": "Shipra Singh",
+      "avatar_url": "https://github.com/S-Shipra.png",
+      "profile": "https://github.com/S-Shipra",
+      "contributions": [
+        "bug",
+        "code"
+      ]
     }
   ]
 }
