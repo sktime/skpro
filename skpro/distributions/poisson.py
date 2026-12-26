@@ -1,10 +1,38 @@
 # copyright: skpro developers, BSD-3-Clause License (see LICENSE file)
 """Poisson probability distribution."""
 
+import numpy as np
 import pandas as pd
+from scipy.special import i0e, i1e
 from scipy.stats import poisson, rv_discrete
 
 from skpro.distributions.adapters.scipy import _ScipyAdapter
+
+
+def _poisson_cdf_pmf(k, mu):
+    """Evaluate the Poisson CDF and mass at integer k for the energy formula."""
+    k, mu = np.broadcast_arrays(k, mu)
+    # Beyond this cutoff the smaller tail is bounded by exp(-800).
+    # Use its limiting value to avoid overflow inside scipy's cdf.
+    far = np.abs(k - mu) > 40 * np.sqrt(np.maximum(k, mu))
+    k = np.where(far, np.where(k < mu, -1, np.inf), k)
+
+    # At large k, scipy's log-pmf subtracts two huge, nearly equal terms.
+    large = np.isfinite(k) & (k >= 1e8) & (mu >= 0)
+    # The mass at infinity is zero, but scipy's pmf(inf) evaluates to NaN.
+    mass = np.asarray(poisson.pmf(np.where(large | np.isinf(k), -1, k), mu))
+    if np.any(large):
+        n = k[large]
+        root = np.sqrt(n)
+        # After the tail cutoff, |r| < 0.005 for n >= 1e8.
+        z = (n - mu[large]) / root
+        r = z / root
+        # Stirling's formula with n * (log(1-r) + r) expanded to avoid
+        # cancellation near the mean. The next Stirling term is O(n^-3).
+        scale = sum(r**j / (j + 2) for j in range(7))
+        exponent = -(z**2) * scale - 1 / n / 12
+        mass[large] = np.exp(exponent) / (np.sqrt(2 * np.pi) * root)
+    return poisson.cdf(k, mu), mass
 
 
 class Poisson(_ScipyAdapter):
@@ -80,8 +108,8 @@ class Poisson(_ScipyAdapter):
         "authors": ["fkiraly", "malikrafsan"],
         # estimator tags
         # --------------
-        "capabilities:approx": ["energy", "pdfnorm"],
-        "capabilities:exact": ["mean", "var", "pmf", "log_pmf", "cdf", "ppf"],
+        "capabilities:approx": ["pdfnorm"],
+        "capabilities:exact": ["mean", "var", "pmf", "log_pmf", "cdf", "ppf", "energy"],
         "distr:measuretype": "discrete",
         "distr:paramtype": "parametric",
         "broadcast_init": "on",
@@ -101,58 +129,37 @@ class Poisson(_ScipyAdapter):
         return [mu], {}
 
     def _energy_self(self):
-        """Energy of self, w.r.t. self (expected |X-Y| for i.i.d. X,Y ~ Poisson)."""
-        import numpy as np
-        from scipy.stats import poisson
+        """Expected absolute difference of two independent Poisson draws.
 
-        mu = np.atleast_1d(self._bc_params["mu"])
-        shape = mu.shape
-        result = np.zeros(shape)
-        for idx in np.ndindex(shape):
-            m = mu[idx]
-            max_k = int(np.ceil(poisson.ppf(0.999, m)))
-            pmf = poisson.pmf(np.arange(0, max_k + 1), m)
-            energy = 0.0
-            for i in range(max_k + 1):
-                for j in range(max_k + 1):
-                    energy += pmf[i] * pmf[j] * abs(i - j)
-            result[idx] = energy
-        # flatten to 1D if needed for DataFrame compatibility
-        if result.ndim > 1:
-            result = result.reshape(result.shape[0], -1).sum(axis=1)
-        # scalarize if needed
-        if getattr(self, "index", None) is None and result.size == 1:
-            return result.item()
-        return result
+        Their difference follows a symmetric Skellam distribution. Summing its
+        absolute first moment gives 2 mu exp(-2 mu) (I0(2 mu) + I1(2 mu)).
+        Use scaled Bessel functions to avoid exponential overflow.
+        """
+        mu = np.asarray(self._bc_params["mu"], dtype=float)
+        large = mu > np.finfo(float).max / 2
+        z = 2.0 * np.where(large, 0.0, mu)
+        energy = z * (i0e(z) + i1e(z))
+        # When 2*mu cannot be represented, the relative correction to the
+        # leading Bessel asymptotic is O(1/mu), below float64 precision.
+        if np.any(large):
+            energy = np.where(large, 2 * np.sqrt(mu / np.pi), energy)
+        if np.ndim(energy) > 1:
+            energy = energy.sum(axis=1)
+        return energy
 
     def _energy_x(self, x):
-        """Energy of self, w.r.t. a constant frame x.
+        """Expected absolute difference between a Poisson draw and x.
 
-        Expected |X-x| for X ~ Poisson.
+        Split the expectation at k = floor(x) and use
+        E[X 1{X <= k}] = mu P(X <= k - 1).
         """
-        import numpy as np
-        from scipy.stats import poisson
-
-        mu = np.atleast_1d(self._bc_params["mu"])
-        x = np.atleast_1d(x)
-        shape = np.broadcast(mu, x).shape
-        result = np.zeros(shape)
-        for idx in np.ndindex(shape):
-            m = np.broadcast_to(mu, shape)[idx]
-            x0 = np.broadcast_to(x, shape)[idx]
-            max_k = int(np.ceil(poisson.ppf(0.999, m)))
-            pmf = poisson.pmf(np.arange(0, max_k + 1), m)
-            energy = 0.0
-            for k in range(max_k + 1):
-                energy += pmf[k] * abs(k - x0)
-            result[idx] = energy
-        # flatten to 1D if needed for DataFrame compatibility
-        if result.ndim > 1:
-            result = result.reshape(result.shape[0], -1).sum(axis=1)
-        # scalarize if needed
-        if getattr(self, "index", None) is None and result.size == 1:
-            return result.item()
-        return result
+        mu = np.asarray(self._bc_params["mu"], dtype=float)
+        k = np.floor(np.asarray(x, dtype=float))
+        cdf, mass = _poisson_cdf_pmf(k, mu)
+        energy = (x - mu) * (2 * cdf - 1) + 2 * (mu * mass)
+        if np.ndim(energy) > 1:
+            energy = energy.sum(axis=1)
+        return energy
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):
