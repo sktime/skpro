@@ -1,7 +1,9 @@
 # copyright: skpro developers, BSD-3-Clause License (see LICENSE file)
 """Half-Normal probability distribution."""
 
+import numpy as np
 import pandas as pd
+from scipy.special import erf
 from scipy.stats import halfnorm, rv_continuous
 
 from skpro.distributions.adapters.scipy import _ScipyAdapter
@@ -47,7 +49,7 @@ class HalfNormal(_ScipyAdapter):
         # estimator tags
         # --------------
         "capabilities:approx": ["pdfnorm"],
-        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf"],
+        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf", "energy"],
         "distr:measuretype": "continuous",
         "distr:paramtype": "parametric",
         "broadcast_init": "on",
@@ -64,6 +66,58 @@ class HalfNormal(_ScipyAdapter):
     def _get_scipy_param(self):
         sigma = self._bc_params["sigma"]
         return [], {"scale": sigma}
+
+    def _energy_self(self):
+        r"""Energy of self, w.r.t. self.
+
+        For :math:`X, Y` i.i.d. HalfNormal(:math:`\sigma`),
+
+        .. math:: \mathbb{E}|X - Y|
+            = \frac{2\sigma}{\sqrt{\pi}} \left(2 - \sqrt{2}\right).
+
+        Derivation: write :math:`X = |U|`, :math:`Y = |V|` with
+        :math:`U, V` i.i.d. :math:`N(0, \sigma^2)`. Then
+        :math:`||U| - |V|| = \min(|U - V|, |U + V|)`, and
+        :math:`(U \pm V) / \sqrt{2}` are independent
+        :math:`N(0, \sigma^2)`, so the self-energy is
+        :math:`\sqrt{2}` times the expected minimum of two i.i.d.
+        half-normals, which evaluates to the formula above
+        (see ``energy_formulae.md``).
+        """
+        sigma = self._bc_params["sigma"]
+        energy_arr = (2 * sigma / np.sqrt(np.pi)) * (2 - np.sqrt(2))
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
+
+    def _energy_x(self, x):
+        r"""Energy of self, w.r.t. a constant frame x.
+
+        For :math:`X` HalfNormal(:math:`\sigma`) with mean
+        :math:`\mu = \sigma\sqrt{2/\pi}`,
+
+        .. math:: \mathbb{E}|X - x| =
+            \begin{cases}
+            \mu - x, & x \leq 0, \\
+            x\left(2\,\mathrm{erf}\left(\frac{x}{\sigma\sqrt{2}}\right) - 1\right)
+            + \mu\left(2e^{-x^2/(2\sigma^2)} - 1\right), & x > 0.
+            \end{cases}
+
+        This follows from
+        :math:`\mathbb{E}|X - x| = \mu - 2\mathbb{E}[X \mathbf{1}_{X<x}]
+        + x(2F(x) - 1)` with :math:`F(x) = \mathrm{erf}(x/(\sigma\sqrt{2}))`
+        and :math:`\mathbb{E}[X \mathbf{1}_{X<x}]
+        = \mu\left(1 - e^{-x^2/(2\sigma^2)}\right)` for :math:`x > 0`.
+        """
+        sigma = self._bc_params["sigma"]
+        mu = sigma * np.sqrt(2 / np.pi)
+        energy_pos = x * (2 * erf(x / (sigma * np.sqrt(2))) - 1) + mu * (
+            2 * np.exp(-(x**2) / (2 * sigma**2)) - 1
+        )
+        energy_arr = np.where(x > 0, energy_pos, mu - x)
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):
