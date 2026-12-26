@@ -122,6 +122,7 @@ class Empirical(BaseDistribution):
 
         if is_scalar:
             self._shape = ()
+            self._spl_pos = None
             _spl_indices = spl.index
             self._spl_indices = _spl_indices
             self._N = len(_spl_indices)
@@ -129,18 +130,101 @@ class Empirical(BaseDistribution):
 
         _instances = spl.index.droplevel(0).unique()
         _spl_indices = spl.index.get_level_values(0).unique()
-        self._instances = _instances
         self._spl_indices = _spl_indices
         self._N = len(_spl_indices)
 
-        if index is None:
-            index = _instances
+        has_dup = (
+            pd.Index(index).has_duplicates
+            if index is not None
+            else spl.index.has_duplicates
+        )
+        if has_dup:
+            self._spl_pos, index = self._compute_spl_pos(index)
+            self._instances = index
+        else:
+            self._spl_pos = None
+            self._instances = _instances
+            if index is None:
+                index = _instances
+
         if columns is None:
             columns = spl.columns
 
         self._shape = (len(index), len(columns))
 
         return index, columns
+
+    def _compute_spl_pos(self, index):
+        """Map each row of ``spl`` to its instance position in ``0..n_rows - 1``.
+
+        Repeated instance labels within each sample are matched to rows in
+        order of appearance in ``spl``. Raises ``ValueError`` if rows sharing
+        a duplicate label have different sample counts or cannot be matched
+        unambiguously to ``index``.
+        """
+        spl_idx = self.spl.index
+        if self.weights is not None and not self.weights.index.equals(spl_idx):
+            raise ValueError(
+                "Empirical requires weights.index to equal spl.index when "
+                "matching duplicate instance labels by row position."
+            )
+        inst_idx = spl_idx.droplevel(0)
+
+        seen = {}
+        inst_keys = []
+        counts_by_inst = {}
+        for key, inst in zip(spl_idx, inst_idx):
+            occ = seen.get(key, 0)
+            seen[key] = occ + 1
+            inst_keys.append((inst, occ))
+            counts_by_inst.setdefault(inst, {})[key] = occ + 1
+
+        if index is None:
+            for inst, key_counts in counts_by_inst.items():
+                if len(set(key_counts.values())) > 1:
+                    raise ValueError(
+                        f"Empirical received duplicate instance label {inst!r} "
+                        "with different sample counts across rows; cannot match "
+                        "samples to rows unambiguously."
+                    )
+            pos_map = {}
+            orig_labels = []
+            spl_pos = np.empty(len(spl_idx), dtype=int)
+            for k, ik in enumerate(inst_keys):
+                pos = pos_map.get(ik)
+                if pos is None:
+                    pos = len(pos_map)
+                    pos_map[ik] = pos
+                    orig_labels.append(ik[0])
+                spl_pos[k] = pos
+            if isinstance(inst_idx, pd.MultiIndex):
+                index = pd.MultiIndex.from_tuples(orig_labels, names=inst_idx.names)
+            else:
+                index = pd.Index(orig_labels, name=inst_idx.name)
+            return spl_pos, index
+
+        seen_idx = {}
+        pos_map = {}
+        idx_counts = {}
+        for pos, inst in enumerate(index):
+            occ = seen_idx.get(inst, 0)
+            seen_idx[inst] = occ + 1
+            pos_map[(inst, occ)] = pos
+            idx_counts[inst] = occ + 1
+
+        for inst, expected in idx_counts.items():
+            key_counts = counts_by_inst.get(inst)
+            if expected > 1 or (key_counts and max(key_counts.values()) > 1):
+                if not key_counts or any(c != expected for c in key_counts.values()):
+                    got = sorted(set(key_counts.values())) if key_counts else []
+                    raise ValueError(
+                        f"Empirical received duplicate instance label {inst!r} "
+                        "that cannot be matched unambiguously to index "
+                        f"(expected {expected} rows per sample, got counts {got})."
+                    )
+
+        spl_pos = np.array([pos_map.get(ik, -1) for ik in inst_keys], dtype=int)
+        return spl_pos, index
 
     def _init_sorted(self):
         """Initialize sorted version of spl."""
@@ -162,6 +246,24 @@ class Empirical(BaseDistribution):
 
         sorted = {}
         weights = {}
+        if self._spl_pos is not None:
+            for pos in range(len(self.index)):
+                sorted[pos] = {}
+                weights[pos] = {}
+                mask = self._spl_pos == pos
+                for col in cols:
+                    spl_t = self.spl[col].to_numpy()[mask]
+                    sorter = np.argsort(spl_t)
+                    sorted[pos][col] = spl_t[sorter]
+                    if self.weights is not None:
+                        weights[pos][col] = self.weights.to_numpy()[mask][sorter]
+                    else:
+                        weights[pos][col] = np.ones(len(spl_t))
+            self._sorted = sorted
+            self._weights = weights
+            self._sorted_initialized = True
+            return None
+
         for t in times:
             sorted[t] = {}
             weights[t] = {}
@@ -200,6 +302,17 @@ class Empirical(BaseDistribution):
         if self._spl_array is not None:
             return self._spl_array
 
+        if self._spl_pos is not None:
+            spl_vals = self.spl.to_numpy()
+            lvl0 = self.spl.index.get_level_values(0)
+            spl_values = []
+            for spl_ix in self._spl_indices:
+                mask = (lvl0 == spl_ix) & (self._spl_pos >= 0)
+                order = np.argsort(self._spl_pos[mask], kind="stable")
+                spl_values.append(spl_vals[mask][order])
+            self._spl_array = np.stack(spl_values, axis=0)
+            return self._spl_array
+
         spl_values = []
         for spl_ix in self._spl_indices:
             spl_i = self.spl.loc[spl_ix]
@@ -214,6 +327,17 @@ class Empirical(BaseDistribution):
         if self.weights is None or self.ndim == 0:
             return None
         if self._weights_array is not None:
+            return self._weights_array
+
+        if self._spl_pos is not None:
+            w_vals = self.weights.to_numpy()
+            lvl0 = self.weights.index.get_level_values(0)
+            weights_values = []
+            for spl_ix in self._spl_indices:
+                mask = (lvl0 == spl_ix) & (self._spl_pos >= 0)
+                order = np.argsort(self._spl_pos[mask], kind="stable")
+                weights_values.append(w_vals[mask][order])
+            self._weights_array = np.stack(weights_values, axis=0)
             return self._weights_array
 
         weights_values = []
@@ -236,6 +360,21 @@ class Empirical(BaseDistribution):
 
         index = self.index
         cols = self.columns
+
+        if self._spl_pos is not None:
+            res_arr = np.empty((len(index), len(cols)), dtype=object)
+            for i in range(len(index)):
+                for j, col in enumerate(cols):
+                    spl_t = sorted[i][col]
+                    weights_t = weights[i][col]
+                    if x is None:
+                        x_t = None
+                    elif hasattr(x, "iloc"):
+                        x_t = x.iloc[i, j]
+                    else:
+                        x_t = x[i, j]
+                    res_arr[i, j] = func(spl=spl_t, weights=weights_t, x=x_t, **params)
+            return pd.DataFrame(res_arr, index=index, columns=cols).apply(pd.to_numeric)
 
         res = pd.DataFrame(index=index, columns=cols)
         for i, ix in enumerate(index):
@@ -306,13 +445,29 @@ class Empirical(BaseDistribution):
 
         if rowidx is not None:
             rowidx_loc = index[rowidx]
-            # subset multiindex to rowidx by last level
-            spl_subset = self._slice_ix(self.spl, rowidx_loc)
-            if weights is not None:
-                weights_subset = self._slice_ix(weights, rowidx_loc)
+            if self._spl_pos is not None or rowidx_loc.has_duplicates:
+                spl_pos = (
+                    self._spl_pos
+                    if self._spl_pos is not None
+                    else self._compute_spl_pos(index)[0]
+                )
+                target_pos = np.atleast_1d(np.arange(len(index))[rowidx])
+                take_parts = [np.flatnonzero(spl_pos == p) for p in target_pos]
+                take_idx = (
+                    np.concatenate(take_parts)
+                    if take_parts
+                    else np.array([], dtype=int)
+                )
+                spl_subset = self.spl.iloc[take_idx]
+                weights_subset = weights.iloc[take_idx] if weights is not None else None
             else:
-                weights_subset = None
-            subs_rowidx = index[rowidx]
+                # subset multiindex to rowidx by last level
+                spl_subset = self._slice_ix(self.spl, rowidx_loc)
+                if weights is not None:
+                    weights_subset = self._slice_ix(weights, rowidx_loc)
+                else:
+                    weights_subset = None
+            subs_rowidx = rowidx_loc
         else:
             subs_rowidx = index
             weights_subset = weights
@@ -413,6 +568,27 @@ class Empirical(BaseDistribution):
                 return np.average(spl, weights=self.weights)
 
         # dataframe case
+        if self._spl_pos is not None:
+            if self.weights is None:
+                valid = self._spl_pos >= 0
+                mean_df = (
+                    spl.iloc[valid].groupby(self._spl_pos[valid], sort=True).mean()
+                )
+                mean_df = mean_df.reindex(range(len(self.index)))
+                mean_df.index = self.index
+                return mean_df
+            spl_arr = spl.to_numpy()
+            w_arr = self.weights.to_numpy()
+            rows = [
+                np.average(
+                    spl_arr[self._spl_pos == pos],
+                    weights=w_arr[self._spl_pos == pos],
+                    axis=0,
+                )
+                for pos in range(len(self.index))
+            ]
+            return pd.DataFrame(rows, index=self.index, columns=spl.columns)
+
         groupby_levels = list(range(1, spl.index.nlevels))
         if self.weights is None:
             mean_df = spl.groupby(level=groupby_levels, sort=False).mean()
@@ -451,6 +627,28 @@ class Empirical(BaseDistribution):
                 return var
 
         # dataframe case
+        if self._spl_pos is not None:
+            if self.weights is None:
+                valid = self._spl_pos >= 0
+                var_df = (
+                    spl.iloc[valid].groupby(self._spl_pos[valid], sort=True).var(ddof=0)
+                )
+                var_df = var_df.reindex(range(len(self.index)))
+                var_df.index = self.index
+                return var_df
+            mean_arr = self.mean().to_numpy()
+            spl_arr = spl.to_numpy()
+            w_arr = self.weights.to_numpy()
+            rows = [
+                np.average(
+                    (spl_arr[self._spl_pos == pos] - mean_arr[pos]) ** 2,
+                    weights=w_arr[self._spl_pos == pos],
+                    axis=0,
+                )
+                for pos in range(len(self.index))
+            ]
+            return pd.DataFrame(rows, index=self.index, columns=spl.columns)
+
         groupby_levels = list(range(1, spl.index.nlevels))
         if self.weights is None:
             var_df = spl.groupby(level=groupby_levels, sort=False).var(ddof=0)
