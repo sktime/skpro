@@ -45,10 +45,6 @@ class CoxPHlifelines(_LifelinesAdapter, BaseSurvReg):
 
     Parameters
     ----------
-    alpha: float, optional (default=0.05)
-      the level in the confidence intervals around the estimated survival function,
-      for computation of ``confidence_intervals_`` fitted parameter.
-
     baseline_estimation_method: string, default="breslow",
         one of: ``"breslow"``, ``"spline"``, or ``"piecewise"``.
         Specifies algorithm for estimation of baseline hazard, see above.

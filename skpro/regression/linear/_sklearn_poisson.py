@@ -24,12 +24,6 @@ class PoissonRegressor(BaseProbaRegressor):
     fit_intercept : bool, default=True
         Whether to fit an intercept term.
 
-    solver : {'lbfgs', 'newton-cholesky'}, default='lbfgs'
-        Algorithm to use in the optimization problem.
-
-    'lbfgs' is an optimization algorithm that approximates the BFGS algorithm
-    'newton-cholesky' uses a Newton-CG variant of Newton's method.
-
     max_iter : int, default=100
         The maximal number of iterations for the solver.
 
