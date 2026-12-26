@@ -362,6 +362,41 @@ inside and outside $[a,b]$.
 
 ---
 
+## Example: HalfNormal(sigma)
+
+Lower-truncated normal on $[0, \infty)$ with pdf
+$f(x) = \frac{\sqrt{2}}{\sigma\sqrt{\pi}} e^{-x^2/(2\sigma^2)}$,
+CDF $F(x) = \mathrm{erf}\left(\frac{x}{\sigma\sqrt{2}}\right)$ and mean
+$\mu = \sigma\sqrt{2/\pi}$.
+
+**Self-energy:** write $X = |U|$, $Y = |V|$ with $U, V$ i.i.d.
+$N(0, \sigma^2)$. Then $||U|-|V|| = \min(|U-V|, |U+V|)$, and
+$(U \pm V)/\sqrt{2}$ are independent $N(0, \sigma^2)$, so
+$\mathbb{E}|X-Y| = \sqrt{2}\,\mathbb{E}\min(|A|, |B|)$ for i.i.d.
+half-normals $A, B$. Using
+$\mathbb{E}\min(|A|,|B|) = \int_0^\infty (1-F(t))^2\,dt
+= \sigma\sqrt{2/\pi}\,(2-\sqrt{2})$ gives
+
+$$
+\mathbb{E}|X-Y| = \frac{2\sigma}{\sqrt{\pi}}\left(2-\sqrt{2}\right)
+\approx 0.6610\,\sigma.
+$$
+
+**Cross-energy:** from
+$\mathbb{E}|X-x| = \mu - 2\mathbb{E}[X\mathbf{1}_{X<x}] + x(2F(x)-1)$ with
+$\mathbb{E}[X\mathbf{1}_{X<x}] = \mu\left(1-e^{-x^2/(2\sigma^2)}\right)$
+for $x > 0$, and $\mathbb{E}|X-x| = \mu - x$ for $x \leq 0$:
+
+$$
+\mathbb{E}|X-x| = x\left(2\,\mathrm{erf}\left(\tfrac{x}{\sigma\sqrt{2}}\right)-1\right)
++ \mu\left(2e^{-x^2/(2\sigma^2)}-1\right), \quad x > 0.
+$$
+
+Verified against numerical quadrature and seeded Monte Carlo
+(`test_halfnormal.py`).
+
+---
+
 ## General Formula
 
 For a continuous distribution with CDF $F$ and support $S$:
