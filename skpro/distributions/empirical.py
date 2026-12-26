@@ -135,12 +135,19 @@ class Empirical(BaseDistribution):
         self._spl_indices = _spl_indices
         self._N = len(_spl_indices)
 
-        has_dup = (
-            pd.Index(index).has_duplicates
-            if index is not None
-            else spl.index.has_duplicates
-        )
-        if has_dup:
+        if index is None:
+            use_pos = spl.index.has_duplicates or _has_missing_label(_instances)
+        else:
+            idx_obj = pd.Index(index)
+            use_pos = idx_obj.has_duplicates or _has_missing_label(idx_obj)
+            if not use_pos and spl.index.has_duplicates:
+                inst_idx = spl.index.droplevel(0)
+                req_keys = {_normalize_label(lbl) for lbl in idx_obj}
+                dup_rows = spl.index.duplicated(keep=False)
+                use_pos = any(
+                    _normalize_label(lbl) in req_keys for lbl in inst_idx[dup_rows]
+                )
+        if use_pos:
             self._spl_pos, self._spl_sample_codes, index = self._compute_spl_pos(index)
             self._instances = index
         else:
@@ -1057,6 +1064,28 @@ def _build_pos_groups(spl_pos, n_pos):
     sorted_rows = valid[order]
     bounds = np.searchsorted(sorted_pos, np.arange(n_pos + 1))
     return tuple(sorted_rows[bounds[pos] : bounds[pos + 1]] for pos in range(n_pos))
+
+
+def _has_missing_label(index):
+    """Return True if any active instance label (or tuple element) is missing."""
+    if isinstance(index, pd.MultiIndex):
+        return any(index.get_level_values(i).isna().any() for i in range(index.nlevels))
+    idx = pd.Index(index)
+    if idx.isna().any():
+        return True
+    if idx.dtype == object:
+        return any(_contains_missing(lbl) for lbl in idx)
+    return False
+
+
+def _contains_missing(label):
+    """Return True if a scalar or nested tuple element is missing (null-safe)."""
+    if isinstance(label, tuple):
+        return any(_contains_missing(item) for item in label)
+    try:
+        return bool(pd.isna(label))
+    except (TypeError, ValueError):
+        return False
 
 
 def _normalize_label(label):

@@ -1080,3 +1080,315 @@ def test_empirical_inferred_multiindex_preserves_nullable_dtype(use_weights):
         assert emp_mix.mean()["t"].tolist() == [2.0, 20.0, 200.0]
     assert emp_mix.mean().index.levels[1].dtype == pd.Int64Dtype()
     assert emp_mix.var().index.levels[1].dtype == pd.Int64Dtype()
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+@pytest.mark.parametrize("use_weights", [False, True])
+@pytest.mark.parametrize("skip_init_sorted", [False, True])
+def test_empirical_missing_label_single_row_and_mixed_selection(
+    use_weights, skip_init_sorted
+):
+    """Test missing labels remain usable after subsetting to a unique index."""
+    vals = {"t": [1.0, 10.0, 3.0, 30.0]}
+    w_vals = [1.0, 4.0, 3.0, 5.0] if use_weights else None
+
+    idx_ref = pd.MultiIndex.from_product([[0, 1], [0, 1]])
+    emp_ref = Empirical(
+        pd.DataFrame(vals, index=idx_ref),
+        weights=pd.Series(w_vals, index=idx_ref) if use_weights else None,
+        index=pd.Index([0, 1]),
+        columns=["t"],
+        skip_init_sorted=skip_init_sorted,
+    )
+    ref_row0 = emp_ref.iloc[[0]]
+    ref_row1 = emp_ref.iloc[[1]]
+
+    # Duplicate np.nan parent subsetted to single row (r5061555522).
+    idx_nan = pd.MultiIndex.from_product(
+        [[0, 1], [np.nan, np.nan]], names=["s", "inst"]
+    )
+    emp_nan = Empirical(
+        pd.DataFrame(vals, index=idx_nan),
+        weights=pd.Series(w_vals, index=idx_nan) if use_weights else None,
+        skip_init_sorted=skip_init_sorted,
+    )
+    sub0 = emp_nan.iloc[[0]]
+    assert sub0.index.name == "inst"
+    assert sub0.index.isna().all()
+    pd.testing.assert_frame_equal(
+        sub0.mean().reset_index(drop=True), ref_row0.mean().reset_index(drop=True)
+    )
+    pd.testing.assert_frame_equal(
+        sub0.var().reset_index(drop=True), ref_row0.var().reset_index(drop=True)
+    )
+    pd.testing.assert_frame_equal(
+        sub0.energy().reset_index(drop=True), ref_row0.energy().reset_index(drop=True)
+    )
+    pd.testing.assert_frame_equal(
+        sub0.cdf(2.0).reset_index(drop=True), ref_row0.cdf(2.0).reset_index(drop=True)
+    )
+    pd.testing.assert_frame_equal(
+        sub0.ppf(0.5).reset_index(drop=True), ref_row0.ppf(0.5).reset_index(drop=True)
+    )
+    # DataFrame inputs on single-row missing-label distribution.
+    x_df_nan = pd.DataFrame({"t": [2.0]}, index=sub0.index)
+    x_df_ref = pd.DataFrame({"t": [2.0]}, index=ref_row0.index)
+    p_df_nan = pd.DataFrame({"t": [0.5]}, index=sub0.index)
+    p_df_ref = pd.DataFrame({"t": [0.5]}, index=ref_row0.index)
+    pd.testing.assert_frame_equal(
+        sub0.cdf(x_df_nan).reset_index(drop=True),
+        ref_row0.cdf(x_df_ref).reset_index(drop=True),
+    )
+    pd.testing.assert_frame_equal(
+        sub0.ppf(p_df_nan).reset_index(drop=True),
+        ref_row0.ppf(p_df_ref).reset_index(drop=True),
+    )
+    pd.testing.assert_frame_equal(
+        sub0.energy(x_df_nan).reset_index(drop=True),
+        ref_row0.energy(x_df_ref).reset_index(drop=True),
+    )
+    draws = sub0.sample(3)
+    assert draws.shape == (3, 1)
+    assert set(draws["t"]).issubset({1.0, 3.0})
+
+    pd.testing.assert_frame_equal(
+        emp_nan.head(1).mean().reset_index(drop=True),
+        ref_row0.mean().reset_index(drop=True),
+    )
+    pd.testing.assert_frame_equal(
+        emp_nan.tail(1).mean().reset_index(drop=True),
+        ref_row1.mean().reset_index(drop=True),
+    )
+    pd.testing.assert_frame_equal(
+        sub0.iloc[[0]].mean().reset_index(drop=True),
+        ref_row0.mean().reset_index(drop=True),
+    )
+
+    # Other missing scalar representations and MultiIndex tuples after iloc[[0]].
+    missing_indices = [
+        pd.Index([None, None], dtype=object, name="inst"),
+        pd.DatetimeIndex([pd.NaT, pd.NaT], name="inst"),
+        pd.Index([pd.NA, pd.NA], dtype="Int64", name="inst"),
+        pd.Index([pd.NA, pd.NA], dtype="string", name="inst"),
+    ]
+    for mvals in missing_indices:
+        idx_m = pd.MultiIndex.from_product([[0, 1], mvals], names=["s", "inst"])
+        em_sub = Empirical(
+            pd.DataFrame(vals, index=idx_m),
+            weights=pd.Series(w_vals, index=idx_m) if use_weights else None,
+            skip_init_sorted=skip_init_sorted,
+        ).iloc[[0]]
+        assert em_sub.index.name == "inst"
+        assert em_sub.index.dtype == idx_m.droplevel(0).dtype
+        assert em_sub.index.isna().all()
+        pd.testing.assert_frame_equal(
+            em_sub.mean().reset_index(drop=True), ref_row0.mean().reset_index(drop=True)
+        )
+        pd.testing.assert_frame_equal(
+            em_sub.var().reset_index(drop=True), ref_row0.var().reset_index(drop=True)
+        )
+
+    idx_mi_i64 = pd.MultiIndex.from_arrays(
+        [
+            [0, 0, 1, 1],
+            ["a", "a", "a", "a"],
+            pd.array([pd.NA, pd.NA, pd.NA, pd.NA], dtype="Int64"),
+        ],
+        names=["s", "g", "i"],
+    )
+    em_mi_sub = Empirical(
+        pd.DataFrame(vals, index=idx_mi_i64),
+        weights=pd.Series(w_vals, index=idx_mi_i64) if use_weights else None,
+        skip_init_sorted=skip_init_sorted,
+    ).iloc[[0]]
+    assert list(em_mi_sub.index.names) == ["g", "i"]
+    assert em_mi_sub.index.levels[1].dtype == pd.Int64Dtype()
+    pd.testing.assert_frame_equal(
+        em_mi_sub.mean().reset_index(drop=True), ref_row0.mean().reset_index(drop=True)
+    )
+    pd.testing.assert_frame_equal(
+        em_mi_sub.var().reset_index(drop=True), ref_row0.var().reset_index(drop=True)
+    )
+
+    # Mixed missing + concrete selection [nan, 5.0] from [nan, nan, 5.0].
+    idx_mix = pd.MultiIndex.from_product([[0, 1], [np.nan, np.nan, 5.0]])
+    vals_mix = {"t": [1.0, 10.0, 100.0, 3.0, 30.0, 300.0]}
+    w_mix = [1.0, 4.0, 2.0, 3.0, 5.0, 6.0] if use_weights else None
+    emp_mix_sub = Empirical(
+        pd.DataFrame(vals_mix, index=idx_mix),
+        weights=pd.Series(w_mix, index=idx_mix) if use_weights else None,
+        skip_init_sorted=skip_init_sorted,
+    ).iloc[[0, 2]]
+    idx_mix_ref = pd.MultiIndex.from_product([[0, 1], [0, 1, 2]])
+    emp_mix_ref = Empirical(
+        pd.DataFrame(vals_mix, index=idx_mix_ref),
+        weights=pd.Series(w_mix, index=idx_mix_ref) if use_weights else None,
+        index=pd.Index([0, 1, 2]),
+        skip_init_sorted=skip_init_sorted,
+    ).iloc[[0, 2]]
+    assert emp_mix_sub.index[:1].isna().all()
+    assert emp_mix_sub.index[1] == 5.0
+    pd.testing.assert_frame_equal(
+        emp_mix_sub.mean().reset_index(drop=True),
+        emp_mix_ref.mean().reset_index(drop=True),
+    )
+    pd.testing.assert_frame_equal(
+        emp_mix_sub.var().reset_index(drop=True),
+        emp_mix_ref.var().reset_index(drop=True),
+    )
+
+    # Direct single-NaN distribution (no duplicate in parent).
+    idx_single = pd.MultiIndex.from_product([[0, 1], [np.nan]])
+    vals_single = {"t": [1.0, 3.0]}
+    w_single = [1.0, 3.0] if use_weights else None
+    emp_single = Empirical(
+        pd.DataFrame(vals_single, index=idx_single),
+        weights=pd.Series(w_single, index=idx_single) if use_weights else None,
+        skip_init_sorted=skip_init_sorted,
+    )
+    pd.testing.assert_frame_equal(
+        emp_single.mean().reset_index(drop=True), ref_row0.mean().reset_index(drop=True)
+    )
+    pd.testing.assert_frame_equal(
+        emp_single.var().reset_index(drop=True), ref_row0.var().reset_index(drop=True)
+    )
+
+    # Explicit object index [None, np.nan] (has_duplicates=False standalone).
+    emp_obj_na = Empirical(
+        pd.DataFrame(vals, index=idx_nan),
+        weights=pd.Series(w_vals, index=idx_nan) if use_weights else None,
+        index=pd.Index([None, np.nan], dtype=object),
+        columns=["t"],
+        skip_init_sorted=skip_init_sorted,
+    )
+    assert emp_obj_na.index.dtype == object
+    assert list(emp_obj_na.index[:1]) == [None]
+    assert pd.isna(emp_obj_na.index[1])
+    pd.testing.assert_frame_equal(
+        emp_obj_na.mean().reset_index(drop=True), emp_ref.mean().reset_index(drop=True)
+    )
+    pd.testing.assert_frame_equal(
+        emp_obj_na.var().reset_index(drop=True), emp_ref.var().reset_index(drop=True)
+    )
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+def test_empirical_missing_label_tuple_in_object_index():
+    """Test tuple-valued object labels with NA do not raise ambiguous-bool errors."""
+    inst_obj = pd.Index([("a", np.nan), ("b", 1)], dtype=object, tupleize_cols=False)
+    spl_idx = pd.MultiIndex.from_arrays(
+        [
+            [0, 0, 1, 1],
+            pd.Index(
+                [("a", np.nan), ("b", 1), ("a", np.nan), ("b", 1)],
+                dtype=object,
+                tupleize_cols=False,
+            ),
+        ]
+    )
+    spl = pd.DataFrame({"t": [1.0, 10.0, 3.0, 30.0]}, index=spl_idx)
+    emp = Empirical(spl, index=inst_obj, columns=["t"], skip_init_sorted=True)
+    assert emp.mean()["t"].tolist() == [2.0, 20.0]
+    assert emp.var()["t"].tolist() == [1.0, 100.0]
+    # Ensure non-NA object elements including arrays do not trigger bool ambiguity.
+    arr_idx = pd.Index(
+        [("a", np.array([1, 2])), ("b", 1)], dtype=object, tupleize_cols=False
+    )
+    from skpro.distributions.empirical import _has_missing_label
+
+    assert _has_missing_label(inst_obj) is True
+    assert _has_missing_label(arr_idx) is False
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+@pytest.mark.parametrize("use_weights", [False, True])
+@pytest.mark.parametrize(
+    "case",
+    [
+        "repeated_single",
+        "ragged_single",
+        "multiindex_repeated",
+        "explicit_nan_on_dup",
+    ],
+)
+def test_empirical_unique_index_repeated_sample_labels_raises(use_weights, case):
+    """Test unique explicit index rejects repeated requested rows (r5061555524)."""
+    if case == "repeated_single":
+        idx = pd.MultiIndex.from_tuples([(0, 0), (0, 0), (1, 0), (1, 0)])
+        vals = {"t": [1.0, 10.0, 3.0, 30.0]}
+        index = pd.Index([0])
+    elif case == "ragged_single":
+        idx = pd.MultiIndex.from_tuples([(0, 0), (0, 0), (1, 0)])
+        vals = {"t": [1.0, 10.0, 3.0]}
+        index = pd.Index([0])
+    elif case == "multiindex_repeated":
+        idx = pd.MultiIndex.from_tuples(
+            [(0, "a", 0), (0, "a", 0), (1, "a", 0), (1, "a", 0)]
+        )
+        vals = {"t": [1.0, 10.0, 3.0, 30.0]}
+        index = pd.MultiIndex.from_tuples([("a", 0)])
+    else:
+        idx = pd.MultiIndex.from_product([[0, 1], [np.nan, np.nan]])
+        vals = {"t": [1.0, 10.0, 3.0, 30.0]}
+        index = pd.Index([np.nan])
+
+    weights = (
+        pd.Series(np.arange(1.0, len(idx) + 1.0), index=idx) if use_weights else None
+    )
+    with pytest.raises(ValueError):
+        Empirical(
+            pd.DataFrame(vals, index=idx), weights=weights, index=index, columns=["t"]
+        )
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+def test_empirical_unique_subset_compatibility_guards():
+    """Test valid unique subsets of duplicate spl stay on the unique-index path."""
+    # C1: unique label [1] from duplicate unused [0] (unweighted).
+    idx_extra = pd.MultiIndex.from_tuples(
+        [(0, 0), (0, 0), (0, 1), (1, 0), (1, 0), (1, 1)]
+    )
+    spl_extra = pd.DataFrame(
+        {"t": [1.0, 10.0, 100.0, 3.0, 30.0, 300.0]}, index=idx_extra
+    )
+    emp_c1 = Empirical(spl_extra, index=pd.Index([1]), columns=["t"])
+    assert emp_c1._spl_pos is None
+    assert emp_c1.mean()["t"].tolist() == [200.0]
+
+    # C4: unique label [1] when unused [0] is ragged (unweighted).
+    idx_ru = pd.MultiIndex.from_tuples([(0, 0), (0, 0), (0, 1), (1, 0), (1, 1)])
+    spl_ru = pd.DataFrame({"t": [1.0, 10.0, 100.0, 3.0, 300.0]}, index=idx_ru)
+    emp_c4 = Empirical(spl_ru, index=pd.Index([1]), columns=["t"])
+    assert emp_c4._spl_pos is None
+    assert emp_c4.mean()["t"].tolist() == [200.0]
+
+    # C7: unique spl + unique index + reversed weights must remain unchanged.
+    idx_uniq = pd.MultiIndex.from_product([[0, 1], [0, 1]])
+    spl_u = pd.DataFrame({"t": [1.0, 10.0, 3.0, 30.0]}, index=idx_uniq)
+    w_u_rev = pd.Series([1.0, 4.0, 3.0, 5.0], index=idx_uniq).iloc[::-1]
+    emp_c7 = Empirical(spl_u, weights=w_u_rev, index=pd.Index([0, 1]), columns=["t"])
+    assert emp_c7._spl_pos is None
+    assert emp_c7.mean()["t"].tolist() == [2.5, 21.11111111111111]
+
+    # C9: unique label [1] with duplicate unused [0] and extra unused sample (2, 99).
+    idx_eds = pd.MultiIndex.from_tuples(
+        [(0, 0), (0, 0), (0, 1), (1, 0), (1, 0), (1, 1), (2, 99)]
+    )
+    spl_eds = pd.DataFrame(
+        {"t": [1.0, 2.0, 10.0, 3.0, 4.0, 30.0, 999.0]}, index=idx_eds
+    )
+    emp_c9 = Empirical(spl_eds, index=pd.Index([1]), columns=["t"])
+    assert emp_c9._spl_pos is None
+    assert emp_c9.mean()["t"].tolist() == [20.0]
