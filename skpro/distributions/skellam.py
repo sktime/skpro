@@ -1,5 +1,6 @@
 """Skellam probability distribution for skpro."""
 
+import numpy as np
 from scipy.stats import rv_discrete, skellam
 
 from skpro.distributions.adapters.scipy import _ScipyAdapter
@@ -88,7 +89,7 @@ class Skellam(_ScipyAdapter):
     _tags = {
         "authors": ["arnavk23"],
         "distr:measuretype": "discrete",
-        "capabilities:exact": ["mean", "var", "pmf", "log_pmf", "cdf", "ppf"],
+        "capabilities:exact": ["mean", "var", "pmf", "log_pmf", "cdf", "ppf", "energy"],
         "broadcast_init": "on",
     }
 
@@ -104,6 +105,54 @@ class Skellam(_ScipyAdapter):
         mu1 = self._bc_params["mu1"]
         mu2 = self._bc_params["mu2"]
         return [mu1, mu2], {}
+
+    def _energy_self(self):
+        r"""Energy of self, w.r.t. self.
+
+        Uses :math:`\mathbb{E}[|X - Y|] = 2 \sum_{k \in \mathbb{Z}} F(k)(1 - F(k))`
+        truncated to the support between the :math:`10^{-16}` lower and upper tails.
+        """
+        mu1 = np.asarray(self._bc_params["mu1"], dtype=float)
+        mu2 = np.asarray(self._bc_params["mu2"], dtype=float)
+
+        def self_energy_cell(m1, m2):
+            if m1 == 0.0 and m2 == 0.0:
+                return 0.0
+            lo = int(skellam.ppf(1e-16, m1, m2)) - 2
+            hi = int(skellam.isf(1e-16, m1, m2)) + 2
+            ks = np.arange(lo, hi + 1)
+            return 2.0 * float(np.sum(skellam.cdf(ks, m1, m2) * skellam.sf(ks, m1, m2)))
+
+        vec_energy = np.vectorize(self_energy_cell, otypes=[float])
+        energy_arr = vec_energy(mu1, mu2)
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
+
+    def _energy_x(self, x):
+        r"""Energy of self, w.r.t. a constant frame x.
+
+        Uses the exact identity with :math:`k = \lfloor x \rfloor`:
+
+        .. math::
+            \mathbb{E}[|X - x|] = x(2F(k) - 1) + (\mu_1 - \mu_2)
+            - 2\left(\mu_1 F(k - 1) - \mu_2 F(k + 1)\right)
+        """
+        mu1 = np.asarray(self._bc_params["mu1"], dtype=float)
+        mu2 = np.asarray(self._bc_params["mu2"], dtype=float)
+        x_arr = np.asarray(x, dtype=float)
+        k = np.floor(x_arr)
+        cdf_k = skellam.cdf(k, mu1, mu2)
+        cdf_km1 = skellam.cdf(k - 1.0, mu1, mu2)
+        cdf_kp1 = skellam.cdf(k + 1.0, mu1, mu2)
+        energy_arr = (
+            x_arr * (2.0 * cdf_k - 1.0)
+            + (mu1 - mu2)
+            - 2.0 * (mu1 * cdf_km1 - mu2 * cdf_kp1)
+        )
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):
