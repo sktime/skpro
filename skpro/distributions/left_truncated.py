@@ -1,4 +1,5 @@
 """Left Truncated Discrete Distribution."""
+
 from typing import Union
 
 from skpro.distributions.base import BaseDistribution
@@ -24,6 +25,44 @@ class LeftTruncated(TruncatedDistribution):
     >>>
     >>> d = LeftTruncated(Poisson(mu=2), lower=0)
     """
+
+    _formula_docs = {
+        "pmf": r"""
+    Let :math:`X` be the base distribution with cdf :math:`F_X` and pmf
+    :math:`f_X`, and let :math:`l` be the exclusive lower bound ``lower``.
+    The probability mass function is:
+
+    .. math::
+        \mathbb{P}(Y = x) = \begin{cases}
+        \frac{f_X(x)}{1 - F_X(l)} & x > l \\
+        0 & x \le l
+        \end{cases}
+    """,
+        "log_pmf": r"""
+    The log probability mass function is:
+
+    .. math::
+        \log \mathbb{P}(Y = x) = \begin{cases}
+        \log f_X(x) - \log\left(1 - F_X(l)\right) & x > l \\
+        -\infty & x \le l
+        \end{cases}
+    """,
+        "cdf": r"""
+    The cumulative distribution function is:
+
+    .. math::
+        F_Y(x) = \begin{cases}
+        0 & x \le l \\
+        \frac{F_X(x) - F_X(l)}{1 - F_X(l)} & x > l
+        \end{cases}
+    """,
+        "ppf": r"""
+    The quantile function (inverse cdf) is:
+
+    .. math::
+        F_Y^{-1}(q) = F_X^{-1}\!\left(F_X(l) + q \left(1 - F_X(l)\right)\right)
+    """,
+    }
 
     def __init__(
         self,
