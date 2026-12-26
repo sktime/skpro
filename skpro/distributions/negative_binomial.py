@@ -137,11 +137,31 @@ class NegativeBinomial(_ScipyAdapter):
         p = alpha / (alpha + safe_mu)
         q = safe_mu / (alpha + safe_mu)
         z = 4.0 * q / (2.0 - p) ** 2
+        hyp_val = hyp2f1(0.5, 1.0 - alpha, 2.0, z)
         energy_arr = np.where(
             zero_mu,
             0.0,
-            (2.0 * safe_mu / (2.0 - p)) * hyp2f1(0.5, 1.0 - alpha, 2.0, z),
+            (2.0 * safe_mu / (2.0 - p)) * hyp_val,
         )
+        # hyp2f1 returns nan for large alpha (around >= 1e4); fall back to direct CDF*SF sum
+        bad = ~zero_mu & ~np.isfinite(energy_arr)
+        if np.any(bad):
+            energy_arr = np.array(energy_arr, dtype=float, copy=True)
+            mu_b, alpha_b, p_b = np.broadcast_arrays(safe_mu, alpha, p)
+            bad_b = np.broadcast_to(bad, energy_arr.shape)
+            for idx in np.argwhere(bad_b):
+                t = tuple(idx)
+                a_i = float(alpha_b[t])
+                p_i = float(p_b[t])
+                k_max = int(nbinom.isf(1e-18, a_i, p_i))
+                ks = np.arange(k_max + 1)
+                val = 2.0 * float(
+                    np.sum(nbinom.cdf(ks, a_i, p_i) * nbinom.sf(ks, a_i, p_i))
+                )
+                if energy_arr.ndim == 0:
+                    energy_arr = np.asarray(val, dtype=float)
+                else:
+                    energy_arr[t] = val
         if energy_arr.ndim > 0:
             energy_arr = energy_arr.sum(axis=1)
         return energy_arr
