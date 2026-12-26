@@ -148,6 +148,50 @@ class KernelMixture(BaseDistribution):
         "broadcast_init": "off",
     }
 
+    _formula_docs = {
+        "pdf": r"""
+    For support points :math:`x_i` with weights :math:`w_i` summing to 1,
+    bandwidth :math:`h`, and kernel density :math:`K`, the probability density
+    function is:
+
+    .. math::
+        f(x) = \sum_{i=1}^{n} \frac{w_i}{h} K\left(\frac{x - x_i}{h}\right)
+    """,
+        "log_pdf": r"""
+    For support points :math:`x_i` with weights :math:`w_i` summing to 1,
+    bandwidth :math:`h`, and kernel density :math:`K`, the log-density is:
+
+    .. math::
+        \log f(x) = \log\left(\sum_{i=1}^{n} \frac{w_i}{h}
+        K\left(\frac{x - x_i}{h}\right)\right)
+    """,
+        "cdf": r"""
+    For support points :math:`x_i` with weights :math:`w_i` summing to 1,
+    bandwidth :math:`h`, and kernel cumulative distribution function
+    :math:`F_K`, the cumulative distribution function is:
+
+    .. math::
+        F(x) = \sum_{i=1}^{n} w_i F_K\left(\frac{x - x_i}{h}\right)
+    """,
+        "mean": r"""
+    For support points :math:`x_i` with weights :math:`w_i` summing to 1,
+    and a kernel with mean zero, the expected value is:
+
+    .. math::
+        \mathbb{E}[X] = \sum_{i=1}^{n} w_i x_i
+    """,
+        "var": r"""
+    For support points :math:`x_i` with weights :math:`w_i` summing to 1,
+    bandwidth :math:`h`, and a kernel with mean zero and variance
+    :math:`\sigma_K^2`, the variance is:
+
+    .. math::
+        \text{Var}(X) = h^2 \sigma_K^2 + \sum_{i=1}^{n} w_i (x_i - \mu)^2
+
+    where :math:`\mu = \sum_{i=1}^{n} w_i x_i` is the mean.
+    """,
+    }
+
     _VALID_KERNELS = {"gaussian", "epanechnikov", "tophat", "cosine", "linear"}
 
     def __init__(
