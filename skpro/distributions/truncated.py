@@ -100,13 +100,12 @@ class TruncatedDistribution(BaseDistribution):
 
         # the capabilities of this (self) distribution are exact
         # if and only if the capabilities of the inner distribution are exact
-        self_exact_capas = self.get_tag("capabilities:exact", []).copy()
-        self_approx_capas = self.get_tag("capabilities:approx", []).copy()
-        distr_exact_capas = distribution.get_tag("capabilities:exact", []).copy()
-        for capa in self_exact_capas:
-            if capa not in distr_exact_capas:
-                self_exact_capas.remove(capa)
-                self_approx_capas.append(capa)
+        declared_exact_capas = self.get_tag("capabilities:exact", [])
+        distr_exact_capas = distribution.get_tag("capabilities:exact", [])
+        self_exact_capas = [c for c in declared_exact_capas if c in distr_exact_capas]
+        self_approx_capas = self.get_tag("capabilities:approx", []) + [
+            c for c in declared_exact_capas if c not in distr_exact_capas
+        ]
 
         self.set_tags(**{"capabilities:exact": self_exact_capas})
         self.set_tags(**{"capabilities:approx": self_approx_capas})
