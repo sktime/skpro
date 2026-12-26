@@ -3,8 +3,6 @@
 
 import numpy as np
 import pandas as pd
-from scipy.integrate import quad
-
 from skpro.distributions.base import BaseDistribution
 
 
@@ -254,23 +252,33 @@ class Pareto(BaseDistribution):
     def _energy_x(self, x):
         r"""Energy of self, w.r.t. a constant frame x.
 
-        Uses \mathbb{E}|X - x| = \mathbb{E}[X] - x + 2 \int_0^{x} F(t) dt.
+        Uses the exact closed form for :math:`\alpha > 1`:
+        :math:`\mathbb{E}[|X - x|] = x - \mathbb{E}[X]
+        + \frac{2\,\text{scale}}{\alpha - 1}(x / \text{scale})^{1 - \alpha}`
+        for :math:`x > \text{scale}`, and :math:`\mathbb{E}[X] - x` for
+        :math:`x \le \text{scale}`; returns :math:`\infty` for
+        :math:`\alpha \le 1`.
         """
-        alpha = self._bc_params["alpha"]
-        scale = self._bc_params["scale"]
-        mean = np.where(alpha <= 1, np.inf, scale * alpha / (alpha - 1))
-
-        def energy_cell(a, s, m, xi):
-            if xi <= 0:
-                return m - xi
-
-            cdf = lambda t: 0 if t < s else 1 - np.power(s / t, a)  # noqa: E731
-            integral, _ = quad(cdf, 0, xi, limit=200)
-            return m - xi + 2 * integral
-
-        vec_energy = np.vectorize(energy_cell)
-        energy_arr = vec_energy(alpha, scale, mean, x)
-        if np.ndim(energy_arr) > 1:
+        alpha = np.asarray(self._bc_params["alpha"], dtype=float)
+        scale = np.asarray(self._bc_params["scale"], dtype=float)
+        x_arr = np.asarray(x, dtype=float)
+        finite = alpha > 1.0
+        safe_a = np.where(finite, alpha, 2.0)
+        mean = safe_a * scale / (safe_a - 1.0)
+        above = x_arr > scale
+        is_inf = np.isposinf(x_arr)
+        fin_x = np.where(above & ~is_inf, x_arr, scale)
+        log_r = np.log1p((fin_x - scale) / scale)
+        inside = (
+            fin_x
+            - mean
+            + (2.0 * scale / (safe_a - 1.0)) * np.exp((1.0 - safe_a) * log_r)
+        )
+        energy_above = np.where(is_inf, np.inf, inside)
+        energy_arr = np.where(
+            finite, np.where(above, energy_above, mean - x_arr), np.inf
+        )
+        if energy_arr.ndim > 0:
             energy_arr = energy_arr.sum(axis=1)
         return energy_arr
 
