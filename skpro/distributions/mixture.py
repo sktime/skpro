@@ -53,6 +53,45 @@ class Mixture(BaseMetaObject, BaseDistribution):
         "named_object_parameters": "_distributions",
     }
 
+    _formula_docs = {
+        "pdf": r"""
+    Let :math:`X_1, \dots, X_K` be the component distributions with weights
+    :math:`w_1, \dots, w_K` normalized so that :math:`\sum_{k=1}^K w_k = 1`,
+    and densities :math:`f_k`. The mixture density is:
+
+    .. math::
+        f(x) = \sum_{k=1}^{K} w_k \, f_k(x)
+    """,
+        "log_pdf": r"""
+    The log-density is:
+
+    .. math::
+        \log f(x) = \log\!\left(\sum_{k=1}^{K} w_k \, f_k(x)\right)
+    """,
+        "cdf": r"""
+    The cumulative distribution function is:
+
+    .. math::
+        F(x) = \sum_{k=1}^{K} w_k \, F_k(x)
+
+    where :math:`F_k` is the cdf of component :math:`k`.
+    """,
+        "mean": r"""
+    The expected value is:
+
+    .. math::
+        \mathbb{E}[X] = \sum_{k=1}^{K} w_k \, \mathbb{E}[X_k]
+    """,
+        "var": r"""
+    By the law of total variance, the variance is:
+
+    .. math::
+        \operatorname{Var}(X) = \sum_{k=1}^{K} w_k
+        \left(\operatorname{Var}(X_k)
+        + \left(\mathbb{E}[X_k] - \mathbb{E}[X]\right)^2\right)
+    """,
+    }
+
     def __init__(
         self,
         distributions,
