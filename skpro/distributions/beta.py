@@ -108,6 +108,15 @@ class Beta(_ScipyAdapter):
     .. math::
         \text{Var}(X) = \frac{\alpha \beta}{(\alpha + \beta)^2 (\alpha + \beta + 1)}
     """,
+        #
+        "energy": r"""
+    The self-energy (Gini mean difference) is:
+
+    .. math::
+        \mathbb{E}[|X - Y|] = \frac{4 \, B(2\alpha, 2\beta)}{(\alpha + \beta) B(\alpha, \beta)^2}
+
+    where :math:`B(\alpha, \beta)` is the beta function.
+    """,
     }
 
     def __init__(self, alpha, beta, index=None, columns=None):
