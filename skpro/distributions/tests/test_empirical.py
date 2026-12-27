@@ -74,6 +74,9 @@ def test_empirical_ppf_at_upper_probability():
 
     assert distribution.ppf(1.0) == 9
     assert distribution.ppf(0.9) == 8
+    assert Empirical(pd.Series(range(1, 21))).ppf(0.5) == 10
+    emp_10 = Empirical(pd.Series(range(1, 11)))
+    assert emp_10.ppf(emp_10.cdf(3)) == 3
 
 
 def test_weighted_empirical_ppf_at_upper_probability():

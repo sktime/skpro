@@ -754,13 +754,11 @@ def _cdf_np(spl, x, weights=None, assume_sorted=False):
         spl = spl[sorter]
         weights = weights[sorter]
 
-    w_sum = np.sum(weights)
-    weights = weights / w_sum
-
-    weights_select = weights[spl <= x]
-    cdf_val = np.sum(weights_select)
-
-    return cdf_val
+    cum_weights = np.cumsum(weights, dtype=np.result_type(weights, float))
+    idx = np.searchsorted(spl, x, side="right") - 1
+    if idx < 0:
+        return 0.0
+    return cum_weights[idx] / cum_weights[-1]
 
 
 def _ppf_np(spl, x, weights=None, assume_sorted=False):
