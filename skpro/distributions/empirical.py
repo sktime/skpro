@@ -73,7 +73,7 @@ class Empirical(BaseDistribution):
         # estimator tags
         # --------------
         "capabilities:approx": [],
-        "capabilities:exact": ["mean", "var", "energy", "cdf", "ppf"],
+        "capabilities:exact": ["mean", "var", "energy", "pmf", "log_pmf", "cdf", "ppf"],
         "distr:measuretype": "discrete",
         "distr:paramtype": "nonparametric",
     }
@@ -471,6 +471,16 @@ class Empirical(BaseDistribution):
         var_df = var_df.loc[self.index]  # ensure consistent sorting
         return var_df
 
+    def _pmf(self, x):
+        """Probability mass function."""
+        pmf_val = self._apply_per_ix(_pmf_np, {}, x=x)
+        return pmf_val
+
+    def _log_pmf(self, x):
+        """Logarithmic probability mass function, -inf outside the support."""
+        with np.errstate(divide="ignore"):
+            return np.log(self._pmf(x))
+
     def _cdf(self, x):
         """Cumulative distribution function."""
         cdf_val = self._apply_per_ix(_cdf_np, {"assume_sorted": True}, x=x)
@@ -724,6 +734,30 @@ def _energy_np(spl, x=None, weights=None, assume_sorted=False):
         energy = np.sum(weights * spl_diff)
 
     return energy
+
+
+def _pmf_np(spl, x, weights=None):
+    """Compute empirical pmf, fast numpy based subroutine.
+
+    Parameters
+    ----------
+    spl : 1D np.ndarray
+        empirical sample, needs not be sorted
+    x : float
+        value at which to evaluate pmf
+    weights : None or 1D np.ndarray, optional, default=None
+        if None, computes unweighted pmf, if 1D np.ndarray, computes weighted pmf
+        if not None, must be of same length as ``spl``, needs not be normalized
+
+    Returns
+    -------
+    pmf_val float
+        pmf-value at x, this is zero if x is not in ``spl``
+    """
+    if weights is None:
+        weights = np.ones(len(spl))
+
+    return np.sum(weights[spl == x]) / np.sum(weights)
 
 
 def _cdf_np(spl, x, weights=None, assume_sorted=False):
