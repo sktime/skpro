@@ -78,6 +78,26 @@ def test_empirical_pmf_scalar(weights, as_frame):
     np.testing.assert_allclose(dist.log_pmf(3), np.log(expected[2]))
 
 
+@SKIP_PMF
+@pytest.mark.parametrize(
+    "weight, dtype", [(2**62, "int64"), (2**63, "uint64"), (40000, "float16")]
+)
+def test_empirical_pmf_cdf_weights_overflow(weight, dtype):
+    """Test pmf and cdf if the sum of weights overflows the dtype of weights."""
+    idx = pd.MultiIndex.from_product([[0, 1, 2, 3], [0]])
+    spl = pd.DataFrame({"a": [1, 2, 2, 3]}, index=idx)
+    weights = pd.Series([weight] * 4, index=idx, dtype=dtype)
+
+    dist_scalar = Empirical(spl["a"].droplevel(1), weights=weights.droplevel(1))
+    dist_2d = Empirical(spl, weights=weights)
+
+    for x, pmf, cdf in [(1, 0.25, 0.25), (2, 0.5, 0.75), (3, 0.25, 1)]:
+        for dist in [dist_scalar, dist_2d]:
+            np.testing.assert_allclose(dist.pmf(x), pmf)
+            np.testing.assert_allclose(dist.log_pmf(x), np.log(pmf))
+            np.testing.assert_allclose(dist.cdf(x), cdf)
+
+
 def _pmf_test_dists():
     """Return 2D distributions with repeated values, and with unequal weights."""
     dists = []

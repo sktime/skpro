@@ -757,6 +757,9 @@ def _pmf_np(spl, x, weights=None):
     if weights is None:
         weights = np.ones(len(spl))
 
+    # sums can overflow in the dtype of the weights, e.g., int64 or float16
+    weights = weights.astype("float64")
+
     return np.sum(weights[spl == x]) / np.sum(weights)
 
 
@@ -789,6 +792,10 @@ def _cdf_np(spl, x, weights=None, assume_sorted=False):
         weights = weights[sorter]
 
     w_sum = np.sum(weights)
+    # the sum can overflow in the dtype of the weights, e.g., int64 or float16
+    if weights.dtype.kind in "iu" or w_sum == np.inf:
+        weights = weights.astype("float64")
+        w_sum = np.sum(weights)
     weights = weights / w_sum
 
     weights_select = weights[spl <= x]
