@@ -151,6 +151,25 @@ class TruncatedNormal(_ScipyAdapter):
             - log_z
         )
         energy_arr = 2.0 * sigma * (term1 - term2)
+
+        narrow = (b - a) < 0.1
+        if np.any(narrow):
+            u, w = np.polynomial.legendre.leggauss(40)
+            energy_arr = np.array(energy_arr, dtype=float, copy=True)
+            a_b, b_b, s_b = np.broadcast_arrays(a, b, sigma)
+            narrow_b = np.broadcast_to(narrow, energy_arr.shape)
+            for idx in np.argwhere(narrow_b):
+                t_idx = tuple(idx)
+                ai = float(a_b[t_idx])
+                bi = float(b_b[t_idx])
+                si = float(s_b[t_idx])
+                ts = ai + (bi - ai) * (u + 1.0) / 2.0
+                cdf_vals = truncnorm.cdf(ts, ai, bi)
+                val = si * (bi - ai) * float(np.sum(w * cdf_vals * (1.0 - cdf_vals)))
+                if energy_arr.ndim == 0:
+                    energy_arr = np.asarray(val, dtype=float)
+                else:
+                    energy_arr[t_idx] = val
         if energy_arr.ndim > 0:
             energy_arr = energy_arr.sum(axis=1)
         return energy_arr
@@ -191,6 +210,28 @@ class TruncatedNormal(_ScipyAdapter):
             mean - x_arr,
             np.where(x_arr >= r_trunc, x_arr - mean, inside),
         )
+
+        narrow = ((b - a) < 0.1) & in_sup
+        if np.any(narrow):
+            u, w = np.polynomial.legendre.leggauss(40)
+            energy_arr = np.array(energy_arr, dtype=float, copy=True)
+            a_b, b_b, s_b, z_b = np.broadcast_arrays(a, b, sigma, zc)
+            narrow_b = np.broadcast_to(narrow, energy_arr.shape)
+            for idx in np.argwhere(narrow_b):
+                t_idx = tuple(idx)
+                ai = float(a_b[t_idx])
+                bi = float(b_b[t_idx])
+                si = float(s_b[t_idx])
+                zi = float(z_b[t_idx])
+                t_lo = ai + (zi - ai) * (u + 1.0) / 2.0
+                t_hi = zi + (bi - zi) * (u + 1.0) / 2.0
+                i_lo = (zi - ai) / 2.0 * float(np.sum(w * truncnorm.cdf(t_lo, ai, bi)))
+                i_hi = (bi - zi) / 2.0 * float(np.sum(w * truncnorm.sf(t_hi, ai, bi)))
+                val = si * (i_lo + i_hi)
+                if energy_arr.ndim == 0:
+                    energy_arr = np.asarray(val, dtype=float)
+                else:
+                    energy_arr[t_idx] = val
         if energy_arr.ndim > 0:
             energy_arr = energy_arr.sum(axis=1)
         return energy_arr
