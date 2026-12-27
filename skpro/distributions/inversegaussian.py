@@ -82,15 +82,14 @@ class InverseGaussian(_ScipyAdapter):
         scale = np.asarray(self._bc_params["scale"], dtype=float)
 
         def self_energy_cell(m, s):
-            integral, _ = quad(
-                lambda t: invgauss.cdf(t, mu=m) * invgauss.sf(t, mu=m),
-                0.0,
-                np.inf,
-                limit=200,
-                epsabs=1e-11,
-                epsrel=1e-10,
-            )
-            return 2.0 * s * integral
+            opts = {"epsabs": 0, "epsrel": 1e-10, "limit": 200}
+
+            def integrand(v):
+                return invgauss.cdf(m * v, mu=m) * invgauss.sf(m * v, mu=m)
+
+            i_lo, _ = quad(integrand, 0.0, 1.0, **opts)
+            i_hi, _ = quad(integrand, 1.0, np.inf, **opts)
+            return 2.0 * s * m * (i_lo + i_hi)
 
         vec_energy = np.vectorize(self_energy_cell, otypes=[float])
         energy_arr = vec_energy(mu, scale)
