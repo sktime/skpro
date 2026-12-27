@@ -89,6 +89,17 @@ class Maxwell(_ScipyAdapter):
     where :math:`\operatorname{erf}` is the error function.
     """,
         #
+        "ppf": r"""
+    The quantile function (inverse cdf) is:
+
+    .. math::
+        F^{-1}(p; a) = a \sqrt{2 \, P^{-1}\!\left(\tfrac{3}{2}, p\right)}
+
+    where :math:`P^{-1}` is the inverse, in its second argument, of the
+    regularized lower incomplete gamma function
+    :math:`P(s, x) = \gamma(s, x) / \Gamma(s)`.
+    """,
+        #
         "mean": r"""
     The expected value is:
 
