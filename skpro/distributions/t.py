@@ -112,6 +112,18 @@ class TDistribution(BaseDistribution):
     For :math:`1 < \nu \leq 2` the variance is infinite,
     and for :math:`\nu \leq 1` it is undefined.
     """,
+        #
+        "energy": r"""
+    The self-energy, for :math:`\nu > 1`, is:
+
+    .. math::
+        \mathbb{E}[|X - Y|] = \frac{4 \sigma \sqrt{\nu}}{\nu - 1}
+        \frac{\Gamma\left(\nu - \frac{1}{2}\right)
+        \Gamma\left(\frac{\nu + 1}{2}\right)^2}
+        {\sqrt{\pi} \, \Gamma(\nu) \, \Gamma\left(\frac{\nu}{2}\right)^2}
+
+    For :math:`\nu \leq 1` the self-energy is infinite.
+    """,
     }
 
     def __init__(self, mu, sigma, df=1, index=None, columns=None):
