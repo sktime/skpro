@@ -1,8 +1,10 @@
 # copyright: skpro developers, BSD-3-Clause License (see LICENSE file)
 """Truncated Normal probability distribution."""
 
+import numpy as np
 import pandas as pd
-from scipy.stats import rv_continuous, truncnorm
+from scipy.special import logsumexp
+from scipy.stats import norm, rv_continuous, truncnorm
 
 from skpro.distributions.adapters.scipy import _ScipyAdapter
 
@@ -49,8 +51,8 @@ class TruncatedNormal(_ScipyAdapter):
         "authors": ["ShreeshaM07"],
         # estimator tags
         # --------------
-        "capabilities:approx": ["energy", "pdfnorm"],
-        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf"],
+        "capabilities:approx": ["pdfnorm"],
+        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf", "energy"],
         "distr:measuretype": "continuous",
         "distr:paramtype": "parametric",
         "broadcast_init": "on",
@@ -84,116 +86,155 @@ class TruncatedNormal(_ScipyAdapter):
             "b": b,
         }
 
-    def _energy_self(self):
-        """Energy of self, w.r.t. self.
-
-        Expected |X-Y| for i.i.d. X,Y ~ TruncatedNormal.
-        """
-        import numpy as np
-        from scipy.integrate import quad
-        from scipy.stats import truncnorm
-
-        mu = np.asarray(self._bc_params["mu"])
-        sigma = np.asarray(self._bc_params["sigma"])
-        l_trunc = np.asarray(self._bc_params["l_trunc"])
-        r_trunc = np.asarray(self._bc_params["r_trunc"])
-        mu_b, sigma_b, l_b, r_b = np.broadcast_arrays(mu, sigma, l_trunc, r_trunc)
-        result = np.empty_like(mu_b, dtype=float)
-        it = np.nditer(
-            [mu_b, sigma_b, l_b, r_b, result],
-            flags=("multi_index",),
-            op_flags=(
-                ("readonly",),
-                ("readonly",),
-                ("readonly",),
-                ("readonly",),
-                ("writeonly",),
-            ),
+    @staticmethod
+    def _log_norm_interval(lo, hi):
+        """Return log(Phi(hi) - Phi(lo)) safely across all tails."""
+        lo_arr = np.asarray(lo, dtype=float)
+        hi_arr = np.asarray(hi, dtype=float)
+        use_sf = lo_arr >= 0.0
+        use_cdf = hi_arr <= 0.0
+        # Safe values for each branch to avoid invalid log/expm1 inputs
+        lo_sf = np.where(use_sf, lo_arr, 0.0)
+        hi_sf = np.where(use_sf, hi_arr, 1.0)
+        l_sf_lo = norm.logsf(lo_sf)
+        l_sf_hi = norm.logsf(hi_sf)
+        diff_sf = np.minimum(l_sf_hi - l_sf_lo, 0.0)
+        neg_sf = -np.expm1(diff_sf)
+        log_sf_branch = np.where(
+            neg_sf > 0.0,
+            l_sf_lo + np.log(np.where(neg_sf > 0.0, neg_sf, 1.0)),
+            -np.inf,
         )
-        for m, s, l, r, out in it:
-            a = (l.item() - m.item()) / s.item()
-            b = (r.item() - m.item()) / s.item()
 
-            a_val = a
-            b_val = b
-            m_val = m.item()
-            s_val = s.item()
+        lo_c = np.where(use_cdf, lo_arr, -1.0)
+        hi_c = np.where(use_cdf, hi_arr, 0.0)
+        l_c_lo = norm.logcdf(lo_c)
+        l_c_hi = norm.logcdf(hi_c)
+        diff_c = np.minimum(l_c_lo - l_c_hi, 0.0)
+        neg_c = -np.expm1(diff_c)
+        log_c_branch = np.where(
+            neg_c > 0.0,
+            l_c_hi + np.log(np.where(neg_c > 0.0, neg_c, 1.0)),
+            -np.inf,
+        )
 
-            def cdf(x, a_val=a_val, b_val=b_val, m_val=m_val, s_val=s_val):
-                return truncnorm.cdf(x, a_val, b_val, loc=m_val, scale=s_val)
+        mid_diff = np.maximum(norm.cdf(hi_arr) - norm.cdf(lo_arr), 0.0)
+        log_mid_branch = np.where(
+            mid_diff > 0.0, np.log(np.where(mid_diff > 0.0, mid_diff, 1.0)), -np.inf
+        )
+        return np.where(
+            use_sf, log_sf_branch, np.where(use_cdf, log_c_branch, log_mid_branch)
+        )
 
-            def integrand(x, cdf=cdf):
-                F = cdf(x)
-                return 2 * F * (1 - F)
+    def _energy_self(self):
+        r"""Energy of self, w.r.t. self.
 
-            val, _ = quad(integrand, l.item(), r.item(), limit=200)
-            out[...] = val
-        # Always flatten to 1D of length n_rows for DataFrame compatibility
-        n_rows = 1 if self.index is None else len(self.index)
-        result = np.asarray(result).reshape(-1)
-        if result.shape[0] != n_rows:
-            result = result.reshape(n_rows, -1).sum(axis=1)
-        if self.index is None and n_rows == 1:
-            return result.item()
-        return result
+        Computed analytically with log-space tail handling:
+        :math:`\mathbb{E}[|X - Y|] = \frac{2\sigma}{Z^2}\left[
+        \frac{\Phi(b\sqrt{2}) - \Phi(a\sqrt{2})}{\sqrt{\pi}}
+        - Z(\phi(a) + \phi(b))\right]`
+        where :math:`a = (l - \mu)/\sigma`, :math:`b = (r - \mu)/\sigma`,
+        and :math:`Z = \Phi(b) - \Phi(a)`.
+        """
+        mu = np.asarray(self._bc_params["mu"], dtype=float)
+        sigma = np.asarray(self._bc_params["sigma"], dtype=float)
+        l_trunc = np.asarray(self._bc_params["l_trunc"], dtype=float)
+        r_trunc = np.asarray(self._bc_params["r_trunc"], dtype=float)
+        a = (l_trunc - mu) / sigma
+        b = (r_trunc - mu) / sigma
+
+        log_z = self._log_norm_interval(a, b)
+        log_d2 = self._log_norm_interval(a * np.sqrt(2.0), b * np.sqrt(2.0))
+        term1 = np.exp(log_d2 - 2.0 * log_z - 0.5 * np.log(np.pi))
+        term2 = np.exp(
+            logsumexp(np.stack([norm.logpdf(a), norm.logpdf(b)], axis=0), axis=0)
+            - log_z
+        )
+        energy_arr = 2.0 * sigma * (term1 - term2)
+
+        narrow = (b - a) < 0.1
+        if np.any(narrow):
+            u, w = np.polynomial.legendre.leggauss(40)
+            energy_arr = np.array(energy_arr, dtype=float, copy=True)
+            a_b, b_b, s_b = np.broadcast_arrays(a, b, sigma)
+            narrow_b = np.broadcast_to(narrow, energy_arr.shape)
+            for idx in np.argwhere(narrow_b):
+                t_idx = tuple(idx)
+                ai = float(a_b[t_idx])
+                bi = float(b_b[t_idx])
+                si = float(s_b[t_idx])
+                ts = ai + (bi - ai) * (u + 1.0) / 2.0
+                cdf_vals = truncnorm.cdf(ts, ai, bi)
+                val = si * (bi - ai) * float(np.sum(w * cdf_vals * (1.0 - cdf_vals)))
+                if energy_arr.ndim == 0:
+                    energy_arr = np.asarray(val, dtype=float)
+                else:
+                    energy_arr[t_idx] = val
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
 
     def _energy_x(self, x):
-        """Energy of self, w.r.t. a constant frame x.
+        r"""Energy of self, w.r.t. a constant frame x.
 
-        Expected |X-x| for X ~ TruncatedNormal.
+        Computed analytically with log-space tail handling:
+        for :math:`l < x < r` and :math:`z = (x - \mu)/\sigma`,
+        :math:`\mathbb{E}[|X - x|] = (x - \mu)(2F(x) - 1)
+        + \frac{\sigma}{Z}(2\phi(z) - \phi(a) - \phi(b))`.
         """
-        import numpy as np
-        from scipy.integrate import quad
-        from scipy.stats import truncnorm
+        mu = np.asarray(self._bc_params["mu"], dtype=float)
+        sigma = np.asarray(self._bc_params["sigma"], dtype=float)
+        l_trunc = np.asarray(self._bc_params["l_trunc"], dtype=float)
+        r_trunc = np.asarray(self._bc_params["r_trunc"], dtype=float)
+        x_arr = np.asarray(x, dtype=float)
 
-        mu = np.asarray(self._bc_params["mu"])
-        sigma = np.asarray(self._bc_params["sigma"])
-        l_trunc = np.asarray(self._bc_params["l_trunc"])
-        r_trunc = np.asarray(self._bc_params["r_trunc"])
-        x = np.asarray(x)
-        mu_b, sigma_b, l_b, r_b, x_b = np.broadcast_arrays(
-            mu, sigma, l_trunc, r_trunc, x
+        a = (l_trunc - mu) / sigma
+        b = (r_trunc - mu) / sigma
+        log_z = self._log_norm_interval(a, b)
+        pa_z = np.exp(norm.logpdf(a) - log_z)
+        pb_z = np.exp(norm.logpdf(b) - log_z)
+        mean = mu + sigma * (pa_z - pb_z)
+
+        in_sup = (x_arr > l_trunc) & (x_arr < r_trunc)
+        xc = np.clip(x_arr, l_trunc, r_trunc)
+        zc = (xc - mu) / sigma
+        f_xc = np.where(
+            in_sup,
+            np.clip(np.exp(self._log_norm_interval(a, zc) - log_z), 0.0, 1.0),
+            0.0,
         )
-        result = np.empty_like(mu_b, dtype=float)
-        it = np.nditer(
-            [mu_b, sigma_b, l_b, r_b, x_b, result],
-            flags=("multi_index",),
-            op_flags=(
-                ("readonly",),
-                ("readonly",),
-                ("readonly",),
-                ("readonly",),
-                ("readonly",),
-                ("writeonly",),
-            ),
+        pz_z = np.exp(norm.logpdf(zc) - log_z)
+        inside = (xc - mu) * (2.0 * f_xc - 1.0) + sigma * (2.0 * pz_z - pa_z - pb_z)
+        energy_arr = np.where(
+            x_arr <= l_trunc,
+            mean - x_arr,
+            np.where(x_arr >= r_trunc, x_arr - mean, inside),
         )
-        for m, s, l, r, x0, out in it:
-            a = (l.item() - m.item()) / s.item()
-            b = (r.item() - m.item()) / s.item()
 
-            a_val = a
-            b_val = b
-            m_val = m.item()
-            s_val = s.item()
-            x0_val = x0.item()
-
-            def integrand(
-                t, a_val=a_val, b_val=b_val, m_val=m_val, s_val=s_val, x0_val=x0_val
-            ):
-                return np.abs(t - x0_val) * truncnorm.pdf(
-                    t, a_val, b_val, loc=m_val, scale=s_val
-                )
-
-            val, _ = quad(integrand, l.item(), r.item(), limit=200)
-            out[...] = val
-        # Always flatten to 1D of length n_rows for DataFrame compatibility
-        n_rows = 1 if self.index is None else len(self.index)
-        result = np.asarray(result).reshape(-1)
-        if result.shape[0] != n_rows:
-            result = result.reshape(n_rows, -1).sum(axis=1)
-        if self.index is None and n_rows == 1:
-            return result.item()
-        return result
+        narrow = ((b - a) < 0.1) & in_sup
+        if np.any(narrow):
+            u, w = np.polynomial.legendre.leggauss(40)
+            energy_arr = np.array(energy_arr, dtype=float, copy=True)
+            a_b, b_b, s_b, z_b = np.broadcast_arrays(a, b, sigma, zc)
+            narrow_b = np.broadcast_to(narrow, energy_arr.shape)
+            for idx in np.argwhere(narrow_b):
+                t_idx = tuple(idx)
+                ai = float(a_b[t_idx])
+                bi = float(b_b[t_idx])
+                si = float(s_b[t_idx])
+                zi = float(z_b[t_idx])
+                t_lo = ai + (zi - ai) * (u + 1.0) / 2.0
+                t_hi = zi + (bi - zi) * (u + 1.0) / 2.0
+                i_lo = (zi - ai) / 2.0 * float(np.sum(w * truncnorm.cdf(t_lo, ai, bi)))
+                i_hi = (bi - zi) / 2.0 * float(np.sum(w * truncnorm.sf(t_hi, ai, bi)))
+                val = si * (i_lo + i_hi)
+                if energy_arr.ndim == 0:
+                    energy_arr = np.asarray(val, dtype=float)
+                else:
+                    energy_arr[t_idx] = val
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):
