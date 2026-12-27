@@ -89,6 +89,16 @@ class LogNormal(BaseDistribution):
     .. math::
         \text{Var}(X) = \left(e^{\sigma^2} - 1\right) e^{2\mu + \sigma^2}
     """,
+        #
+        "energy": r"""
+    The self-energy is:
+
+    .. math::
+        \mathbb{E}[|X - Y|] = 2 \, e^{\mu + \sigma^2 / 2}
+        \left(2 \Phi\left(\frac{\sigma}{\sqrt{2}}\right) - 1\right)
+
+    where :math:`\Phi` is the standard normal cumulative distribution function.
+    """,
     }
 
     def __init__(self, mu, sigma, index=None, columns=None):
