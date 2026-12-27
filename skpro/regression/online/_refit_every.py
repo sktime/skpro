@@ -140,13 +140,15 @@ class OnlineRefitEveryN(_DelegatedProbaRegressor):
         -------
         self : reference to self
         """
+        super()._fit(X=X, y=y, C=C)
+
         # discard data buffered since a previous fit
         self._X = None
         self._y = None
         self._C = None
         self.n_seen_since_last_update_ = 0
 
-        return super()._fit(X=X, y=y, C=C)
+        return self
 
     def _update(self, X, y, C=None):
         """Update regressor with new batch of training data.
@@ -176,6 +178,13 @@ class OnlineRefitEveryN(_DelegatedProbaRegressor):
         -------
         self : reference to self
         """
+        # if only some of the pooled batches have C, the others are uncensored
+        if self._X is not None:
+            if self._C is None and C is not None:
+                self._C = pd.DataFrame(0, index=self._X.index, columns=C.columns)
+            elif self._C is not None and C is None:
+                C = pd.DataFrame(0, index=X.index, columns=self._C.columns)
+
         X_pool = self._update_data(self._X, X)
         y_pool = self._update_data(self._y, y)
         C_pool = self._update_data(self._C, C)
