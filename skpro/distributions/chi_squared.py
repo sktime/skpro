@@ -89,6 +89,16 @@ class ChiSquared(BaseDistribution):
     .. math::
         \text{Var}(X) = 2k
     """,
+        #
+        "energy": r"""
+    The self-energy is:
+
+    .. math::
+        \mathbb{E}[|X - Y|] = \frac{4 \, \Gamma\left(\frac{k + 1}{2}\right)}
+        {\sqrt{\pi} \, \Gamma\left(\frac{k}{2}\right)}
+
+    where :math:`k` is ``dof`` and :math:`\Gamma` is the Gamma function.
+    """,
     }
 
     def __init__(self, dof, index=None, columns=None):
