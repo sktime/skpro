@@ -10,6 +10,7 @@ from skpro.distributions.laplace import Laplace
 from skpro.distributions.logistic import Logistic
 from skpro.distributions.lognormal import LogNormal
 from skpro.distributions.normal import Normal
+from skpro.distributions.normal_mixture import NormalMixture
 from skpro.distributions.t import TDistribution
 
 
@@ -70,3 +71,13 @@ def test_momfitter_not_location_scale(scale):
 
     assert np.isclose(fitted.mu, X[0].mean(), rtol=1e-6, atol=0)
     assert np.isclose(fitted.sigma, X[0].std(), rtol=1e-6, atol=0)
+
+
+def test_momfitter_constant_data_with_fixed_scale():
+    """Test that constant data does not cause a division by zero."""
+    X = pd.DataFrame([1.0, 1.0])
+    dist_params = {"pi": [1.0], "mu": [1.0], "sigma": [1.0]}
+
+    fitted = MOMFitter(dist=NormalMixture, dist_params=dist_params).fit(X).proba()
+
+    assert fitted.sigma == [1.0]

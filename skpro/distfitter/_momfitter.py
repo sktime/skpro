@@ -152,7 +152,8 @@ class MOMFitter(BaseDistFitter):
         dist = self._build_dist(self.mean_, self.std_)
         mean, var = dist.mean(), dist.var()
 
-        if not (np.isfinite(mean) and np.isfinite(var) and var > 0):
+        can_rescale = np.isfinite(mean) and np.isfinite(var) and var > 0
+        if not can_rescale or self.std_ == 0:
             return dist
 
         # in a location-scale family, the standard deviation and the offset of the
