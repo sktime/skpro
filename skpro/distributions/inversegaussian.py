@@ -1,8 +1,10 @@
 # copyright: skpro developers, BSD-3-Clause License (see LICENSE file)
 """Inverse Gaussian probability distribution."""
 
+import numpy as np
 import pandas as pd
-from scipy.stats import invgauss, rv_continuous
+from scipy.integrate import quad
+from scipy.stats import invgauss, norm, rv_continuous
 
 from skpro.distributions.adapters.scipy import _ScipyAdapter
 
@@ -45,8 +47,8 @@ class InverseGaussian(_ScipyAdapter):
         "authors": ["Omswastik-11"],
         # estimator tags
         # --------------
-        "capabilities:approx": ["energy", "pdfnorm"],
-        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf"],
+        "capabilities:approx": ["pdfnorm"],
+        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf", "energy"],
         "distr:measuretype": "continuous",
         "distr:paramtype": "parametric",
         "broadcast_init": "on",
@@ -70,84 +72,60 @@ class InverseGaussian(_ScipyAdapter):
         return [mu], {"scale": scale}
 
     def _energy_self(self):
-        """Energy of self, w.r.t. self.
+        r"""Energy of self, w.r.t. self.
 
-        Expected |X-Y| for i.i.d. X,Y ~ InverseGaussian.
+        Uses deterministic 1D quadrature on the unit-scale distribution:
+        :math:`\mathbb{E}[|X - Y|] = 2 s \int_0^\infty F_0(t)(1 - F_0(t))\,dt`,
+        matching the pattern used in ``Gamma``.
         """
-        import numpy as np
-        from scipy.integrate import quad
-        from scipy.stats import invgauss
+        mu = np.asarray(self._bc_params["mu"], dtype=float)
+        scale = np.asarray(self._bc_params["scale"], dtype=float)
 
-        mu = np.asarray(self._bc_params["mu"])
-        scale = np.asarray(self._bc_params["scale"])
-        mu_b, scale_b = np.broadcast_arrays(mu, scale)
-        result = np.empty_like(mu_b, dtype=float)
-        it = np.nditer(
-            [mu_b, scale_b, result],
-            flags=["multi_index"],
-            op_flags=[["readonly"], ["readonly"], ["writeonly"]],
-        )
-        for m, s, out in it:
-            m_val = m.item()
-            s_val = s.item()
+        def self_energy_cell(m, s):
+            opts = {"epsabs": 0, "epsrel": 1e-10, "limit": 200}
 
-            def cdf(x, m_val=m_val, s_val=s_val):
-                return invgauss.cdf(x, mu=m_val, scale=s_val)
+            def integrand(v):
+                return invgauss.cdf(m * v, mu=m) * invgauss.sf(m * v, mu=m)
 
-            def integrand(x, cdf=cdf):
-                F = cdf(x)
-                return 2 * F * (1 - F)
+            i_lo, _ = quad(integrand, 0.0, 1.0, **opts)
+            i_hi, _ = quad(integrand, 1.0, np.inf, **opts)
+            return 2.0 * s * m * (i_lo + i_hi)
 
-            val, _ = quad(integrand, 0, np.inf, limit=200)
-            out[...] = val
-            val, _ = quad(integrand, 0, np.inf, limit=200)
-            out[...] = val
-        # Always flatten to 1D of length n_rows for DataFrame compatibility
-        n_rows = 1 if self.index is None else len(self.index)
-        result = np.asarray(result).reshape(-1)
-        if result.shape[0] != n_rows:
-            result = result.reshape(n_rows, -1).sum(axis=1)
-        if self.index is None and n_rows == 1:
-            return result.item()
-        return result
+        vec_energy = np.vectorize(self_energy_cell, otypes=[float])
+        energy_arr = vec_energy(mu, scale)
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
 
     def _energy_x(self, x):
-        """Energy of self, w.r.t. a constant frame x.
+        r"""Energy of self, w.r.t. a constant frame x.
 
-        Expected |X-x| for X ~ InverseGaussian.
+        Computed analytically with :math:`z = x / s`,
+        :math:`z_1 = (z - \mu) / (\mu\sqrt{z})`, and
+        :math:`z_2 = -(z + \mu) / (\mu\sqrt{z})`:
+        :math:`\mathbb{E}[|X - x|] = s\left[(z - \mu)(2\Phi(z_1) - 1)
+        + 2(z + \mu) e^{2/\mu}\Phi(z_2)\right]` for :math:`x > 0`,
+        and :math:`\mu s - x` for :math:`x \le 0`.
         """
-        import numpy as np
-        from scipy.integrate import quad
-        from scipy.stats import invgauss
-
-        mu = np.asarray(self._bc_params["mu"])
-        scale = np.asarray(self._bc_params["scale"])
-        x = np.asarray(x)
-        mu_b, scale_b, x_b = np.broadcast_arrays(mu, scale, x)
-        result = np.empty_like(mu_b, dtype=float)
-        it = np.nditer(
-            [mu_b, scale_b, x_b, result],
-            flags=["multi_index"],
-            op_flags=[["readonly"], ["readonly"], ["readonly"], ["writeonly"]],
-        )
-        for m, s, x0, out in it:
-            m_val = m.item()
-            s_val = s.item()
-            x0_val = x0.item()
-
-            def integrand(t, m_val=m_val, s_val=s_val, x0_val=x0_val):
-                return np.abs(t - x0_val) * invgauss.pdf(t, mu=m_val, scale=s_val)
-
-            val, _ = quad(integrand, 0, np.inf, limit=200)
-            out[...] = val
-        # Always flatten to 1D of length n_rows for DataFrame compatibility
-        n_rows = 1 if self.index is None else len(self.index)
-        result = np.asarray(result).reshape(-1)
-        if result.shape[0] != n_rows:
-            result = result.reshape(n_rows, -1).sum(axis=1)
-        if self.index is None and n_rows == 1:
-            return result.item()
-        return result
+        mu = np.asarray(self._bc_params["mu"], dtype=float)
+        scale = np.asarray(self._bc_params["scale"], dtype=float)
+        x_arr = np.asarray(x, dtype=float)
+        mean = mu * scale
+        pos = x_arr > 0.0
+        is_inf = np.isposinf(x_arr)
+        fin_x = np.where(pos & ~is_inf, x_arr, scale)
+        z = fin_x / scale
+        sq = np.sqrt(z)
+        z1 = (z - mu) / (mu * sq)
+        z2 = -(z + mu) / (mu * sq)
+        log_e2 = 2.0 / mu + norm.logcdf(z2)
+        e2 = np.exp(np.minimum(log_e2, 0.0))
+        inside = scale * ((z - mu) * (2.0 * norm.cdf(z1) - 1.0) + 2.0 * (z + mu) * e2)
+        energy_pos = np.where(is_inf, np.inf, inside)
+        energy_arr = np.where(pos, energy_pos, mean - x_arr)
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):
