@@ -230,6 +230,36 @@ class IID(BaseDistribution):
         """
         return self._broadcast_iid("log_pdf", x=x)
 
+    def _pmf(self, x):
+        """Probability mass function.
+
+        Parameters
+        ----------
+        x : 2D np.ndarray, same shape as ``self``
+            values to evaluate the pmf at
+
+        Returns
+        -------
+        2D np.ndarray, same shape as ``self``
+            pmf values at the given points
+        """
+        return self._broadcast_iid("pmf", x=x)
+
+    def _log_pmf(self, x):
+        """Logarithmic probability mass function.
+
+        Parameters
+        ----------
+        x : 2D np.ndarray, same shape as ``self``
+            values to evaluate the pmf at
+
+        Returns
+        -------
+        2D np.ndarray, same shape as ``self``
+            log pmf values at the given points
+        """
+        return self._broadcast_iid("log_pmf", x=x)
+
     def _cdf(self, x):
         """Cumulative distribution function.
 
@@ -346,7 +376,7 @@ class IID(BaseDistribution):
     @classmethod
     def get_test_params(cls, parameter_set="default"):
         """Return testing parameter settings for the estimator."""
-        from skpro.distributions import Normal
+        from skpro.distributions import Normal, Poisson
 
         n_scalar = Normal(mu=0, sigma=1)
         # array case examples
@@ -365,7 +395,14 @@ class IID(BaseDistribution):
 
         # scalar case example - corner case, iid does nothing
         params3 = {"distribution": n_scalar}
-        return [params1, params2, params3]
+
+        # discrete distribution, array case
+        params4 = {
+            "distribution": Poisson(mu=2),
+            "index": pd.Index([1, 2, 5]),
+            "columns": pd.Index(["a", "b"]),
+        }
+        return [params1, params2, params3, params4]
 
 
 def is_scalar_notnone(obj):
