@@ -65,3 +65,97 @@ def test_empirical_skip_init_sorted():
     assert emp_sorted_scalar.mean() == emp_lazy_scalar.mean()
     assert emp_sorted_scalar.var() == emp_lazy_scalar.var()
     assert emp_sorted_scalar.cdf(2.5) == emp_lazy_scalar.cdf(2.5)
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+def test_empirical_sample_joint_incomplete_grid():
+    """Joint sampling never returns structural padding, see #1428."""
+    # no sample index is present for both instances
+    idx = pd.MultiIndex.from_tuples(
+        [(0, 0), (1, 0), (2, 1)], names=["sample", "instance"]
+    )
+    spl = pd.DataFrame({"a": [0.0, 2.0, 4.0]}, index=idx)
+    dist = Empirical(
+        spl, time_indep=False, index=pd.RangeIndex(2), columns=pd.Index(["a"])
+    )
+    with pytest.raises(ValueError, match="incomplete"):
+        dist.sample(5)
+
+    # with one complete row, joint draws always return that row
+    idx = pd.MultiIndex.from_tuples(
+        [(0, 0), (0, 1), (1, 0)], names=["sample", "instance"]
+    )
+    spl = pd.DataFrame({"a": [1.0, 5.0, 2.0]}, index=idx)
+    weights = pd.Series([1.0, 1.0, 1.0], index=idx)
+    for w in [None, weights]:
+        dist = Empirical(
+            spl,
+            weights=w,
+            time_indep=False,
+            index=pd.RangeIndex(2),
+            columns=pd.Index(["a"]),
+        )
+        sample = dist.sample(10)
+        assert not sample.isna().any().any()
+        assert (sample.xs(0, level=1)["a"] == 1.0).all()
+        assert (sample.xs(1, level=1)["a"] == 5.0).all()
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+def test_empirical_sample_zero_weight_ragged_instance():
+    """Zero-weight fallback draws only rows the instance has, see #1428."""
+    idx = pd.MultiIndex.from_tuples(
+        [(0, 0), (1, 0), (0, 1)], names=["sample", "instance"]
+    )
+    spl = pd.DataFrame({"a": [1.0, 2.0, 5.0]}, index=idx)
+    weights = pd.Series([1.0, 1.0, 0.0], index=idx)
+    dist = Empirical(
+        spl, weights=weights, index=pd.RangeIndex(2), columns=pd.Index(["a"])
+    )
+
+    sample = dist.sample(50)
+
+    assert not sample.isna().any().any()
+    assert (sample.xs(1, level=1)["a"] == 5.0).all()
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+def test_empirical_sample_preserves_large_int_support():
+    """Complete grids keep exact int64 support values, see #1428."""
+    idx = pd.MultiIndex.from_product([[0], [0, 1]], names=["sample", "instance"])
+    value = 9007199254740993  # 2**53 + 1, not representable as float64
+    spl = pd.DataFrame({"a": np.array([value, value], dtype=np.int64)}, index=idx)
+    dist = Empirical(spl, index=pd.RangeIndex(2), columns=pd.Index(["a"]))
+
+    sample = dist.sample(3)
+
+    assert sample["a"].dtype == np.int64
+    assert sample["a"].tolist() == [value] * 6
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+def test_empirical_sample_genuine_nan_rows():
+    """Genuine NaN support rows are sampled, not treated as padding."""
+    # every row has NaN in column "a", valid values in column "b"
+    idx = pd.MultiIndex.from_tuples(
+        [(0, 0), (1, 0), (0, 1)], names=["sample", "instance"]
+    )
+    spl = pd.DataFrame({"a": [np.nan, np.nan, 3.0], "b": [1.0, 2.0, 4.0]}, index=idx)
+    dist = Empirical(spl, index=pd.RangeIndex(2), columns=pd.Index(["a", "b"]))
+
+    sample = dist.sample(50)
+
+    assert set(sample.xs(0, level=1)["b"]) <= {1.0, 2.0}
+    assert (sample.xs(1, level=1)["b"] == 4.0).all()

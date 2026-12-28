@@ -98,6 +98,7 @@ class Empirical(BaseDistribution):
 
         self._sorted_initialized = False
         self._spl_array = None
+        self._spl_present = None
         self._weights_array = None
 
         # initialized sorted samples
@@ -201,13 +202,20 @@ class Empirical(BaseDistribution):
             return self._spl_array
 
         spl_values = []
+        present_values = []
         for spl_ix in self._spl_indices:
             spl_i = self.spl.loc[spl_ix]
+            # presence comes from index membership, not support values,
+            # so genuine NaN rows are not mistaken for structural padding
+            present_values.append(self.index.isin(spl_i.index))
             # instances may not all have this sample index (e.g. QPD with
-            # per-instance quantile levels); missing entries become NaN
+            # per-instance quantile levels); missing entries become NaN.
+            # No dtype cast: reindex already upcasts when padding is added,
+            # and complete grids keep their exact support values.
             spl_i = spl_i.reindex(self.index)
-            spl_values.append(spl_i.to_numpy(dtype=float))
+            spl_values.append(spl_i.to_numpy())
 
+        self._spl_present = np.stack(present_values, axis=0)
         self._spl_array = np.stack(spl_values, axis=0)
         return self._spl_array
 
@@ -566,18 +574,19 @@ class Empirical(BaseDistribution):
             return pd.DataFrame(draws)
 
         spl_values = self._get_spl_array()
+        present = self._spl_present
         n_spl, n_instances, n_cols = spl_values.shape
 
         if self.time_indep:
             if self.weights is None:
-                if np.isnan(spl_values).any():
+                if not present.all():
                     # heterogeneous sample indices: draw uniformly from the
                     # rows each instance actually has
                     sample_indices = np.zeros((n_samples, n_instances), dtype=int)
                     for j in range(n_instances):
-                        present = np.flatnonzero(~np.isnan(spl_values[:, j, 0]))
+                        rows = np.flatnonzero(present[:, j])
                         sample_indices[:, j] = rng.choice(
-                            present, size=n_samples, replace=True
+                            rows, size=n_samples, replace=True
                         )
                 else:
                     sample_indices = rng.integers(
@@ -590,31 +599,48 @@ class Empirical(BaseDistribution):
                     w = np.nan_to_num(weights_arr[:, j], nan=0.0)
                     w_sum = np.sum(w)
                     if w_sum == 0:
-                        w = None
+                        # uniform fallback over rows the instance has,
+                        # never over structural padding
+                        rows = np.flatnonzero(present[:, j])
+                        sample_indices[:, j] = rng.choice(
+                            rows, size=n_samples, replace=True
+                        )
                     else:
-                        w = w / w_sum
-                    sample_indices[:, j] = rng.choice(
-                        n_spl, size=n_samples, replace=True, p=w
-                    )
+                        sample_indices[:, j] = rng.choice(
+                            n_spl, size=n_samples, replace=True, p=w / w_sum
+                        )
 
             instance_indices = np.arange(n_instances)[np.newaxis, :].repeat(
                 n_samples, axis=0
             )
             samples = spl_values[sample_indices, instance_indices, :]
         else:
+            # joint sampling draws whole rows, so only rows present for
+            # every instance can be drawn; padding must never be returned
+            complete_rows = np.flatnonzero(present.all(axis=1))
+            if len(complete_rows) == 0:
+                raise ValueError(
+                    "time_indep=False requires at least one sample index "
+                    "present for every instance; the sample grid is "
+                    "incomplete, so no joint trajectory can be drawn"
+                )
             if self.weights is None:
-                sample_indices = rng.integers(0, n_spl, size=n_samples)
+                sample_indices = rng.choice(complete_rows, size=n_samples, replace=True)
             else:
                 weights_arr = self._get_weights_array()
-                sample_weights = np.nanmean(weights_arr, axis=1)
+                sample_weights = np.nanmean(weights_arr[complete_rows], axis=1)
                 sample_weights = np.nan_to_num(sample_weights, nan=0.0)
                 w_sum = np.sum(sample_weights)
                 if w_sum == 0:
-                    sample_indices = rng.integers(0, n_spl, size=n_samples)
-                else:
-                    sample_weights = sample_weights / w_sum
                     sample_indices = rng.choice(
-                        n_spl, size=n_samples, replace=True, p=sample_weights
+                        complete_rows, size=n_samples, replace=True
+                    )
+                else:
+                    sample_indices = rng.choice(
+                        complete_rows,
+                        size=n_samples,
+                        replace=True,
+                        p=sample_weights / w_sum,
                     )
             samples = spl_values[sample_indices, :, :]
 
