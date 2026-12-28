@@ -163,7 +163,30 @@ def test_empirical_sample_preserves_large_int_support():
 
     sample = dist.sample(10)
 
+    assert sample["a"].dtype == np.int64
     assert sample["a"].tolist() == [value] * 20
+    single = dist.sample()
+    assert single["a"].dtype == np.int64
+    assert single["a"].tolist() == [value, value]
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+def test_empirical_sample_excludes_unmatched_instances():
+    """Support rows outside ``index`` must not overwrite sampled rows."""
+    idx = pd.MultiIndex.from_tuples(
+        [(0, 0), (0, 1), (0, 2), (1, 0)], names=["sample", "instance"]
+    )
+    spl = pd.DataFrame({"a": [1, 10, 99, 2]}, index=idx)
+    dist = Empirical(spl, index=pd.RangeIndex(2), columns=pd.Index(["a"]))
+
+    sample = dist.sample(50)
+
+    assert sample["a"].dtype == np.int64
+    assert set(sample.xs(0, level=1)["a"]) == {1, 2}
+    assert (sample.xs(1, level=1)["a"] == 10).all()
 
 
 @pytest.mark.skipif(

@@ -253,7 +253,13 @@ class Empirical(BaseDistribution):
             )
             for i, spl_i in enumerate(spl_rows):
                 positions = self.index.get_indexer(spl_i.index)
-                spl_array[i, positions, :] = spl_i.to_numpy(dtype=object)
+                # support rows for instances outside self.index get
+                # position -1; assigning them would overwrite the last
+                # instance, so drop them before gathering
+                matched = positions >= 0
+                spl_array[i, positions[matched], :] = spl_i.to_numpy(dtype=object)[
+                    matched
+                ]
             self._spl_array = spl_array
         return self._spl_array
 
@@ -689,21 +695,36 @@ class Empirical(BaseDistribution):
             samples = spl_values[sample_indices, :, :]
 
         if n_samples_was_none:
-            return pd.DataFrame(samples[0], index=self.index, columns=self.columns)
-
-        if isinstance(self.index, pd.MultiIndex):
+            result = pd.DataFrame(samples[0], index=self.index, columns=self.columns)
+        elif isinstance(self.index, pd.MultiIndex):
             frames = [
                 pd.DataFrame(samples[i], index=self.index, columns=self.columns)
                 for i in range(n_samples)
             ]
-            return pd.concat(frames, keys=range(n_samples))
+            result = pd.concat(frames, keys=range(n_samples))
+        else:
+            sample_idx = np.repeat(np.arange(n_samples), n_instances)
+            inst_idx = np.tile(self.index, n_samples)
+            multi_idx = pd.MultiIndex.from_arrays([sample_idx, inst_idx])
+            result = pd.DataFrame(
+                samples.reshape(-1, n_cols), index=multi_idx, columns=self.columns
+            )
 
-        sample_idx = np.repeat(np.arange(n_samples), n_instances)
-        inst_idx = np.tile(self.index, n_samples)
-        multi_idx = pd.MultiIndex.from_arrays([sample_idx, inst_idx])
-        return pd.DataFrame(
-            samples.reshape(-1, n_cols), index=multi_idx, columns=self.columns
-        )
+        if samples.dtype == object:
+            # ragged support is gathered into an object array to keep
+            # values exact; restore each column's support dtype so
+            # sampled output is numeric again, not object-typed
+            spl_dtypes = (
+                self.spl.dtypes
+                if isinstance(self.spl, pd.DataFrame)
+                else [self.spl.dtype]
+            )
+            for col, dtype in zip(self.columns, spl_dtypes):
+                try:
+                    result[col] = result[col].astype(dtype)
+                except (TypeError, ValueError):
+                    pass
+        return result
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):
