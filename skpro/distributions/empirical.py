@@ -100,6 +100,7 @@ class Empirical(BaseDistribution):
         self._spl_array = None
         self._spl_present = None
         self._weights_array = None
+        self._per_instance = None
 
         self._validate_weights_index()
 
@@ -213,8 +214,85 @@ class Empirical(BaseDistribution):
                 "(use an explicit NaN weight for a zero-probability row)"
             )
 
+    def _get_per_instance(self):
+        """Return cached per-instance support rows, weights, grid completeness.
+
+        Returns ``(values, weights, complete)`` where ``values[j]`` is the
+        ``(n_rows_j, n_cols)`` array of support rows instance ``j`` actually
+        has (in sample-label order), ``weights`` is the aligned list of
+        per-instance weight arrays or ``None``, and ``complete`` says whether
+        every sample label is present for every instance in ``self.index``.
+
+        Total size is linear in the number of support rows. A dense
+        ``(n_sample_labels, n_instances, n_cols)`` grid would instead grow
+        quadratically in the instance count when sample labels are disjoint
+        across instances (e.g. per-instance quantile levels), so independent
+        sampling gathers from these per-instance rows; the dense grid is
+        only built for joint sampling, which requires a complete grid and
+        is therefore input-sized.
+        """
+        if self._per_instance is not None:
+            return self._per_instance
+
+        if self.weights is not None:
+            # guard against weights mutated after init; missing labels must
+            # not be padded to NaN and silently dropped
+            self._validate_weights_index()
+
+        n_instances = len(self.index)
+        inst_pos = self.index.get_indexer(self.spl.index.droplevel(0))
+        spl_pos = pd.Index(self._spl_indices).get_indexer(
+            self.spl.index.get_level_values(0)
+        )
+        # support rows for instances outside self.index are dropped;
+        # assigning them position -1 would overwrite the last instance
+        matched = inst_pos >= 0
+        rows = np.flatnonzero(matched)
+        # group rows by instance, in sample-label order within an instance,
+        # so shuffled support rows align exactly as in the dense grid
+        order = np.lexsort((spl_pos[rows], inst_pos[rows]))
+        rows = rows[order]
+        counts = np.bincount(inst_pos[rows], minlength=n_instances)
+        splits = np.cumsum(counts)[:-1]
+
+        n_labels = len(self._spl_indices)
+        complete = len(rows) == n_labels * n_instances and (
+            n_instances == 0
+            or np.unique(spl_pos[rows] * n_instances + inst_pos[rows]).size == len(rows)
+        )
+
+        spl_dtypes = (
+            self.spl.dtypes if isinstance(self.spl, pd.DataFrame) else [self.spl.dtype]
+        )
+        if complete or all(dtype.kind == "f" for dtype in spl_dtypes):
+            # complete grid, or float support where NaN padding would be
+            # lossless: keep exact support dtypes/values
+            values_all = self.spl.to_numpy()
+        else:
+            # Ragged non-float grid (e.g. QPD with per-instance quantile
+            # levels): gathering through a float array would round large
+            # int64 support values, so keep the original rows as objects
+            # and restore column dtypes on the sampled output.
+            values_all = self.spl.to_numpy(dtype=object)
+        if values_all.ndim == 1:
+            values_all = values_all.reshape(-1, 1)
+        values = np.split(values_all[rows], splits)
+
+        if self.weights is None:
+            weights = None
+        else:
+            weights_all = self.weights.reindex(self.spl.index).to_numpy(dtype=float)
+            weights = np.split(weights_all[rows], splits)
+
+        self._per_instance = (values, weights, complete)
+        return self._per_instance
+
     def _get_spl_array(self):
-        """Return cached sample array of shape (n_samples, n_instances, n_cols)."""
+        """Return cached sample array of shape (n_samples, n_instances, n_cols).
+
+        Only used for joint sampling on a complete grid, where the dense
+        array is the same size as the support itself.
+        """
         if self.ndim == 0:
             return None
         if self._spl_array is not None:
@@ -621,54 +699,42 @@ class Empirical(BaseDistribution):
                 return draws[0]
             return pd.DataFrame(draws)
 
-        spl_values = self._get_spl_array()
-        present = self._spl_present
-        n_spl, n_instances, n_cols = spl_values.shape
+        n_instances = len(self.index)
+        n_cols = len(self.columns)
+        per_instance_values, per_instance_weights, complete = self._get_per_instance()
 
         if self.time_indep:
-            if self.weights is None:
-                if not present.all():
-                    # heterogeneous sample indices: draw uniformly from the
-                    # rows each instance actually has
-                    sample_indices = np.zeros((n_samples, n_instances), dtype=int)
-                    for j in range(n_instances):
-                        rows = np.flatnonzero(present[:, j])
-                        sample_indices[:, j] = rng.choice(
-                            rows, size=n_samples, replace=True
-                        )
+            # Draw from the rows each instance actually has. Gathering
+            # through a dense (n_labels, n_instances, n_cols) grid would
+            # use quadratic memory when sample labels are disjoint across
+            # instances; per-instance rows keep it linear in support size.
+            samples = np.empty(
+                (n_samples, n_instances, n_cols),
+                dtype=per_instance_values[0].dtype if n_instances else object,
+            )
+            for j in range(n_instances):
+                values_j = per_instance_values[j]
+                if per_instance_weights is None:
+                    chosen = rng.integers(0, len(values_j), size=n_samples)
                 else:
-                    sample_indices = rng.integers(
-                        0, n_spl, size=(n_samples, n_instances)
-                    )
-            else:
-                weights_arr = self._get_weights_array()
-                sample_indices = np.zeros((n_samples, n_instances), dtype=int)
-                for j in range(n_instances):
-                    w = np.nan_to_num(weights_arr[:, j], nan=0.0)
+                    w = np.nan_to_num(per_instance_weights[j], nan=0.0)
                     w_sum = np.sum(w)
                     if w_sum == 0:
                         # uniform fallback over rows the instance has,
                         # never over structural padding
-                        rows = np.flatnonzero(present[:, j])
-                        sample_indices[:, j] = rng.choice(
-                            rows, size=n_samples, replace=True
-                        )
+                        chosen = rng.integers(0, len(values_j), size=n_samples)
                     else:
-                        sample_indices[:, j] = rng.choice(
-                            n_spl, size=n_samples, replace=True, p=w / w_sum
+                        chosen = rng.choice(
+                            len(values_j), size=n_samples, replace=True, p=w / w_sum
                         )
-
-            instance_indices = np.arange(n_instances)[np.newaxis, :].repeat(
-                n_samples, axis=0
-            )
-            samples = spl_values[sample_indices, instance_indices, :]
+                samples[:, j, :] = values_j[chosen]
         else:
             # Joint sampling draws whole rows. Restricting to complete
             # rows on a ragged grid would silently bias each instance's
             # marginal (rows outside the intersection could never be
             # drawn), so reject incomplete grids outright; independent
             # sampling remains available for them.
-            if not present.all():
+            if not complete:
                 raise ValueError(
                     "time_indep=False requires a complete sample grid: "
                     "every sample index must be present for every "
@@ -676,6 +742,9 @@ class Empirical(BaseDistribution):
                     "draws would bias the marginals. Use "
                     "time_indep=True for ragged grids"
                 )
+            # complete grid: the dense array is support-sized, not quadratic
+            spl_values = self._get_spl_array()
+            n_spl = spl_values.shape[0]
             if self.weights is None:
                 sample_indices = rng.integers(0, n_spl, size=n_samples)
             else:
@@ -713,17 +782,24 @@ class Empirical(BaseDistribution):
         if samples.dtype == object:
             # ragged support is gathered into an object array to keep
             # values exact; restore each column's support dtype so
-            # sampled output is numeric again, not object-typed
+            # sampled output is numeric again, not object-typed.
+            # Cast by column position, not label: with duplicate column
+            # labels, result[col] selects every column sharing the label,
+            # so casting one would truncate/overwrite the others.
             spl_dtypes = (
                 self.spl.dtypes
                 if isinstance(self.spl, pd.DataFrame)
                 else [self.spl.dtype]
             )
-            for col, dtype in zip(self.columns, spl_dtypes):
+            cast_columns = []
+            for pos, dtype in enumerate(spl_dtypes):
+                column = result.iloc[:, pos]
                 try:
-                    result[col] = result[col].astype(dtype)
+                    column = column.astype(dtype)
                 except (TypeError, ValueError):
                     pass
+                cast_columns.append(column)
+            result = pd.concat(cast_columns, axis=1)
         return result
 
     @classmethod

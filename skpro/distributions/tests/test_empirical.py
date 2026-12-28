@@ -258,3 +258,81 @@ def test_empirical_missing_weight_label_rejected():
     sample = dist.sample(10)
     assert not sample.isna().any().any()
     assert set(sample.xs(0, level=1)["a"]) <= {1.0, 2.0}
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+def test_empirical_sample_duplicate_column_labels():
+    """Ragged sampling restores dtypes by position, not label, see #1428."""
+    idx = pd.MultiIndex.from_tuples(
+        [(0, 0), (0, 1), (1, 0)], names=["sample", "instance"]
+    )
+    spl = pd.concat(
+        [
+            pd.DataFrame({"a": [1, 10, 2]}, index=idx),
+            pd.DataFrame({"a": [1.5, 10.5, 2.5]}, index=idx),
+        ],
+        axis=1,
+    )
+    assert spl.dtypes.tolist() == [np.dtype("int64"), np.dtype("float64")]
+    dist = Empirical(
+        spl,
+        index=pd.RangeIndex(2),
+        columns=pd.Index(["a", "a"]),
+        skip_init_sorted=True,
+    )
+
+    sample = dist.sample(50)
+
+    # casting the int column by label would also truncate the float one
+    assert sample.dtypes.tolist() == [np.dtype("int64"), np.dtype("float64")]
+    rows_inst1 = sample.xs(1, level=1)
+    assert (rows_inst1.iloc[:, 0] == 10).all()
+    assert (rows_inst1.iloc[:, 1] == 10.5).all()
+    rows_inst0 = {tuple(row) for row in sample.xs(0, level=1).itertuples(index=False)}
+    assert rows_inst0 <= {(1, 1.5), (2, 2.5)}
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+def test_empirical_sample_disjoint_labels_linear_cache():
+    """Disjoint sample labels must not build a quadratic dense grid, #1428."""
+    n_instances, rows_per_instance = 50, 3
+    tuples = [
+        (i * rows_per_instance + j, i)
+        for i in range(n_instances)
+        for j in range(rows_per_instance)
+    ]
+    idx = pd.MultiIndex.from_tuples(tuples, names=["sample", "instance"])
+    spl = pd.DataFrame({"a": np.arange(len(idx), dtype=float)}, index=idx)
+    weights = pd.Series(np.ones(len(idx)), index=idx)
+    dist = Empirical(
+        spl,
+        weights=weights,
+        index=pd.RangeIndex(n_instances),
+        columns=pd.Index(["a"]),
+        skip_init_sorted=True,
+    )
+
+    sample = dist.sample(5)
+
+    assert sample.shape == (5 * n_instances, 1)
+    # independent sampling gathers per-instance rows only: no dense
+    # (n_labels, n_instances) support/weights/presence grid is built,
+    # and the per-instance cache holds exactly the input rows
+    assert dist._spl_array is None
+    assert dist._weights_array is None
+    assert dist._spl_present is None
+    values, weights_list, complete = dist._per_instance
+    assert not complete
+    assert sum(len(v) for v in values) == len(idx)
+    assert sum(len(w) for w in weights_list) == len(idx)
+    # each instance draws only its own support rows
+    for i in range(n_instances):
+        drawn = set(sample.xs(i, level=1)["a"])
+        own = {float(i * rows_per_instance + j) for j in range(rows_per_instance)}
+        assert drawn <= own
