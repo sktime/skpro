@@ -402,6 +402,17 @@
       "contributions": [
         "code"
       ]
+    },
+    {
+      "login": "Rumspringer",
+      "name": "Rumspringer",
+      "avatar_url": "https://avatars.githubusercontent.com/u/174388147?v=4",
+      "profile": "https://github.com/Rumspringer",
+      "contributions": [
+        "bug",
+        "code",
+        "test"
+      ]
     }
   ]
 }
