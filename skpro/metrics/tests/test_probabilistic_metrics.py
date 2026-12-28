@@ -11,6 +11,7 @@ from skpro.metrics import (
     PinballLoss,
 )
 from skpro.regression.residual import ResidualDouble
+from skpro.tests.test_switch import run_test_module_changed
 
 quantile_metrics = [
     PinballLoss,
@@ -216,6 +217,10 @@ def test_evaluate_alpha_negative(Metric, y_pred, y_true):
         res = Loss(y_true=y_true, y_pred=y_pred)  # noqa
 
 
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.metrics"),
+    reason="run only if skpro.metrics has been changed",
+)
 def test_empirical_coverage_includes_endpoints():
     """Coverage counts y on interval endpoints as covered, see #1515."""
     y_true = pd.DataFrame({"y": [0.0, 1.0, 2.0, 3.0]})
