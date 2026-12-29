@@ -6,6 +6,7 @@ import pytest
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.tree import DecisionTreeClassifier
 
+from skpro.distributions import Histogram
 from skpro.regression.binned import HistBinnedProbaRegressor
 
 
@@ -152,39 +153,26 @@ def test_large_offset_variance_non_negative():
 
 
 @pytest.mark.parametrize(
-    "y_vals",
+    "bins, bin_mass, expected_var",
     [
-        np.array([1.0, 1.0 + 1e-13]),
-        np.array([1e6, np.nextafter(1e6, np.inf)]),
+        ([-1e154, 0.0, 1e154], [0.999, 0.001], 8.433233333333334e306),
+        ([-1e154, 0.0, 1e154], [1.0, 0.0], 8.333333333333333e306),
+        (
+            list(np.linspace(1e12, 1e12 + 1.0, 11)),
+            [0.0] * 4 + [1.0] + [0.0] * 5,
+            (
+                np.linspace(1e12, 1e12 + 1.0, 11)[5]
+                - np.linspace(1e12, 1e12 + 1.0, 11)[4]
+            )
+            ** 2
+            / 12.0,
+        ),
     ],
 )
-def test_int_bins_near_constant_distinct_edges(y_vals):
-    """Near-constant targets must still produce distinct, covering bin edges."""
-    X = pd.DataFrame({"x": np.linspace(0, 1, len(y_vals))})
-    y = pd.DataFrame({"y": y_vals})
+def test_histogram_var_overflow_and_large_offset(bins, bin_mass, expected_var):
+    """Histogram._var must avoid overflow, zero-mass NaN, and offset cancellation."""
+    h_scalar = Histogram(bins=bins, bin_mass=bin_mass)
+    h_array = Histogram(bins=[[bins]], bin_mass=[[bin_mass]], index=[0], columns=["y"])
 
-    reg = HistBinnedProbaRegressor(
-        DecisionTreeClassifier(random_state=0), bins=10
-    ).fit(X, y)
-
-    bins = reg._bins
-    assert len(bins) == 11
-    assert np.all(np.diff(bins) > 0)
-    assert bins[0] < y_vals.min()
-    assert bins[-1] > y_vals.max()
-
-
-def test_large_offset_variance_non_negative():
-    """Narrow bins at large offsets must not suffer negative variance cancellation."""
-    y_vals = np.linspace(1e9, 1e9 + 1.0, 20)
-    X = pd.DataFrame({"x": np.linspace(0, 1, 20)})
-    y = pd.DataFrame({"y": y_vals})
-
-    reg = HistBinnedProbaRegressor(
-        DecisionTreeClassifier(random_state=0), bins=10
-    ).fit(X, y)
-
-    pred_var = reg.predict_proba(X).var().iloc[:, 0].to_numpy()
-    expected_bin_var = np.diff(reg._bins)[0] ** 2 / 12.0
-    assert np.all(pred_var > 0)
-    np.testing.assert_allclose(pred_var, expected_bin_var, rtol=1e-4)
+    np.testing.assert_allclose(h_scalar._var(), expected_var, rtol=1e-12)
+    np.testing.assert_allclose(h_array._var()[0, 0], expected_var, rtol=1e-12)

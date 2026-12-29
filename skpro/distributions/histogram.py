@@ -323,6 +323,29 @@ class Histogram(_BaseArrayDistribution):
             mean.append(mean_row)
         return np.array(mean)
 
+    @staticmethod
+    def _single_var(bins, bin_mass):
+        bins = np.asarray(bins, dtype=float)
+        bin_mass = np.asarray(bin_mass, dtype=float)
+        mask = bin_mass > 0
+        if not np.any(mask):
+            return 0.0
+        left = bins[:-1][mask]
+        right = bins[1:][mask]
+        m = bin_mass[mask]
+        ref = left[0]
+        u = left - ref
+        v = right - ref
+        mu_rel = np.dot(m, u + 0.5 * (v - u))
+        a = u - mu_rel
+        b = v - mu_rel
+        scale = max(np.max(np.abs(a)), np.max(np.abs(b)))
+        if scale == 0.0:
+            return 0.0
+        a /= scale
+        b /= scale
+        return scale * (scale * np.dot(m / 3.0, a * a + a * b + b * b))
+
     def _var(self):
         r"""Return element/entry-wise variance of the distribution.
 
@@ -333,27 +356,19 @@ class Histogram(_BaseArrayDistribution):
         """
         bins = self.bins
         bin_mass = self.bin_mass
-        var = []
-        mean = self._mean()
 
         if self._check_single_array_distr(bins, bin_mass):
-            bins = np.array(bins)
-            bin_mass = np.array(bin_mass)
-            a = bins[:-1] - mean
-            b = bins[1:] - mean
-            return np.dot(bin_mass / 3, a * a + a * b + b * b)
+            return self._single_var(bins, bin_mass)
 
-        for i in range(len(bins)):
-            var_row = []
-            for j in range(len(bins[0])):
-                bins_hist = bins[i][j]
-                bin_mass_hist = bin_mass[i][j]
-                a = bins_hist[:-1] - mean[i][j]
-                b = bins_hist[1:] - mean[i][j]
-                var_row.append(np.dot(bin_mass_hist / 3, a * a + a * b + b * b))
-            var.append(var_row)
-        var = np.array(var)
-        return var
+        return np.array(
+            [
+                [
+                    self._single_var(bins[i][j], bin_mass[i][j])
+                    for j in range(len(bins[0]))
+                ]
+                for i in range(len(bins))
+            ]
+        )
 
     def _pdf(self, x):
         """Probability density function.
