@@ -167,6 +167,11 @@ def test_large_offset_variance_non_negative():
             ** 2
             / 12.0,
         ),
+        (
+            [0.0, 1.0, 1.4e162],
+            [1.0 - 5e-324, 5e-324],
+            3.3112288861628105,
+        ),
     ],
 )
 def test_histogram_var_overflow_and_large_offset(bins, bin_mass, expected_var):

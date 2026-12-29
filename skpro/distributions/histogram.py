@@ -342,12 +342,14 @@ class Histogram(_BaseArrayDistribution):
         mu_rel = np.dot(m, u + 0.5 * (v - u))
         a = u - mu_rel
         b = v - mu_rel
-        scale = max(np.max(np.abs(a)), np.max(np.abs(b)))
-        if scale == 0.0:
+        s = np.maximum(np.abs(a), np.abs(b))
+        nz = s > 0
+        if not np.any(nz):
             return dtype.type(0.0)
-        a /= scale
-        b /= scale
-        return scale * (scale * np.dot(m / 3.0, a * a + a * b + b * b))
+        a_s = a[nz] / s[nz]
+        b_s = b[nz] / s[nz]
+        q = (a_s * a_s + a_s * b_s + b_s * b_s) / 3.0
+        return dtype.type(np.sum((m[nz] * s[nz]) * (s[nz] * q)))
 
     def _var(self):
         r"""Return element/entry-wise variance of the distribution.
