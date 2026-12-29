@@ -176,3 +176,35 @@ def test_histogram_var_overflow_and_large_offset(bins, bin_mass, expected_var):
 
     np.testing.assert_allclose(h_scalar._var(), expected_var, rtol=1e-12)
     np.testing.assert_allclose(h_array._var()[0, 0], expected_var, rtol=1e-12)
+
+
+def test_histogram_var_dominant_mass_reference():
+    """Tiny distant mass must not round away the variance of the dominant bin."""
+    bins = [-1e16, -1e16 + 2.0, 0.0, 1.0]
+    bin_mass = [1e-36, 0.0, 1.0]
+    expected_var = 0.08343333333333333
+
+    h_scalar = Histogram(bins=bins, bin_mass=bin_mass)
+    h_array = Histogram(bins=[[bins]], bin_mass=[[bin_mass]], index=[0], columns=["y"])
+
+    np.testing.assert_allclose(h_scalar._var(), expected_var, rtol=1e-12)
+    np.testing.assert_allclose(h_array._var()[0, 0], expected_var, rtol=1e-12)
+
+
+@pytest.mark.skipif(
+    np.finfo(np.longdouble).max <= np.finfo(np.float64).max,
+    reason="platform longdouble is not wider than float64",
+)
+def test_histogram_var_preserves_longdouble():
+    """Extended-precision floating-point bins should not be narrowed to float64."""
+    bins = np.array([0, 1e200], dtype=np.longdouble)
+    bin_mass = np.array([1.0], dtype=np.longdouble)
+    expected_var = (bins[1] - bins[0]) ** 2 / np.longdouble(12.0)
+
+    h_scalar = Histogram(bins=bins, bin_mass=bin_mass)
+    h_array = Histogram(bins=[[bins]], bin_mass=[[bin_mass]], index=[0], columns=["y"])
+
+    assert np.isfinite(h_scalar._var())
+    assert np.isfinite(h_array._var()[0, 0])
+    np.testing.assert_allclose(h_scalar._var(), expected_var, rtol=1e-12)
+    np.testing.assert_allclose(h_array._var()[0, 0], expected_var, rtol=1e-12)

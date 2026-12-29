@@ -325,15 +325,18 @@ class Histogram(_BaseArrayDistribution):
 
     @staticmethod
     def _single_var(bins, bin_mass):
-        bins = np.asarray(bins, dtype=float)
-        bin_mass = np.asarray(bin_mass, dtype=float)
+        bins = np.asarray(bins)
+        bin_mass = np.asarray(bin_mass)
+        dtype = np.result_type(bins, bin_mass, float)
+        bins = bins.astype(dtype, copy=False)
+        bin_mass = bin_mass.astype(dtype, copy=False)
         mask = bin_mass > 0
         if not np.any(mask):
-            return 0.0
+            return dtype.type(0.0)
         left = bins[:-1][mask]
         right = bins[1:][mask]
         m = bin_mass[mask]
-        ref = left[0]
+        ref = left[np.argmax(m)]
         u = left - ref
         v = right - ref
         mu_rel = np.dot(m, u + 0.5 * (v - u))
@@ -341,7 +344,7 @@ class Histogram(_BaseArrayDistribution):
         b = v - mu_rel
         scale = max(np.max(np.abs(a)), np.max(np.abs(b)))
         if scale == 0.0:
-            return 0.0
+            return dtype.type(0.0)
         a /= scale
         b /= scale
         return scale * (scale * np.dot(m / 3.0, a * a + a * b + b * b))
