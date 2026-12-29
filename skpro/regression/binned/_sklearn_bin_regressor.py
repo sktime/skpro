@@ -80,11 +80,17 @@ class HistBinnedProbaRegressor(BaseProbaRegressor):
         super().__init__()
 
     def _bins_int_arr(self, bins, y):
-        y = np.array(y).flatten()
-        start = min(y) * 0.999
-        stop = max(y) * 1.001
-        bins = np.linspace(start=start, stop=stop, num=bins + 1)
-        return bins
+        y = np.asarray(y, dtype=float).ravel()
+        y_min = np.min(y)
+        y_max = np.max(y)
+        spread = y_max - y_min
+        if spread == 0:
+            pad = 0.001 * max(abs(y_min), 1.0)
+        else:
+            pad = 0.001 * spread
+        start = y_min - pad
+        stop = y_max + pad
+        return np.linspace(start=start, stop=stop, num=bins + 1)
 
     def _y_bins_compatiblity(self, y, bins, _y_cols):
         y = np.array(y).flatten()
