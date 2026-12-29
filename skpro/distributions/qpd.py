@@ -801,15 +801,17 @@ def _prep_qpd_vars(
     HL = H - L
     BL = B - L
     HB = H - B
-    LH2B = L + H - 2 * B
 
     # symmetric SPT. In "U" mode, an asymmetry at roundoff level is treated as
-    # symmetric too: otherwise theta below can round to exactly 1/2, arccosh
+    # symmetric too: otherwise theta below can round to 1/2, arccosh
     # evaluates to 0, and delta, kappa become infinite, giving nan everywhere.
     if mode == "U":
-        tol = 16 * np.finfo(float).eps
-        sym = np.abs(LH2B) <= tol * (np.abs(L) + np.abs(H) + 2 * np.abs(B))
+        LH2B = HB - BL
+        theta = np.where(LH2B > 0, BL / HL, HB / HL)
+        tol = 16 * np.finfo(np.asarray(theta).dtype).eps
+        sym = np.abs(LH2B) <= tol * HL
     else:
+        LH2B = L + H - 2 * B
         sym = LH2B == 0
 
     HBL = np.where(BL < HB, BL, HB)
@@ -823,8 +825,6 @@ def _prep_qpd_vars(
     if mode == "S":
         theta = np.where(LH2B > 0, qll, qhl)
         theta = np.where(sym, qml, theta)
-    if mode == "U":
-        theta = np.where(LH2B > 0, BL / HL, HB / HL)
 
     if mode in ["B", "S"]:
         in_arccosh = HL / (2 * HBL)
@@ -833,16 +833,15 @@ def _prep_qpd_vars(
             delta_unn = np.sinh(delta_unn)
         delta = delta_unn / c
     elif mode == "U":
-        delta = 1.0 / np.arccosh(1 / (2.0 * theta))
-        delta = np.where(sym, 1, delta)
+        safe_theta = np.where(sym, 0.25, theta)
+        delta = np.where(sym, 1, 1.0 / np.arccosh(1 / (2.0 * safe_theta)))
 
     if mode == "B":
         kappa = HL / np.sinh(2 * delta * c)
     elif mode == "S":
         kappa = HBL / (delta * c)
     elif mode == "U":
-        kappa = HL / np.sinh(2.0 / delta)
-        kappa = np.where(sym, HB, kappa)
+        kappa = np.where(sym, HB, HL / np.sinh(2.0 / delta))
 
     params = {
         "c": c,

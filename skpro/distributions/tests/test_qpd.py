@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from skpro.distributions.qpd import QPD_B, QPD_S, QPD_U
+from skpro.distributions.qpd import QPD_B, QPD_S, QPD_U, QPD_Johnson
 from skpro.tests.test_switch import run_test_for_class
 
 
@@ -152,5 +152,60 @@ def test_qpd_u_symmetric_roundoff(triplet):
         [qpd.ppf(p) for p in [alpha, 0.5, 1 - alpha]], [low, median, high], atol=1e-12
     )
     x = np.linspace(low - 1, high + 1, 9)
+    assert np.all(np.isfinite([qpd.cdf(x_) for x_ in x]))
+    assert np.all(np.isfinite([qpd.pdf(x_) for x_ in x]))
+
+
+@pytest.mark.skipif(
+    not run_test_for_class(QPD_U),
+    reason="run test only if softdeps are present and incrementally (if requested)",
+)
+@pytest.mark.parametrize("cls", [QPD_U, QPD_Johnson])
+def test_qpd_u_large_offset_asymmetric(cls):
+    """Test that translated asymmetric triplets are not misclassified as symmetric."""
+    alpha = 0.2
+    offset = 1e15
+    low, median, high = offset, offset + 1.0, offset + 4.0
+    spread = high - low
+
+    qpd = cls(alpha=alpha, qv_low=low, qv_median=median, qv_high=high)
+
+    got = np.array([qpd.ppf(p) for p in [alpha, 0.5, 1 - alpha]], dtype=float)
+    expected = np.array([low, median, high], dtype=float)
+    np.testing.assert_allclose((got - expected) / spread, 0.0, atol=1e-12)
+    np.testing.assert_allclose(
+        [qpd.cdf(v) for v in expected], [alpha, 0.5, 1 - alpha], atol=1e-12
+    )
+    assert np.all(np.isfinite([qpd.pdf(v) for v in expected]))
+
+
+@pytest.mark.skipif(
+    not run_test_for_class(QPD_U),
+    reason="run test only if softdeps are present and incrementally (if requested)",
+)
+@pytest.mark.parametrize(
+    "triplet",
+    [
+        (np.float32(1.3696169), np.float32(2.5440836), np.float32(3.7185502)),
+        (np.float32(1.8554199), np.float32(3.981568), np.float32(6.1077166)),
+    ],
+)
+def test_qpd_u_symmetric_roundoff_float32(triplet):
+    """Test float32 triplets symmetric up to float32 roundoff stay finite.
+
+    For these triplets, ``(qv_high - qv_median) - (qv_median - qv_low)`` is
+    nonzero in float32 while ``theta`` still rounds to 0.5 in float32.
+    """
+    alpha = np.float32(0.2)
+    low, median, high = triplet
+
+    qpd = QPD_U(alpha=alpha, qv_low=low, qv_median=median, qv_high=high)
+
+    np.testing.assert_allclose(
+        [qpd.ppf(p) for p in [0.2, 0.5, 0.8]],
+        [float(low), float(median), float(high)],
+        atol=1e-5,
+    )
+    x = np.linspace(float(low) - 1, float(high) + 1, 9)
     assert np.all(np.isfinite([qpd.cdf(x_) for x_ in x]))
     assert np.all(np.isfinite([qpd.pdf(x_) for x_ in x]))
