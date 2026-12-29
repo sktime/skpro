@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from skpro.distributions import HistogramQPD, QPD_Empirical
+from skpro.distributions import HistogramQPD, Normal, QPD_Empirical
 from skpro.tests.test_switch import run_test_for_class
 
 
@@ -24,18 +24,23 @@ def _quantiles():
 
 def _check_iat_matches_array(d):
     """Check that each iat entry agrees with the array distribution."""
+    d_mean = d.mean()
+    d_var = d.var()
+    d_ppf_04 = d.ppf(0.4)
+    d_ppf_07 = d.ppf(0.7)
+
     for row in range(d.shape[0]):
         for col in range(d.shape[1]):
             s = d.iat[row, col]
             assert s.ndim == 0
 
-            np.testing.assert_allclose(s.mean(), d.mean().iloc[row, col])
-            np.testing.assert_allclose(s.var(), d.var().iloc[row, col])
+            np.testing.assert_allclose(s.mean(), d_mean.iloc[row, col])
+            np.testing.assert_allclose(s.var(), d_var.iloc[row, col])
 
-            x = d.ppf(0.4).iloc[row, col]
+            x = d_ppf_04.iloc[row, col]
             x_arr = np.full(d.shape, x)
             np.testing.assert_allclose(s.cdf(x), d.cdf(x_arr).iloc[row, col])
-            np.testing.assert_allclose(s.ppf(0.7), d.ppf(0.7).iloc[row, col])
+            np.testing.assert_allclose(s.ppf(0.7), d_ppf_07.iloc[row, col])
 
 
 @pytest.mark.skipif(
@@ -53,7 +58,11 @@ def test_qpd_empirical_iat():
     not run_test_for_class(HistogramQPD),
     reason="run test only if softdeps are present and incrementally (if requested)",
 )
-@pytest.mark.parametrize("tails", ["uniform", "none"])
+@pytest.mark.parametrize(
+    "tails",
+    ["uniform", "none", "mass", Normal(mu=0, sigma=1)],
+    ids=["uniform", "none", "mass", "normal"],
+)
 def test_histogram_qpd_iat(tails):
     """Test that iat of HistogramQPD returns the scalar entry."""
     d = HistogramQPD(_quantiles(), tails=tails)
