@@ -335,31 +335,22 @@ class Histogram(_BaseArrayDistribution):
         bin_mass = self.bin_mass
         var = []
         mean = self._mean()
-        from numpy.lib.stride_tricks import sliding_window_view
 
         if self._check_single_array_distr(bins, bin_mass):
             bins = np.array(bins)
             bin_mass = np.array(bin_mass)
-            win_sum_bins = np.sum(sliding_window_view(bins, window_shape=2), axis=1)
-            win_prod_bins = np.prod(sliding_window_view(bins, window_shape=2), axis=1)
-            var = np.dot(bin_mass / 3, (win_sum_bins**2 - win_prod_bins)) - mean**2
-            return var
+            a = bins[:-1] - mean
+            b = bins[1:] - mean
+            return np.dot(bin_mass / 3, a * a + a * b + b * b)
 
         for i in range(len(bins)):
             var_row = []
             for j in range(len(bins[0])):
                 bins_hist = bins[i][j]
                 bin_mass_hist = bin_mass[i][j]
-                win_sum_bins = np.sum(
-                    sliding_window_view(bins_hist, window_shape=2), axis=1
-                )
-                win_prod_bins = np.prod(
-                    sliding_window_view(bins_hist, window_shape=2), axis=1
-                )
-                var_row.append(
-                    np.dot(bin_mass_hist / 3, (win_sum_bins**2 - win_prod_bins))
-                    - mean[i][j] ** 2
-                )
+                a = bins_hist[:-1] - mean[i][j]
+                b = bins_hist[1:] - mean[i][j]
+                var_row.append(np.dot(bin_mass_hist / 3, a * a + a * b + b * b))
             var.append(var_row)
         var = np.array(var)
         return var

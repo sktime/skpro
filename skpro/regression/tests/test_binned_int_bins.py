@@ -110,3 +110,81 @@ def test_explicit_array_bins_preserved():
     ).fit(X, y)
 
     np.testing.assert_array_equal(reg._bins, explicit_bins)
+
+
+@pytest.mark.parametrize(
+    "y_vals",
+    [
+        np.array([1.0, 1.0 + 1e-13]),
+        np.array([1e6, np.nextafter(1e6, np.inf)]),
+    ],
+)
+def test_int_bins_near_constant_distinct_edges(y_vals):
+    """Near-constant targets must still produce distinct, covering bin edges."""
+    X = pd.DataFrame({"x": np.linspace(0, 1, len(y_vals))})
+    y = pd.DataFrame({"y": y_vals})
+
+    reg = HistBinnedProbaRegressor(DecisionTreeClassifier(random_state=0), bins=10).fit(
+        X, y
+    )
+
+    bins = reg._bins
+    assert len(bins) == 11
+    assert np.all(np.diff(bins) > 0)
+    assert bins[0] < y_vals.min()
+    assert bins[-1] > y_vals.max()
+
+
+def test_large_offset_variance_non_negative():
+    """Narrow bins at large offsets must not suffer negative variance cancellation."""
+    y_vals = np.linspace(1e9, 1e9 + 1.0, 20)
+    X = pd.DataFrame({"x": np.linspace(0, 1, 20)})
+    y = pd.DataFrame({"y": y_vals})
+
+    reg = HistBinnedProbaRegressor(DecisionTreeClassifier(random_state=0), bins=10).fit(
+        X, y
+    )
+
+    pred_var = reg.predict_proba(X).var().iloc[:, 0].to_numpy()
+    expected_bin_var = np.diff(reg._bins)[0] ** 2 / 12.0
+    assert np.all(pred_var > 0)
+    np.testing.assert_allclose(pred_var, expected_bin_var, rtol=1e-4)
+
+
+@pytest.mark.parametrize(
+    "y_vals",
+    [
+        np.array([1.0, 1.0 + 1e-13]),
+        np.array([1e6, np.nextafter(1e6, np.inf)]),
+    ],
+)
+def test_int_bins_near_constant_distinct_edges(y_vals):
+    """Near-constant targets must still produce distinct, covering bin edges."""
+    X = pd.DataFrame({"x": np.linspace(0, 1, len(y_vals))})
+    y = pd.DataFrame({"y": y_vals})
+
+    reg = HistBinnedProbaRegressor(
+        DecisionTreeClassifier(random_state=0), bins=10
+    ).fit(X, y)
+
+    bins = reg._bins
+    assert len(bins) == 11
+    assert np.all(np.diff(bins) > 0)
+    assert bins[0] < y_vals.min()
+    assert bins[-1] > y_vals.max()
+
+
+def test_large_offset_variance_non_negative():
+    """Narrow bins at large offsets must not suffer negative variance cancellation."""
+    y_vals = np.linspace(1e9, 1e9 + 1.0, 20)
+    X = pd.DataFrame({"x": np.linspace(0, 1, 20)})
+    y = pd.DataFrame({"y": y_vals})
+
+    reg = HistBinnedProbaRegressor(
+        DecisionTreeClassifier(random_state=0), bins=10
+    ).fit(X, y)
+
+    pred_var = reg.predict_proba(X).var().iloc[:, 0].to_numpy()
+    expected_bin_var = np.diff(reg._bins)[0] ** 2 / 12.0
+    assert np.all(pred_var > 0)
+    np.testing.assert_allclose(pred_var, expected_bin_var, rtol=1e-4)

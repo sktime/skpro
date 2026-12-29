@@ -84,10 +84,9 @@ class HistBinnedProbaRegressor(BaseProbaRegressor):
         y_min = np.min(y)
         y_max = np.max(y)
         spread = y_max - y_min
-        if spread == 0:
-            pad = 0.001 * max(abs(y_min), 1.0)
-        else:
-            pad = 0.001 * spread
+        pad = 0.001 * spread if spread > 0 else 0.001 * max(abs(y_min), 1.0)
+        ulp = np.spacing(max(abs(y_min), abs(y_max)))
+        pad = max(pad, max(bins, 1) * ulp)
         start = y_min - pad
         stop = y_max + pad
         return np.linspace(start=start, stop=stop, num=bins + 1)
