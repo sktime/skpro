@@ -95,34 +95,48 @@ class HistogramQPD(_DelegatedDistribution):
     _formula_docs = {
         "pdf": r"""
     For sorted quantiles :math:`q_1 < \dots < q_N` at quantile points
-    :math:`0 \le p_1 < \dots < p_N \le 1`, the interior probability density
-    function is piecewise constant:
+    :math:`0 \le p_1 < \dots < p_N \le 1`, let :math:`\tilde{p}_i` be the
+    effective cumulative probabilities: :math:`\tilde{p}_i = p_i` for
+    ``tails="uniform"``, ``"mass"``, or a ``BaseDistribution``, and
+    :math:`\tilde{p}_i = (p_i - p_1) / (p_N - p_1)` for ``tails="none"``
+    (where interior masses are renormalized to sum to 1). The interior
+    probability density function is piecewise constant:
 
     .. math::
-        f(x) = \frac{p_{i+1} - p_i}{q_{i+1} - q_i},
+        f(x) = \frac{\tilde{p}_{i+1} - \tilde{p}_i}{q_{i+1} - q_i},
         \quad q_i \le x < q_{i+1}
 
     Tail behaviour outside :math:`[q_1, q_N]` is determined by ``tails``
     (``"uniform"``, ``"none"``, ``"mass"``, or a ``BaseDistribution``).
     """,
         "cdf": r"""
-    On each interior interval :math:`[q_i, q_{i+1}]`, the cumulative
-    distribution function interpolates linearly:
+    With effective cumulative probabilities :math:`\tilde{p}_i` (where
+    :math:`\tilde{p}_i = (p_i - p_1) / (p_N - p_1)` for ``tails="none"`` and
+    :math:`\tilde{p}_i = p_i` otherwise), the cumulative distribution function
+    interpolates linearly on each interior interval :math:`[q_i, q_{i+1}]`:
 
     .. math::
-        F(x) = p_i + (p_{i+1} - p_i) \frac{x - q_i}{q_{i+1} - q_i},
+        F(x) = \tilde{p}_i + (\tilde{p}_{i+1} - \tilde{p}_i)
+        \frac{x - q_i}{q_{i+1} - q_i},
         \quad q_i \le x \le q_{i+1}
 
-    with tail mass :math:`p_1` below :math:`q_1` and :math:`1 - p_N` above
-    :math:`q_N` handled according to ``tails``.
+    For ``tails="mass"``, the interior interpolation applies on
+    :math:`q_1 \le x < q_N`, with :math:`F(x) = 0` for :math:`x < q_1`, a point
+    mass of :math:`p_1` at :math:`q_1`, and a point mass of :math:`1 - p_N` at
+    :math:`q_N` so :math:`F(x) = 1` for :math:`x \ge q_N`. For other tail modes,
+    tail mass :math:`p_1` below :math:`q_1` and :math:`1 - p_N` above
+    :math:`q_N` are handled according to ``tails``.
     """,
         "ppf": r"""
-    On each interior interval :math:`[p_i, p_{i+1}]`, the quantile function
-    interpolates linearly:
+    With effective cumulative probabilities :math:`\tilde{p}_i` (where
+    :math:`\tilde{p}_i = (p_i - p_1) / (p_N - p_1)` for ``tails="none"`` and
+    :math:`\tilde{p}_i = p_i` otherwise), the quantile function interpolates
+    linearly on each interior interval :math:`[\tilde{p}_i, \tilde{p}_{i+1}]`:
 
     .. math::
-        F^{-1}(u) = q_i + (q_{i+1} - q_i) \frac{u - p_i}{p_{i+1} - p_i},
-        \quad p_i \le u \le p_{i+1}
+        F^{-1}(u) = q_i + (q_{i+1} - q_i)
+        \frac{u - \tilde{p}_i}{\tilde{p}_{i+1} - \tilde{p}_i},
+        \quad \tilde{p}_i \le u \le \tilde{p}_{i+1}
     """,
     }
 
