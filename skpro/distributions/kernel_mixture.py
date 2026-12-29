@@ -20,6 +20,8 @@ _KERNEL_VARIANCE = {
 
 def _normal_abs_mean(delta, sigma):
     """Return E|Z| for Z normal with mean delta and standard deviation sigma."""
+    if sigma == 0:  # A subnormal bandwidth can round to zero after scaling.
+        return np.abs(delta)
     # In the tails the exponential term vanishes even if z**2 overflows.
     with np.errstate(over="ignore", under="ignore"):
         z = delta / sigma
@@ -451,6 +453,20 @@ class KernelMixture(BaseDistribution):
         for start in range(0, len(self._support), block_size):
             yield slice(start, start + block_size)
 
+    def _energy_inputs(self, x=0.0):
+        """Keep distances finite until the mixture weights have been applied."""
+        # Opposite centers may overflow on subtraction even for a zero-weight
+        # pair. Scaling by four leaves room for both the distance and bandwidth.
+        limit = np.finfo(float).max / 4
+        if (
+            self._h > limit
+            or np.any(np.abs(self._support) > limit)
+            or np.any(np.abs(x) > limit)
+        ):
+            with np.errstate(under="ignore"):
+                return self._support / 4, self._h / 4, x / 4, 4.0
+        return self._support, self._h, x, 1.0
+
     def _energy_self(self):
         """Return E|X-Y| for two independent draws from the mixture."""
         if self.kernel != "gaussian":
@@ -458,13 +474,15 @@ class KernelMixture(BaseDistribution):
 
         # The difference of two Gaussian components has variance 2 h^2.
         # Sum w_i w_j E|X_i - X_j| in blocks to avoid a full pairwise matrix.
+        support, h, _, scale = self._energy_inputs()
         weights = self._weights
         energy = np.zeros(weights.shape[:-1])
         for block in self._support_blocks():
-            delta = self._support[block, None] - self._support
-            pair = _normal_abs_mean(delta, np.sqrt(2) * self._h)
+            delta = support[block, None] - support
+            pair = _normal_abs_mean(delta, np.sqrt(2) * h)
             energy += np.sum(weights[..., block] * (weights @ pair.T), axis=-1)
 
+        energy *= scale
         if self.ndim == 0:
             return energy.item()
         # All columns of a row share its mixture weights.
@@ -475,12 +493,14 @@ class KernelMixture(BaseDistribution):
         if self.kernel != "gaussian":
             return super()._energy_x(x)
 
+        support, h, x, scale = self._energy_inputs(x)
         weights = self._weights[:, None, :] if self._weights_2d else self._weights
         energy = np.zeros(self.shape)
         for block in self._support_blocks():
-            delta = x[..., None] - self._support[block]
-            component = _normal_abs_mean(delta, self._h)
+            delta = x[..., None] - support[block]
+            component = _normal_abs_mean(delta, h)
             energy += np.sum(weights[..., block] * component, axis=-1)
+        energy *= scale
         if self.ndim == 0:
             return energy.item()
         return energy.sum(axis=1)

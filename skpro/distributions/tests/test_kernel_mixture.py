@@ -105,6 +105,33 @@ class TestKernelMixture:
         pd.testing.assert_frame_equal(km.energy(), ref.energy())
         pd.testing.assert_frame_equal(km.energy(x), ref.energy(x))
 
+    def test_gaussian_energy_extreme_support(self):
+        """Opposite centers can be farther apart than the largest float."""
+        support = [0.0, 1e308, -1e308]
+        km = KernelMixture(support, h=0.5, weights=[1, 0, 0])
+        with np.errstate(over="raise", invalid="raise"):
+            np.testing.assert_allclose(km.energy(), 1 / np.sqrt(np.pi))
+
+        x = pd.DataFrame({"y": [1e308, -1e308, 1e308]})
+        km = KernelMixture(
+            support,
+            h=0.5,
+            weights=[[0, 1, 0], [0, 0, 1], [0, 1, 1]],
+            index=x.index,
+            columns=x.columns,
+        )
+        with np.errstate(over="raise", invalid="raise"):
+            center = 1 / np.sqrt(np.pi)
+            point = 1 / np.sqrt(2 * np.pi)
+            np.testing.assert_allclose(km.energy()["energy"], [center, center, 1e308])
+            np.testing.assert_allclose(km.energy(x)["energy"], [point, point, 1e308])
+
+        # At vanishing bandwidth this is a pair of equally likely point masses.
+        tiny = np.finfo(float).smallest_subnormal
+        km = KernelMixture([-1e308, 1e308], h=tiny)
+        np.testing.assert_allclose(km.energy(), 1e308)
+        np.testing.assert_allclose(km.energy(1e308), 1e308)
+
     def test_non_gaussian_energy_approximate(self):
         """Other kernels still use the sampling fallback."""
         km = KernelMixture([1, 2], kernel="tophat", random_state=42)
@@ -112,6 +139,7 @@ class TestKernelMixture:
         assert "energy" not in km.get_tag("capabilities:exact")
         with pytest.warns(UserWarning, match="approximating the energy"):
             assert np.isfinite(km.energy())
+        with pytest.warns(UserWarning, match="approximating the energy"):
             assert np.isfinite(km.energy(1.0))
 
     def test_cdf_monotonicity(self, simple_km):
