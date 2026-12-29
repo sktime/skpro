@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from skpro.distributions.empirical import Empirical
+from skpro.distributions.empirical import Empirical, _cdf_np, _ppf_np
 from skpro.tests.test_switch import run_test_module_changed
 
 
@@ -93,3 +93,18 @@ def test_weighted_empirical_ppf_at_upper_probability():
     expected = pd.DataFrame({"a": [9, 9], "b": [29, 29]}, index=index)
 
     pd.testing.assert_frame_equal(distribution.ppf(probabilities), expected)
+
+
+def test_empirical_cdf_uint64_support():
+    """Mixed signed/unsigned comparisons in _cdf_np do not lose integer precision."""
+    spl = np.array([2**53 + 1], dtype="uint64")
+    assert _cdf_np(spl, np.array(2**53, dtype=np.int64)) == 0.0
+    assert _cdf_np(spl, np.array(2**53 + 1, dtype="uint64")) == 1.0
+
+
+def test_empirical_ppf_one_with_dominant_weight():
+    """ppf(1.0) selects the max positive-weight sample despite float rounding."""
+    spl = np.array([0, 1, 2])
+    weights = np.array([2**53, 1, 1], dtype=np.int64)
+    assert _ppf_np(spl, 1.0, weights=weights) == 2
+    assert _ppf_np(spl, 1.0, weights=np.array([2**53, 1, 0], dtype=np.int64)) == 1

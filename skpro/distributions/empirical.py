@@ -754,11 +754,11 @@ def _cdf_np(spl, x, weights=None, assume_sorted=False):
         spl = spl[sorter]
         weights = weights[sorter]
 
-    cum_weights = np.cumsum(weights, dtype=np.result_type(weights, float))
-    idx = np.searchsorted(spl, x, side="right") - 1
-    if idx < 0:
+    idx = np.flatnonzero(spl <= x)
+    if idx.size == 0:
         return 0.0
-    return cum_weights[idx] / cum_weights[-1]
+    cum_weights = np.cumsum(weights, dtype=np.result_type(weights, float))
+    return cum_weights[idx[-1]] / cum_weights[-1]
 
 
 def _ppf_np(spl, x, weights=None, assume_sorted=False):
@@ -788,6 +788,11 @@ def _ppf_np(spl, x, weights=None, assume_sorted=False):
         sorter = np.argsort(spl)
         spl = spl[sorter]
         weights = weights[sorter]
+
+    if x == 1.0:
+        pos = np.flatnonzero(weights > 0)
+        if pos.size > 0:
+            return spl[pos[-1]]
 
     cum_weights = np.cumsum(weights, dtype=np.result_type(weights, float))
     ix_val = np.searchsorted(cum_weights / cum_weights[-1], x)
