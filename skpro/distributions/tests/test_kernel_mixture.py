@@ -71,6 +71,49 @@ class TestKernelMixture:
         expected_var = h**2 * 1.0 + np.var(support)
         assert abs(simple_km.var() - expected_var) < 1e-10
 
+    @pytest.mark.parametrize("n", [1, 257])
+    def test_gaussian_energy_same_center(self, n):
+        """Identical kernels give a single normal, even across multiple blocks."""
+        km = KernelMixture(support=[3.0] * n, h=0.5, random_state=42)
+        np.testing.assert_allclose(km.energy(), 1 / np.sqrt(np.pi))
+        np.testing.assert_allclose(km.energy(3.0), 1 / np.sqrt(2 * np.pi))
+        assert "energy" in km.get_tag("capabilities:exact")
+        assert "energy" not in km.get_tag("capabilities:approx")
+
+    @pytest.mark.parametrize("weights", [[1, 3, 0], [[1, 3, 0], [0, 2, 1]]])
+    def test_gaussian_energy_weighted(self, weights):
+        """Check row-wise energies against a mixture of explicit normals."""
+        from skpro.distributions.normal_mixture import NormalMixture
+
+        support = [-1.0, 0.0, 2.0]
+        x = pd.DataFrame([[0.1, 0.5], [3.0, -1.0]], index=["b", "a"])
+        km = KernelMixture(
+            support,
+            h=0.7,
+            weights=weights,
+            index=x.index,
+            columns=x.columns,
+            random_state=42,
+        )
+        ref = NormalMixture(
+            pi=np.broadcast_to(weights, (2, 3)),
+            mu=np.broadcast_to(np.array(support)[:, None], (2, 3, 2)),
+            sigma=np.full((2, 3, 2), 0.7),
+            index=x.index,
+            columns=x.columns,
+        )
+        pd.testing.assert_frame_equal(km.energy(), ref.energy())
+        pd.testing.assert_frame_equal(km.energy(x), ref.energy(x))
+
+    def test_non_gaussian_energy_approximate(self):
+        """Other kernels still use the sampling fallback."""
+        km = KernelMixture([1, 2], kernel="tophat", random_state=42)
+        assert "energy" in km.get_tag("capabilities:approx")
+        assert "energy" not in km.get_tag("capabilities:exact")
+        with pytest.warns(UserWarning, match="approximating the energy"):
+            assert np.isfinite(km.energy())
+            assert np.isfinite(km.energy(1.0))
+
     def test_cdf_monotonicity(self, simple_km):
         """Test CDF is non-decreasing."""
         xs = np.linspace(-3, 7, 200)
