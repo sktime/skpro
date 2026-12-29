@@ -105,6 +105,42 @@ class TestKernelMixture:
         pd.testing.assert_frame_equal(km.energy(), ref.energy())
         pd.testing.assert_frame_equal(km.energy(x), ref.energy(x))
 
+    def test_gaussian_energy_across_blocks(self):
+        """Check distinct centers and weights across two full blocks and a tail."""
+        from skpro.distributions.normal_mixture import NormalMixture
+
+        centers = np.linspace(-2, 5, 257)
+        weights = np.arange(1, 258)
+        km = KernelMixture(centers, h=0.5, weights=weights)
+        ref = NormalMixture(pi=weights, mu=centers, sigma=np.full_like(centers, 0.5))
+        np.testing.assert_allclose(km.energy(), ref.energy())
+        np.testing.assert_allclose(km.energy(1.0), ref.energy(1.0))
+
+    def test_gaussian_energy_in_the_tails(self):
+        """A negligible density term may underflow while the distance is finite."""
+        h = 1e-200
+        with np.errstate(under="raise"):
+            point = KernelMixture([0.0], h=h).energy(30 * h)
+            pair = KernelMixture([0.0, 40 * h], h=h).energy()
+        np.testing.assert_allclose(point / h, 30.0)
+        np.testing.assert_allclose(pair / h, 20.0 + 1 / np.sqrt(np.pi))
+
+    @pytest.mark.parametrize("n", [1, 513])
+    def test_gaussian_energy_tiny_bandwidth(self, n):
+        """Moving identical kernels far from zero must preserve their spread."""
+        h = 2 * np.finfo(float).smallest_subnormal
+        km = KernelMixture([1e308] * n, h=h)
+        with np.errstate(all="raise"):
+            assert km.energy() == h
+            assert km.energy(1e308) == h
+
+    def test_gaussian_energy_wide_kernel(self):
+        """The intermediate standard deviation can exceed the largest float."""
+        h = 1.4e308
+        km = KernelMixture([0.0], h=h)
+        np.testing.assert_allclose(km.energy() / h, 2 / np.sqrt(np.pi))
+        np.testing.assert_allclose(km.energy(0.0) / h, np.sqrt(2 / np.pi))
+
     def test_gaussian_energy_extreme_support(self):
         """Opposite centers can be farther apart than the largest float."""
         support = [0.0, 1e308, -1e308]
