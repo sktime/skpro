@@ -87,7 +87,7 @@ class FatigueLife(_ScipyAdapter):
         w = 0.5 * ci * z
         r = np.hypot(1.0, w)
         s_t = w + r if w >= 0.0 else 1.0 / (r - w)
-        return ci * s_t * s_t / r
+        return ci * (s_t / r) * s_t
 
     def _energy_self(self):
         r"""Energy of self, w.r.t. self.
@@ -110,7 +110,7 @@ class FatigueLife(_ScipyAdapter):
                 epsabs=0.0,
                 epsrel=1e-10,
             )
-            return 2.0 * si * integral
+            return 2.0 * (si * integral)
 
         vec_energy = np.vectorize(self_energy_cell, otypes=[float])
         energy_arr = vec_energy(c, scale)
@@ -141,8 +141,7 @@ class FatigueLife(_ScipyAdapter):
             if xi <= 0.0:
                 return mean - xi
             u = xi / si
-            su = np.sqrt(u)
-            zx = (su - 1.0 / su) / ci
+            zx = ((xi - si) / np.sqrt(xi)) / np.sqrt(si) / ci
             if u <= 1.0 + 0.5 * ci**2:
                 hi = min(zx, 15.0)
                 if hi <= -15.0:
@@ -156,7 +155,7 @@ class FatigueLife(_ScipyAdapter):
                         epsabs=0.0,
                         epsrel=1e-10,
                     )
-                return (mean - xi) + 2.0 * si * integral
+                return (mean - xi) + 2.0 * (si * integral)
             lo = max(zx, -15.0)
             if lo >= 15.0:
                 integral = 0.0
@@ -169,7 +168,7 @@ class FatigueLife(_ScipyAdapter):
                     epsabs=0.0,
                     epsrel=1e-10,
                 )
-            return (xi - mean) + 2.0 * si * integral
+            return (xi - mean) + 2.0 * (si * integral)
 
         vec_energy = np.vectorize(energy_x_cell, otypes=[float])
         energy_arr = vec_energy(c, scale, x_arr)
