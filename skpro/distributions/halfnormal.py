@@ -53,6 +53,49 @@ class HalfNormal(_ScipyAdapter):
         "broadcast_init": "on",
     }
 
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x; \sigma) = \frac{\sqrt{2}}{\sigma \sqrt{\pi}}
+        \exp\left(-\frac{x^2}{2 \sigma^2}\right), \quad x \ge 0
+    """,
+        "log_pdf": r"""
+    The log probability density function is given by:
+
+    .. math::
+        \log f(x; \sigma) = \frac{1}{2}\log\left(\frac{2}{\pi}\right)
+        - \log(\sigma) - \frac{x^2}{2 \sigma^2}, \quad x \ge 0
+    """,
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x; \sigma) = \mathrm{erf}\left(\frac{x}{\sigma \sqrt{2}}\right),
+        \quad x \ge 0
+    """,
+        "ppf": r"""
+    The quantile function (inverse CDF) is given by:
+
+    .. math::
+        F^{-1}(p; \sigma) = \sigma \sqrt{2} \, \mathrm{erf}^{-1}(p),
+        \quad p \in [0, 1)
+    """,
+        "mean": r"""
+    The expected value is given by:
+
+    .. math::
+        \mathbb{E}[X] = \sigma \sqrt{\frac{2}{\pi}}
+    """,
+        "var": r"""
+    The variance is given by:
+
+    .. math::
+        \mathrm{Var}(X) = \sigma^2 \left(1 - \frac{2}{\pi}\right)
+    """,
+    }
+
     def __init__(self, sigma, index=None, columns=None):
         self.sigma = sigma
 
