@@ -294,13 +294,13 @@ class MultipleQuantileRegressor(BaseProbaRegressor):
         columns_sorted = pd.MultiIndex.from_product([y_cols, sorted(alpha)])
         columns = pd.MultiIndex.from_product([y_cols, alpha])
         index = X.index
-        preds = pd.DataFrame(np.transpose(preds), columns=columns_sorted, index=index)
+        preds = np.transpose(preds)
 
         # solve quantile crossing problem
         if self.sort_quantiles:
-            preds = preds.apply(
-                lambda row: row.sort_values().values, axis=1, result_type="broadcast"
-            )
+            preds = np.sort(preds, axis=1)
+
+        preds = pd.DataFrame(preds, columns=columns_sorted, index=index)
 
         # sort columns in the order of alpha requested
         preds = preds.reindex(columns=columns)
