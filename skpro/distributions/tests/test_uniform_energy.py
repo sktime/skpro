@@ -1,0 +1,51 @@
+# copyright: skpro developers, BSD-3-Clause License (see LICENSE file)
+"""Regression tests for Uniform energy across scales."""
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from skpro.distributions import Uniform
+
+
+@pytest.mark.parametrize(
+    "lower, upper, x, expected",
+    [
+        (0, 4_000_000_000, 1_000_000_000, 1_250_000_000),
+        (np.int8(-120), np.int8(120), np.int8(0), 60),
+        (
+            np.int32(-2_000_000_000),
+            np.int32(2_000_000_000),
+            np.int32(-1_000_000_000),
+            1_250_000_000,
+        ),
+        (2**60, 2**60 + 4, 2**60 + 1, 1.25),
+        (2**60, 2**60 + 4, 2**60 + 5, 3.0),
+        (2**60, 2**60 + 4, float(2**60), 2.0),
+        (2**60 + 1, 2**60 + 5, float(2**60), 3.0),
+        (0.0, np.nextafter(0.0, 1.0), 1.0, 1.0),
+        (-1e308, 1e308, 0.0, 5e307),
+        (0.0, 4e200, 1e200, 1.25e200),
+        (0.0, 4e-200, 1e-200, 1.25e-200),
+        (0.0, 1.0, 1e200, 1e200),
+    ],
+)
+def test_uniform_energy_across_scales(lower, upper, x, expected):
+    """Check energy inside and outside the support across offsets and scales."""
+    distribution = Uniform(lower=lower, upper=upper)
+
+    actual = distribution.energy(x)
+
+    np.testing.assert_allclose(actual, expected, rtol=1e-14, atol=0)
+
+
+def test_uniform_energy_nullable_columns():
+    """Handle a numeric DataFrame whose values use object dtype."""
+    x = pd.DataFrame(
+        {0: pd.Series([1], dtype="Int64"), 1: pd.Series([2.0], dtype="Float64")}
+    )
+    distribution = Uniform(lower=0.0, upper=[4.0, 4.0])
+
+    actual = distribution.energy(x)
+
+    assert actual.iat[0, 0] == 2.25

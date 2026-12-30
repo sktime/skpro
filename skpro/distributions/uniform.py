@@ -294,12 +294,24 @@ class Uniform(BaseDistribution):
         a = self._bc_params["lower"]
         b = self._bc_params["upper"]
 
-        is_outside = np.logical_or(x < a, x > b)
-        is_inside = 1 - is_outside
+        dtype = np.result_type(a, b, x, np.float64)
+        if dtype.kind == "O":  # Mixed numeric pandas extension columns
+            dtype = np.dtype(np.float64)
 
-        midpoint = (a + b) / 2
-        energy_arr = is_outside * np.abs(x - midpoint)
-        energy_arr += is_inside * ((b - x) ** 2 + (a - x) ** 2) / (2 * (b - a))
+        if a.dtype.kind in "iu" and b.dtype.kind in "iu":
+            if np.any(a < -(2**53)) or np.any(b > 2**53):
+                # Translate before casting so adjacent large integers stay distinct.
+                origin = np.frompyfunc(int, 1, 1)(a.astype(np.float64))
+                a, b, x = (np.subtract(v, origin, dtype=object) for v in (a, b, x))
+
+        a, b, x = (np.asarray(v, dtype=dtype) for v in (a, b, x))
+        clipped = np.clip(x, a, b)
+        # Normalize the interval by a power of two before squaring distances.
+        # For points outside it, add the distance to the nearest endpoint.
+        _, exponent = np.frexp(np.maximum(np.abs(a), np.abs(b)))
+        lo, hi, y = (np.ldexp(v, -exponent) for v in (a, b, clipped))
+        inside = ((hi - y) ** 2 + (y - lo) ** 2) / (2 * (hi - lo))
+        energy_arr = np.ldexp(inside, exponent) + np.abs(x - clipped)
 
         if energy_arr.ndim > 0:
             energy_arr = np.sum(energy_arr, axis=1)
