@@ -30,6 +30,11 @@ class GumbelL(_ScipyAdapter):
     index : pd.Index, optional, default = RangeIndex
     columns : pd.Index, optional, default = RangeIndex
 
+    References
+    ----------
+    .. [1] SciPy documentation, ``scipy.stats.gumbel_l``.
+       https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.gumbel_l.html
+
     Examples
     --------
     >>> from skpro.distributions import GumbelL
@@ -67,7 +72,8 @@ class GumbelL(_ScipyAdapter):
     The cumulative distribution function is given by:
 
     .. math::
-        F(x; \mu, \sigma) = 1 - \exp\left(-\exp\left(\frac{x - \mu}{\sigma}\right)\right)
+        F(x; \mu, \sigma) = 1 - \exp\left(
+            -\exp\left(\frac{x - \mu}{\sigma}\right)\right)
     """,
         "ppf": r"""
     The quantile function (inverse CDF) is given by:
@@ -81,6 +87,8 @@ class GumbelL(_ScipyAdapter):
 
     .. math::
         \mathbb{E}[X] = \mu - \sigma \gamma
+
+    where :math:`\gamma \approx 0.57721` is the Euler-Mascheroni constant.
     """,
         "var": r"""
     The variance is given by:
