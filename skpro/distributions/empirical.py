@@ -726,6 +726,13 @@ def _energy_np(spl, x=None, weights=None, assume_sorted=False):
     return energy
 
 
+def _cumsum_weights(weights):
+    """Compute cumulative weights, preserving integer precision."""
+    if np.issubdtype(weights.dtype, np.integer):
+        return np.cumsum(weights)
+    return np.cumsum(weights, dtype=np.result_type(weights, float))
+
+
 def _cdf_np(spl, x, weights=None, assume_sorted=False):
     """Compute empirical cdf, fast numpy based subroutine.
 
@@ -757,7 +764,7 @@ def _cdf_np(spl, x, weights=None, assume_sorted=False):
     idx = np.flatnonzero(spl <= x)
     if idx.size == 0:
         return 0.0
-    cum_weights = np.cumsum(weights, dtype=np.result_type(weights, float))
+    cum_weights = _cumsum_weights(weights)
     return cum_weights[idx[-1]] / cum_weights[-1]
 
 
@@ -794,7 +801,7 @@ def _ppf_np(spl, x, weights=None, assume_sorted=False):
         if pos.size > 0:
             return spl[pos[-1]]
 
-    cum_weights = np.cumsum(weights, dtype=np.result_type(weights, float))
+    cum_weights = _cumsum_weights(weights)
     ix_val = np.searchsorted(cum_weights / cum_weights[-1], x)
     ppf_val = spl[ix_val]
 

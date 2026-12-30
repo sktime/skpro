@@ -103,8 +103,10 @@ def test_empirical_cdf_uint64_support():
 
 
 def test_empirical_ppf_one_with_dominant_weight():
-    """ppf(1.0) selects the max positive-weight sample despite float rounding."""
+    """Large integer weights do not discard small positive tail weights."""
     spl = np.array([0, 1, 2])
     weights = np.array([2**53, 1, 1], dtype=np.int64)
+    assert _cdf_np(spl, 0, weights=weights) == (2**53) / (2**53 + 2)
+    assert _ppf_np(spl, np.nextafter(1.0, 0.0), weights=weights) == 1
     assert _ppf_np(spl, 1.0, weights=weights) == 2
     assert _ppf_np(spl, 1.0, weights=np.array([2**53, 1, 0], dtype=np.int64)) == 1
