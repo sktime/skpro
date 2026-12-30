@@ -726,11 +726,37 @@ def _energy_np(spl, x=None, weights=None, assume_sorted=False):
     return energy
 
 
-def _cumsum_weights(weights):
-    """Compute cumulative weights, preserving integer precision."""
-    if np.issubdtype(weights.dtype, np.integer):
-        return np.cumsum(weights)
-    return np.cumsum(weights, dtype=np.result_type(weights, float))
+def _normalized_cum_weights(weights):
+    """Return normalized cumulative weights without integer overflow."""
+    if hasattr(weights, "to_numpy"):
+        arr = weights.to_numpy(dtype=object)
+        if not all(
+            isinstance(w, (int, np.integer)) and not isinstance(w, bool) for w in arr
+        ):
+            arr = weights.to_numpy(dtype=float, na_value=np.nan)
+    else:
+        arr = np.asarray(weights)
+
+    if len(arr) == 0:
+        return np.array([], dtype=float)
+
+    if arr.dtype.kind in ("i", "u") or (
+        arr.dtype.kind == "O"
+        and all(
+            isinstance(w, (int, np.integer)) and not isinstance(w, bool) for w in arr
+        )
+    ):
+        cum = []
+        total = 0
+        for w in arr:
+            total += int(w)
+            cum.append(total)
+        if total == 0:
+            return np.full(len(cum), np.nan, dtype=float)
+        return np.fromiter((c / total for c in cum), dtype=float, count=len(cum))
+
+    cum = np.cumsum(arr, dtype=np.result_type(arr, float))
+    return cum / cum[-1]
 
 
 def _cdf_np(spl, x, weights=None, assume_sorted=False):
@@ -764,8 +790,8 @@ def _cdf_np(spl, x, weights=None, assume_sorted=False):
     idx = np.flatnonzero(spl <= x)
     if idx.size == 0:
         return 0.0
-    cum_weights = _cumsum_weights(weights)
-    return cum_weights[idx[-1]] / cum_weights[-1]
+    norm_cum_weights = _normalized_cum_weights(weights)
+    return norm_cum_weights[idx[-1]]
 
 
 def _ppf_np(spl, x, weights=None, assume_sorted=False):
@@ -797,12 +823,16 @@ def _ppf_np(spl, x, weights=None, assume_sorted=False):
         weights = weights[sorter]
 
     if x == 1.0:
-        pos = np.flatnonzero(weights > 0)
+        if hasattr(weights, "to_numpy"):
+            w_arr = weights.to_numpy(dtype=float, na_value=np.nan)
+        else:
+            w_arr = np.asarray(weights)
+        pos = np.flatnonzero(w_arr > 0)
         if pos.size > 0:
             return spl[pos[-1]]
 
-    cum_weights = _cumsum_weights(weights)
-    ix_val = np.searchsorted(cum_weights / cum_weights[-1], x)
+    norm_cum_weights = _normalized_cum_weights(weights)
+    ix_val = np.searchsorted(norm_cum_weights, x)
     ppf_val = spl[ix_val]
 
     return ppf_val

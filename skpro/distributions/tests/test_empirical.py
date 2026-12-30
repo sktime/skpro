@@ -110,3 +110,22 @@ def test_empirical_ppf_one_with_dominant_weight():
     assert _ppf_np(spl, np.nextafter(1.0, 0.0), weights=weights) == 1
     assert _ppf_np(spl, 1.0, weights=weights) == 2
     assert _ppf_np(spl, 1.0, weights=np.array([2**53, 1, 0], dtype=np.int64)) == 1
+
+
+def test_empirical_uint64_weights_no_overflow():
+    """Large uint64 weights do not wrap during cumulative normalization."""
+    spl = np.array([0, 1, 2])
+    weights = np.array([2**63, 2**63, 2**62], dtype=np.uint64)
+    assert _ppf_np(spl, 0.1, weights=weights) == 0
+    assert _cdf_np(spl, 0, weights=weights) == 0.4
+
+
+def test_empirical_nullable_int_weights():
+    """Labeled Empirical handles pandas nullable Int64 weights in cdf and ppf."""
+    idx = pd.MultiIndex.from_product([[0, 1, 2], ["t0"]], names=["sample", "time"])
+    samples = pd.DataFrame({"a": [0, 1, 2]}, index=idx)
+    weights = pd.Series([2, 1, 1], index=idx, dtype="Int64")
+    dist = Empirical(samples, weights=weights)
+    assert dist.cdf(pd.DataFrame({"a": [0]}, index=["t0"])).iloc[0, 0] == 0.5
+    assert dist.ppf(pd.DataFrame({"a": [0.75]}, index=["t0"])).iloc[0, 0] == 1
+    assert dist.ppf(pd.DataFrame({"a": [1.0]}, index=["t0"])).iloc[0, 0] == 2
