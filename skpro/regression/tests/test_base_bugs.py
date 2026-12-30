@@ -58,3 +58,39 @@ def test_predict_quantiles_from_interval_multivariate():
         for a in alpha:
             expected = mean + 10 * (j + 1) * (2 * a - 1)
             np.testing.assert_allclose(pred_q[(var, a)].values, expected)
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed(["skpro.regression", "skpro.datatypes"]),
+    reason="run only if skpro.regression or skpro.datatypes has been changed",
+)
+@pytest.mark.parametrize("invalid", ["list", "object_dtype"])
+@pytest.mark.parametrize("var_name", ["X", "y", "C"])
+def test_invalid_input_error_message(var_name, invalid):
+    """Regression test for invalid X, y, C raising an unrelated error.
+
+    The informative message for unsupported input formats was never shown,
+    since the code that assembles the message failed itself.
+    """
+    from skpro.regression.dummy import DummyProbaRegressor
+    from skpro.survival.compose import FitUncensored
+
+    data = {
+        "X": pd.DataFrame({"x": [0.0, 1.0, 2.0]}),
+        "y": pd.DataFrame({"y": [1.0, 2.0, 3.0]}),
+        "C": pd.DataFrame({"y": [0, 1, 0]}),
+    }
+    if invalid == "list":
+        data[var_name] = data[var_name].iloc[:, 0].tolist()
+        expected = "found <class 'list'>"
+    else:
+        data[var_name] = data[var_name].astype(object)
+        expected = f"{var_name} should not have column of 'object' dtype"
+
+    reg = FitUncensored(DummyProbaRegressor())
+    with pytest.raises(TypeError) as exc_info:
+        reg.fit(**data)
+
+    msg = str(exc_info.value)
+    assert msg.startswith(f"{var_name} must be in an skpro compatible format. If you")
+    assert expected in msg
