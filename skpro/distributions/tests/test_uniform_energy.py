@@ -56,3 +56,14 @@ def test_uniform_energy_nullable_columns():
     actual = distribution.energy(x)
 
     assert actual.iat[0, 0] == 2.25
+
+
+def test_uniform_energy_large_integer_arrays():
+    """Keep small widths for object arrays of integers beyond int64."""
+    origin = 2**100
+    lower = np.array([[origin], [-origin]])
+    distribution = Uniform(lower=lower, upper=lower + 4)
+
+    actual = distribution.energy(lower + 1)
+
+    np.testing.assert_array_equal(actual.to_numpy(), [[1.25], [1.25]])

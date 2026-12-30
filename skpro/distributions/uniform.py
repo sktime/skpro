@@ -299,7 +299,11 @@ class Uniform(BaseDistribution):
             dtype = np.dtype(np.float64)
 
         integer_bounds = all(
-            v.dtype.kind in "iu" or (v.ndim == 0 and isinstance(v.item(), int))
+            v.dtype.kind in "iu"
+            or (
+                v.dtype.kind == "O"
+                and pd.api.types.infer_dtype(v, skipna=False) == "integer"
+            )
             for v in (a, b)
         )
         if integer_bounds and (np.any(a < -(2**53)) or np.any(b > 2**53)):
