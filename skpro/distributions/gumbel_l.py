@@ -47,6 +47,49 @@ class GumbelL(_ScipyAdapter):
         "broadcast_init": "on",
     }
 
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x; \mu, \sigma) = \frac{1}{\sigma}
+        \exp\left(z - \exp(z)\right),
+        \quad z = \frac{x - \mu}{\sigma}
+    """,
+        "log_pdf": r"""
+    The log probability density function is given by:
+
+    .. math::
+        \log f(x; \mu, \sigma) = -\log(\sigma) + z - \exp(z),
+        \quad z = \frac{x - \mu}{\sigma}
+    """,
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x; \mu, \sigma) = 1 - \exp\left(-\exp\left(\frac{x - \mu}{\sigma}\right)\right)
+    """,
+        "ppf": r"""
+    The quantile function (inverse CDF) is given by:
+
+    .. math::
+        F^{-1}(p; \mu, \sigma) = \mu + \sigma \log\left(-\log(1 - p)\right),
+        \quad p \in (0, 1)
+    """,
+        "mean": r"""
+    The expected value is given by:
+
+    .. math::
+        \mathbb{E}[X] = \mu - \sigma \gamma
+    """,
+        "var": r"""
+    The variance is given by:
+
+    .. math::
+        \mathrm{Var}(X) = \frac{\pi^2}{6} \sigma^2
+    """,
+    }
+
     def __init__(self, mu=0.0, sigma=1.0, index=None, columns=None):
         self.mu = mu
         self.sigma = sigma
