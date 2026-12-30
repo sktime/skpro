@@ -83,7 +83,8 @@ class HalfNormal(_ScipyAdapter):
         \quad x \geq 0
 
     and :math:`F(x; \sigma) = 0` for :math:`x < 0`,
-    where :math:`\sigma` is ``sigma``.
+    where :math:`\sigma` is ``sigma`` and :math:`\operatorname{erf}` is the
+    error function.
     """,
         #
         "ppf": r"""
@@ -92,7 +93,8 @@ class HalfNormal(_ScipyAdapter):
     .. math::
         F^{-1}(p; \sigma) = \sigma \sqrt{2} \operatorname{erf}^{-1}(p)
 
-    where :math:`p \in [0, 1)` and :math:`\sigma` is ``sigma``.
+    where :math:`p \in [0, 1)`, :math:`\sigma` is ``sigma``
+    and :math:`\operatorname{erf}^{-1}` is the inverse error function.
     """,
         #
         "mean": r"""
