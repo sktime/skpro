@@ -7,6 +7,8 @@ import pytest
 
 from skpro.distributions import Uniform
 
+_TINY = np.nextafter(0.0, 1.0)
+
 
 @pytest.mark.parametrize(
     "lower, upper, x, expected",
@@ -23,7 +25,12 @@ from skpro.distributions import Uniform
         (2**60, 2**60 + 4, 2**60 + 5, 3.0),
         (2**60, 2**60 + 4, float(2**60), 2.0),
         (2**60 + 1, 2**60 + 5, float(2**60), 3.0),
-        (0.0, np.nextafter(0.0, 1.0), 1.0, 1.0),
+        (2**100, 2**100 + 4, 2**100 + 1, 1.25),
+        (-(10**308), 10**308, 0, 5e307),
+        (-(10**308), 0, 10**308, 1.5e308),
+        (0.0, _TINY, 1.0, 1.0),
+        (0.0, _TINY, 2 * _TINY, 2 * _TINY),
+        (0.0, _TINY, -_TINY, 2 * _TINY),
         (-1e308, 1e308, 0.0, 5e307),
         (0.0, 4e200, 1e200, 1.25e200),
         (0.0, 4e-200, 1e-200, 1.25e-200),

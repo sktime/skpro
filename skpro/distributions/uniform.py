@@ -298,11 +298,17 @@ class Uniform(BaseDistribution):
         if dtype.kind == "O":  # Mixed numeric pandas extension columns
             dtype = np.dtype(np.float64)
 
-        if a.dtype.kind in "iu" and b.dtype.kind in "iu":
-            if np.any(a < -(2**53)) or np.any(b > 2**53):
-                # Translate before casting so adjacent large integers stay distinct.
-                origin = np.frompyfunc(int, 1, 1)(a.astype(np.float64))
-                a, b, x = (np.subtract(v, origin, dtype=object) for v in (a, b, x))
+        integer_bounds = all(
+            v.dtype.kind in "iu" or (v.ndim == 0 and isinstance(v.item(), int))
+            for v in (a, b)
+        )
+        if integer_bounds and (np.any(a < -(2**53)) or np.any(b > 2**53)):
+            # Keep adjacent integers distinct without expanding a wide interval.
+            origin = np.clip(0, a.astype(object), b.astype(object))
+            if pd.api.types.infer_dtype(x, skipna=False) != "integer":
+                # Use an origin that is also exact in floating point.
+                origin = np.frompyfunc(int, 1, 1)(np.asarray(origin, dtype=np.float64))
+            a, b, x = (np.subtract(v, origin, dtype=object) for v in (a, b, x))
 
         a, b, x = (np.asarray(v, dtype=dtype) for v in (a, b, x))
         clipped = np.clip(x, a, b)
@@ -311,7 +317,11 @@ class Uniform(BaseDistribution):
         _, exponent = np.frexp(np.maximum(np.abs(a), np.abs(b)))
         lo, hi, y = (np.ldexp(v, -exponent) for v in (a, b, clipped))
         inside = ((hi - y) ** 2 + (y - lo) ** 2) / (2 * (hi - lo))
-        energy_arr = np.ldexp(inside, exponent) + np.abs(x - clipped)
+        # Scale small terms up together to round subnormal sums only once.
+        outside = np.abs(x - clipped)
+        scale = np.minimum(0, np.maximum(exponent, np.frexp(outside)[1]))
+        normalized = np.ldexp(inside, exponent - scale) + np.ldexp(outside, -scale)
+        energy_arr = np.ldexp(normalized, scale)
 
         if energy_arr.ndim > 0:
             energy_arr = np.sum(energy_arr, axis=1)
