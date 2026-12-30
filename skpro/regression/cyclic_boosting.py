@@ -440,7 +440,9 @@ class CyclicBoosting(BaseProbaRegressor):
             quantiles = pd.DataFrame(pred, index=X.index, columns=columns)
 
         else:
-            for est in self.quantile_est:
+            # select only the requested estimators, in the requested order
+            for q in quantiles:
+                est = self.quantile_est[self.quantiles.index(q)]
                 yhat = est.predict(X.copy())
                 quantile_values.append(yhat)
 
