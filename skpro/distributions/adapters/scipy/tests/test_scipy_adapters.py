@@ -69,12 +69,20 @@ class TestScipyAdapter(PackageConfig, ScipyDistributionFixtureGenerator, QuickTe
 
     METHOD_TESTS = {
         "NO_PARAMS": [("mean", "mean"), ("var", "var")],
-        "X_PARAMS": [("cdf", "cdf"), ("ppf", "ppf")],
+        "CDF": [("cdf", "cdf")],
+        "PPF": [("ppf", "ppf")],
         "CONTINUOUS": [("pdf", "pdf"), ("log_pdf", "logpdf")],
         "DISCRETE": [("pmf", "pmf"), ("log_pmf", "logpmf")],
     }
 
-    X_VALUES = [0.1, 0.5, 0.99]
+    Q_VALUES = [0.01, 0.25, 0.5, 0.75, 0.99]
+
+    def _get_quantile_points(self, object_instance, q):
+        """Return distribution-scaled test points at quantile level q."""
+        params = object_instance._get_scipy_param()
+        scipy_obj = object_instance._get_scipy_object()
+        x = scipy_obj.ppf(q, *params[0], **params[1])
+        return x, params, scipy_obj
 
     @pytest.mark.parametrize("method,scipy_method", METHOD_TESTS["NO_PARAMS"])
     def test_method_no_params(self, object_instance, method, scipy_method):
@@ -97,42 +105,50 @@ class TestScipyAdapter(PackageConfig, ScipyDistributionFixtureGenerator, QuickTe
             return
         assert np.allclose(res, scipy_res)
 
-    @pytest.mark.parametrize("method,scipy_method", METHOD_TESTS["X_PARAMS"])
-    @pytest.mark.parametrize("x", X_VALUES)
-    def test_method_with_x_params(self, object_instance, method, scipy_method, x):
-        """Test method that needs x as parameter."""
-        res = getattr(object_instance, method)(x)
+    @pytest.mark.parametrize("method,scipy_method", METHOD_TESTS["PPF"])
+    @pytest.mark.parametrize("q", Q_VALUES)
+    def test_method_ppf(self, object_instance, method, scipy_method, q):
+        """Test quantile function at probability levels q."""
+        res = getattr(object_instance, method)(q)
         params = object_instance._get_scipy_param()
         scipy_obj = object_instance._get_scipy_object()
 
+        scipy_res = getattr(scipy_obj, scipy_method)(q, *params[0], **params[1])
+
+        assert np.allclose(res, scipy_res)
+
+    @pytest.mark.parametrize("method,scipy_method", METHOD_TESTS["CDF"])
+    @pytest.mark.parametrize("q", Q_VALUES)
+    def test_method_cdf(self, object_instance, method, scipy_method, q):
+        """Test cumulative distribution function at quantile-derived points."""
+        x, params, scipy_obj = self._get_quantile_points(object_instance, q)
+        res = getattr(object_instance, method)(x)
         scipy_res = getattr(scipy_obj, scipy_method)(x, *params[0], **params[1])
 
         assert np.allclose(res, scipy_res)
 
     @pytest.mark.parametrize("method,scipy_method", METHOD_TESTS["CONTINUOUS"])
-    @pytest.mark.parametrize("x", X_VALUES)
-    def test_method_continuous_dist(self, object_instance, method, scipy_method, x):
-        """Test continuous distribution method."""
+    @pytest.mark.parametrize("q", Q_VALUES)
+    def test_method_continuous_dist(self, object_instance, method, scipy_method, q):
+        """Test continuous distribution method at quantile-derived points."""
+        x, params, scipy_obj = self._get_quantile_points(object_instance, q)
         res = getattr(object_instance, method)(x)
         if object_instance._tags["distr:measuretype"] != "continuous":
             return None  # in this case, scipy method is not defined
         else:
-            params = object_instance._get_scipy_param()
-            scipy_obj = object_instance._get_scipy_object()
             scipy_res = getattr(scipy_obj, scipy_method)(x, *params[0], **params[1])
 
         assert np.allclose(res, scipy_res)
 
     @pytest.mark.parametrize("method,scipy_method", METHOD_TESTS["DISCRETE"])
-    @pytest.mark.parametrize("x", X_VALUES)
-    def test_method_discrete_dist(self, object_instance, method, scipy_method, x):
-        """Test discrete distribution method."""
+    @pytest.mark.parametrize("q", Q_VALUES)
+    def test_method_discrete_dist(self, object_instance, method, scipy_method, q):
+        """Test discrete distribution method at quantile-derived points."""
+        x, params, scipy_obj = self._get_quantile_points(object_instance, q)
         res = getattr(object_instance, method)(x)
         if object_instance._tags["distr:measuretype"] != "discrete":
             return None  # in this case, scipy method is not defined
         else:
-            params = object_instance._get_scipy_param()
-            scipy_obj = object_instance._get_scipy_object()
             scipy_res = getattr(scipy_obj, scipy_method)(x, *params[0], **params[1])
 
         assert np.allclose(res, scipy_res)
