@@ -81,3 +81,31 @@ def test_sort_quantiles_duplicate_index(index):
     proba = reg.predict_proba(X_dup)
     assert proba.index.equals(index)
     assert proba.shape == (3, 1)
+
+
+@pytest.mark.skipif(
+    not run_test_for_class(MultipleQuantileRegressor),
+    reason="run test only if softdeps are present and incrementally (if requested)",
+)
+def test_predict_proba_multiindex_level_order():
+    """predict_proba keeps alpha as level 0 for MultiIndex inputs."""
+    X_fit = pd.DataFrame({"x": [1.0, 2.0, 3.0]})
+    y_fit = pd.DataFrame({"y": [1.0, 2.0, 3.0]})
+    index = pd.MultiIndex.from_tuples([("g", 1), ("g", 2), ("g", 3)])
+    X_mi = pd.DataFrame({"x": [10.0, 1.0, -5.0]}, index=index)
+
+    reg = MultipleQuantileRegressor(
+        quantile_regressor=_CrossingQuantileRegressor(),
+        alpha=[0.1, 0.5, 0.9],
+        sort_quantiles=True,
+    ).fit(X_fit, y_fit)
+
+    q = reg.predict_quantiles(X_mi, alpha=[0.1, 0.5, 0.9])
+    proba = reg.predict_proba(X_mi)
+
+    assert proba.index.equals(index)
+    assert list(proba.spl.index.get_level_values(0).unique()) == [0.1, 0.5, 0.9]
+    assert (proba.weights > 0).all()
+    for a in [0.1, 0.5, 0.9]:
+        np.testing.assert_allclose(proba.ppf(a).to_numpy().ravel(), q[("y", a)])
+    assert proba.sample(2).shape == (6, 1)

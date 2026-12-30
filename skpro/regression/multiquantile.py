@@ -336,7 +336,11 @@ class MultipleQuantileRegressor(BaseProbaRegressor):
         # format as empirical sample for empirical distr
         # row multiindex: (alpha, X.index)
         # column index  : as y in fit
-        empirical_spl = quantile_preds.stack(level=1).swaplevel(0, 1)
+        empirical_spl = quantile_preds.stack(level=1)
+        n_row_levels = empirical_spl.index.nlevels - 1
+        empirical_spl = empirical_spl.reorder_levels(
+            [n_row_levels, *range(n_row_levels)]
+        )
 
         y_pred_proba = QPD_Empirical(
             empirical_spl,
