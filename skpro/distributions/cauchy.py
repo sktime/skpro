@@ -96,14 +96,6 @@ class Cauchy(_ScipyAdapter):
     where :math:`p \in (0, 1)`, :math:`\mu` is ``mu``
     and :math:`\gamma` is ``scale``.
     """,
-        #
-        "mean": r"""
-    The expected value is undefined.
-    """,
-        #
-        "var": r"""
-    The variance is undefined (infinite second moment).
-    """,
     }
 
     def __init__(self, mu, scale, index=None, columns=None):
