@@ -45,6 +45,38 @@ class Gompertz(_ScipyAdapter):
         "broadcast_init": "on",
     }
 
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x; c, s) = \frac{c}{s} \exp\left(\frac{x}{s}\right)
+        \exp\left(-c \left(\exp\left(\frac{x}{s}\right) - 1\right)\right),
+        \quad x \ge 0
+    """,
+        "log_pdf": r"""
+    The log probability density function is given by:
+
+    .. math::
+        \log f(x; c, s) = \log\left(\frac{c}{s}\right) + \frac{x}{s}
+        - c \left(\exp\left(\frac{x}{s}\right) - 1\right), \quad x \ge 0
+    """,
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x; c, s) = 1 - \exp\left(-c \left(\exp\left(\frac{x}{s}\right) - 1\right)\right),
+        \quad x \ge 0
+    """,
+        "ppf": r"""
+    The quantile function (inverse CDF) is given by:
+
+    .. math::
+        F^{-1}(p; c, s) = s \log\left(1 - \frac{\log(1 - p)}{c}\right),
+        \quad p \in [0, 1)
+    """,
+    }
+
     def __init__(self, c, scale=1, index=None, columns=None):
         self.c = c
         self.scale = scale
