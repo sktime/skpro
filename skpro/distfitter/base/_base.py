@@ -160,7 +160,7 @@ class BaseDistFitter(BaseEstimator):
             "Table",
             return_metadata=req_metadata,
             var_name="X",
-            msg_return_dict="list",
+            msg_return_dict="dict",
         )
 
         if not valid:
@@ -201,7 +201,7 @@ class BaseDistFitter(BaseEstimator):
             "Table",
             return_metadata=["n_instances"],
             var_name="C",
-            msg_return_dict="list",
+            msg_return_dict="dict",
         )
 
         if not valid:

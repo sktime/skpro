@@ -527,6 +527,7 @@ def check_is_error_msg(msg, var_name="obj", allowed_msg=None, raise_exception=Fa
     -------
     str - formatted error message
     """
+    allowed_msg = "" if allowed_msg is None else f"{allowed_msg} "
     msg_invalid_input = (
         f"{var_name} must be in an skpro compatible format. {allowed_msg}"
         f"If you think the data is already in an skpro supported input format, "

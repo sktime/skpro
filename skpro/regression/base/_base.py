@@ -776,16 +776,17 @@ class BaseProbaRegressor(BaseEstimator):
             "Table",
             return_metadata=req_metadata,
             var_name="X",
-            msg_return_dict="list",
+            msg_return_dict="dict",
         )
-        # shorthands for metadata used below
-        X_feature_names = X_metadata["feature_names"]
-        if not isinstance(X_feature_names, np.ndarray):
-            X_feature_names = np.array(X_feature_names)
 
         # update with clearer message
         if not valid:
             check_is_error_msg(msg, var_name="X", raise_exception=True)
+
+        # shorthands for metadata used below
+        X_feature_names = X_metadata["feature_names"]
+        if not isinstance(X_feature_names, np.ndarray):
+            X_feature_names = np.array(X_feature_names)
 
         # if we have seen X before, check against columns
         if hasattr(self, "feature_names_in_"):
@@ -827,7 +828,7 @@ class BaseProbaRegressor(BaseEstimator):
             "Table",
             return_metadata=["n_instances", "feature_names"],
             var_name="y",
-            msg_return_dict="list",
+            msg_return_dict="dict",
         )
 
         # update with clearer message
@@ -854,7 +855,7 @@ class BaseProbaRegressor(BaseEstimator):
             "Table",
             return_metadata=["n_instances"],
             var_name="C",
-            msg_return_dict="list",
+            msg_return_dict="dict",
         )
 
         # update with clearer message
