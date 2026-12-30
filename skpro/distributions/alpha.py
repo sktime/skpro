@@ -57,6 +57,38 @@ class Alpha(_ScipyAdapter):
         "broadcast_init": "on",
     }
 
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x; a) = \frac{1}{x^2 \Phi(a) \sqrt{2\pi}}
+        \exp\left(-\frac{1}{2}\left(a - \frac{1}{x}\right)^2\right),
+        \quad x > 0
+    """,
+        "log_pdf": r"""
+    The log probability density function is given by:
+
+    .. math::
+        \log f(x; a) = -2 \log(x) - \log\Phi(a) - \frac{1}{2}\log(2\pi)
+        - \frac{1}{2}\left(a - \frac{1}{x}\right)^2, \quad x > 0
+    """,
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x; a) = \frac{\Phi\left(a - \frac{1}{x}\right)}{\Phi(a)},
+        \quad x > 0
+    """,
+        "ppf": r"""
+    The quantile function (inverse CDF) is given by:
+
+    .. math::
+        F^{-1}(p; a) = \frac{1}{a - \Phi^{-1}\left(p \Phi(a)\right)},
+        \quad p \in (0, 1)
+    """,
+    }
+
     def __init__(self, a, index=None, columns=None):
         self.a = a
 
