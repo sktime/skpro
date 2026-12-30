@@ -12,7 +12,7 @@ class Alpha(_ScipyAdapter):
 
     Most methods wrap ``scipy.stats.alpha``.
 
-    The alpha distribution is characterized by its shape parameter :math:`\a`,
+    The alpha distribution is characterized by its shape parameter :math:`a`,
     which determines its skewness and tail behavior.
     It is often used for modeling data with heavy right tails,
     unlike the Gaussian distribution(which is symmetric and bell-shaped).
@@ -21,11 +21,11 @@ class Alpha(_ScipyAdapter):
     .. math::
 
         f(x) = \frac{1}{x^2 \Phi(a) \sqrt{2\pi}}
-                \exp\left(-\frac{1}{2}\left(\frac{a - 1}{x}\right)^2\right)
+                \exp\left(-\frac{1}{2}\left(a - \frac{1}{x}\right)^2\right)
 
     where:
        - :math:`a` is the shape parameter.
-       - :math:`Phi` is the cumulative distribution function (CDF) of the
+       - :math:`\Phi` is the cumulative distribution function (CDF) of the
                     standard normal distribution.
 
     Parameters
@@ -35,6 +35,11 @@ class Alpha(_ScipyAdapter):
         Higher values result in heavier tails and greater skewness towards the right.
     index : pd.Index, optional, default = RangeIndex
     columns : pd.Index, optional, default = RangeIndex
+
+    References
+    ----------
+    .. [1] SciPy documentation, ``scipy.stats.alpha``.
+       https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.alpha.html
 
     Examples
     --------
