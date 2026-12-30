@@ -740,6 +740,13 @@ def _normalized_cum_weights(weights):
     if len(arr) == 0:
         return np.array([], dtype=float)
 
+    if arr.dtype.kind in ("i", "u"):
+        lo = int(arr.min())
+        hi = int(arr.max())
+        if len(arr) * max(abs(lo), abs(hi)) <= 1 << 53:
+            cum = np.cumsum(arr, dtype=float)
+            return cum / cum[-1]
+
     if arr.dtype.kind in ("i", "u") or (
         arr.dtype.kind == "O"
         and all(
