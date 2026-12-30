@@ -67,3 +67,19 @@ def test_uniform_energy_large_integer_arrays():
     actual = distribution.energy(lower + 1)
 
     np.testing.assert_array_equal(actual.to_numpy(), [[1.25], [1.25]])
+
+
+@pytest.mark.parametrize("sign", [-1, 1])
+def test_uniform_energy_rounded_origin(sign):
+    """Keep a narrow support when its float-aligned offset is large."""
+    lower = sign * (2**110 + 2**56)
+    actual = Uniform(lower=lower, upper=lower + 4).energy(0.0)
+    np.testing.assert_allclose(actual, float(abs(lower + 2)), rtol=1e-14)
+
+
+def test_uniform_energy_longdouble():
+    """Preserve the platform's floating range alongside Python integer bounds."""
+    lower = 2**100
+    observation = np.finfo(np.longdouble).max / 2
+    actual = Uniform(lower=lower, upper=lower + 4).energy(observation)
+    np.testing.assert_allclose(actual, observation, rtol=1e-14)

@@ -296,7 +296,8 @@ class Uniform(BaseDistribution):
 
         dtype = np.result_type(a, b, x, np.float64)
         if dtype.kind == "O":  # Mixed numeric pandas extension columns
-            dtype = np.dtype(np.float64)
+            floats = [v.dtype for v in (a, b, x) if v.dtype.kind == "f"]
+            dtype = np.result_type(np.float64, *floats)
 
         integer_bounds = all(
             v.dtype.kind in "iu"
@@ -309,10 +310,19 @@ class Uniform(BaseDistribution):
         if integer_bounds and (np.any(a < -(2**53)) or np.any(b > 2**53)):
             # Keep adjacent integers distinct without expanding a wide interval.
             origin = np.clip(0, a.astype(object), b.astype(object))
-            if pd.api.types.infer_dtype(x, skipna=False) != "integer":
-                # Use an origin that is also exact in floating point.
-                origin = np.frompyfunc(int, 1, 1)(np.asarray(origin, dtype=np.float64))
-            a, b, x = (np.subtract(v, origin, dtype=object) for v in (a, b, x))
+            a, b = (np.subtract(v, origin, dtype=object) for v in (a, b))
+            if pd.api.types.infer_dtype(x, skipna=False) == "integer":
+                x = np.subtract(x, origin, dtype=object)
+            else:
+                # Translate the endpoints exactly. For floating observations
+                # subtract the representable part first, then its rounding error.
+                rounded = np.asarray(origin, dtype=dtype)
+                residual = origin - np.frompyfunc(int, 1, 1)(rounded)
+                x = (
+                    np.asarray(x, dtype=dtype)
+                    - rounded
+                    - np.asarray(residual, dtype=dtype)
+                )
 
         a, b, x = (np.asarray(v, dtype=dtype) for v in (a, b, x))
         clipped = np.clip(x, a, b)
