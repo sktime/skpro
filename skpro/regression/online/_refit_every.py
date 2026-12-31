@@ -115,6 +115,41 @@ class OnlineRefitEveryN(_DelegatedProbaRegressor):
         self._C = None
         self.n_seen_since_last_update_ = 0
 
+    def _fit(self, X, y, C=None):
+        """Fit regressor to training data.
+
+        Writes to self:
+            Sets fitted model attributes ending in "_".
+
+        Parameters
+        ----------
+        X : pandas DataFrame
+            feature instances to fit regressor to
+        y : pandas DataFrame, must be same length as X
+            labels to fit regressor to
+        C : pd.DataFrame, optional (default=None)
+            censoring information for survival analysis,
+            should have same column name as y, same length as X and y
+            should have entries 0 and 1 (float or int)
+            0 = uncensored, 1 = (right) censored
+            if None, all observations are assumed to be uncensored
+            Can be passed to any probabilistic regressor,
+            but is ignored if capability:survival tag is False.
+
+        Returns
+        -------
+        self : reference to self
+        """
+        super()._fit(X=X, y=y, C=C)
+
+        # discard data buffered since a previous fit
+        self._X = None
+        self._y = None
+        self._C = None
+        self.n_seen_since_last_update_ = 0
+
+        return self
+
     def _update(self, X, y, C=None):
         """Update regressor with new batch of training data.
 
@@ -143,6 +178,13 @@ class OnlineRefitEveryN(_DelegatedProbaRegressor):
         -------
         self : reference to self
         """
+        # if only some of the pooled batches have C, the others are uncensored
+        if self._X is not None:
+            if self._C is None and C is not None:
+                self._C = pd.DataFrame(0, index=self._X.index, columns=C.columns)
+            elif self._C is not None and C is None:
+                C = pd.DataFrame(0, index=X.index, columns=self._C.columns)
+
         X_pool = self._update_data(self._X, X)
         y_pool = self._update_data(self._y, y)
         C_pool = self._update_data(self._C, C)
@@ -157,6 +199,10 @@ class OnlineRefitEveryN(_DelegatedProbaRegressor):
             self._C = None
             self.n_seen_since_last_update_ = 0
         else:
+            # remember data until the next update of the wrapped regressor
+            self._X = X_pool
+            self._y = y_pool
+            self._C = C_pool
             self.n_seen_since_last_update_ = n_seen_since_last_update
 
         return self
