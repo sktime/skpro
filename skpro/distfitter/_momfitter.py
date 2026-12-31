@@ -12,9 +12,15 @@ class MOMFitter(BaseDistFitter):
     """Fit a distribution using method of moments (mean and standard deviation).
 
     Computes the sample mean and standard deviation from the data, then
-    constructs the distribution given by ``dist_cls`` by plugging the mean
-    into the parameter named ``mean_name`` and the standard deviation into
-    the parameter named ``std_name``.
+    constructs the distribution given by ``dist`` such that its mean and
+    standard deviation match the sample values.
+
+    For location-scale families, the parameters ``mean_name`` and ``std_name``
+    are set so that both moments match, also if the scale parameter is not the
+    standard deviation, e.g., ``scale`` of ``Laplace`` or ``sigma`` of
+    ``TDistribution``. If the moments cannot be matched this way, e.g., because
+    the variance is not finite, the sample mean and standard deviation are
+    plugged into ``mean_name`` and ``std_name`` directly.
 
     Parameters
     ----------
@@ -22,10 +28,10 @@ class MOMFitter(BaseDistFitter):
         A distribution instance or class from ``skpro.distributions``.
         Must accept keyword arguments for location and scale parameters.
     mean_name : str, optional (default="mu")
-        Name of the distribution parameter that corresponds to the mean.
+        Name of the location parameter of the distribution.
     std_name : str or None, optional (default=None)
-        Name of the distribution parameter that corresponds to the
-        standard deviation. If None, auto-detects by looking for
+        Name of the scale parameter of the distribution.
+        If None, auto-detects by looking for
         ``"sigma"`` or ``"scale"`` in the ``__init__`` signature of ``dist``.
     dist_params : dict or None, optional (default=None)
         Additional fixed parameters to pass to the distribution constructor.
@@ -143,18 +149,52 @@ class MOMFitter(BaseDistFitter):
         -------
         dist : skpro BaseDistribution (scalar)
         """
-        params = {
-            self.mean_name: self.mean_,
-            self._std_name_resolved: self.std_,
-        }
+        dist = self._build_dist(self.mean_, self.std_)
+        # instances with index and columns are not scalar, their moments are not floats
+        if dist.ndim > 0:
+            return dist
+
+        mean, var = dist.mean(), dist.var()
+
+        can_rescale = np.isfinite(mean) and np.isfinite(var) and var > 0
+        if not can_rescale or self.std_ == 0:
+            return dist
+
+        # in a location-scale family, the standard deviation and the offset of the
+        # mean from the location parameter are both proportional to the scale
+        ratio = self.std_ / np.sqrt(var)
+        loc = self.mean_ - (mean - self.mean_) * ratio
+        matched = self._build_dist(loc, self.std_ * ratio)
+
+        # standardized differences, so the check does not depend on the data scale
+        mean_diff = (matched.mean() - self.mean_) / self.std_
+        var_diff = matched.var() / self.std_**2 - 1
+        # if the mean is large relative to the scale, its rounding error is not small
+        mean_tol = 1e-6 + 4 * np.spacing(abs(self.mean_)) / self.std_
+        if abs(mean_diff) <= mean_tol and abs(var_diff) <= 1e-6:
+            return matched
+        return dist
+
+    def _build_dist(self, loc, scale):
+        """Construct the distribution with given location and scale parameters.
+
+        Parameters
+        ----------
+        loc : float
+            Value for the parameter ``mean_name``.
+        scale : float
+            Value for the parameter ``std_name``.
+
+        Returns
+        -------
+        dist : skpro BaseDistribution (scalar)
+        """
+        params = {self.mean_name: loc, self._std_name_resolved: scale}
         params.update(self._dist_params)
 
         if inspect.isclass(self.dist):
-            dist_with_params = self.dist(**params)
-        else:
-            dist_with_params = self.dist.clone().set_params(**params)
-
-        return dist_with_params
+            return self.dist(**params)
+        return self.dist.clone().set_params(**params)
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):
