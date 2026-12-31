@@ -312,6 +312,13 @@ class TestAllDistributions(PackageConfig, DistributionFixtureGenerator, QuickTes
         finally:
             np.random.set_state(rng_state)
 
+        # work in units of the largest absolute sample, as fourth-order terms
+        # below overflow for scales above 1e77
+        scale = np.abs(a).max(axis=0)
+        scale = np.where(scale > 0, scale, 1.0)
+        a = a / scale
+        var = var / scale / scale
+
         dev_sq = (a - a.mean(axis=0)) ** 2
         sample_var = dev_sq.sum(axis=0) / (n - 1)
         # variance of the sample variance is (m4 - var**2) / n + 2 * var**2 / n**2,
@@ -337,7 +344,8 @@ class TestAllDistributions(PackageConfig, DistributionFixtureGenerator, QuickTes
         assert not np.any(failed), (
             f"var of {type(d).__name__} disagrees with the variance of {n} samples "
             f"at entries {np.argwhere(failed).tolist()}: var {var[failed]}, "
-            f"sample variance {sample_var[failed]}, tolerance {tol[failed]}"
+            f"sample variance {sample_var[failed]}, tolerance {tol[failed]}, "
+            f"all in units of {scale[failed]}"
         )
 
     def test_index_columns_last_args(self, object_class):
