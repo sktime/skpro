@@ -92,3 +92,15 @@ def test_momfitter_large_mean(seed):
     fitted = MOMFitter(dist=GumbelR).fit(X).proba()
 
     np.testing.assert_allclose(fitted.var(), X[0].var(), rtol=1e-6)
+
+
+def test_momfitter_non_scalar_instance():
+    """Test that a distribution instance with index and columns can be used."""
+    X = pd.DataFrame([1.0, 2.0, 4.0, 7.0, 11.0])
+    dist = Normal(mu=[[0.0], [1.0]], sigma=1.0, index=pd.RangeIndex(2), columns=["a"])
+
+    fitted = MOMFitter(dist=dist).fit(X).proba()
+
+    assert fitted.shape == (2, 1)
+    np.testing.assert_allclose(fitted.mean(), X[0].mean())
+    np.testing.assert_allclose(fitted.var(), X[0].var())
