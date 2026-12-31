@@ -137,8 +137,8 @@ def test_mapie_v1_fit_predict(estimator_class):
 
 
 @pytest.mark.skipif(
-    not _check_soft_dependencies("MAPIE", severity="none"),
-    reason="MAPIE soft dependency not present",
+    not _check_soft_dependencies("MAPIE>=1.0", severity="none"),
+    reason="MAPIE>=1.0 soft dependency not present",
 )
 def test_mapie_cqr_predict_var_matches_noise_sd():
     """CQR variance comes from the trained interval, not an IQR misread. #1313"""
@@ -164,8 +164,8 @@ def test_mapie_cqr_predict_var_matches_noise_sd():
 
 
 @pytest.mark.skipif(
-    not _check_soft_dependencies("MAPIE", severity="none"),
-    reason="MAPIE soft dependency not present",
+    not _check_soft_dependencies("MAPIE>=1.0", severity="none"),
+    reason="MAPIE>=1.0 soft dependency not present",
 )
 def test_mapie_cqr_predict_interval_warns_on_other_coverage():
     """Requests for a coverage other than confidence_level warn. #1313"""
@@ -197,8 +197,8 @@ def test_mapie_cqr_predict_interval_warns_on_other_coverage():
 
 
 @pytest.mark.skipif(
-    not _check_soft_dependencies("MAPIE", severity="none"),
-    reason="MAPIE soft dependency not present",
+    not _check_soft_dependencies("MAPIE>=1.0", severity="none"),
+    reason="MAPIE>=1.0 soft dependency not present",
 )
 def test_mapie_cqr_predict_var_matches_interval_width():
     """Variance is the interval width rescaled to a normal sd. #1313"""
