@@ -1,5 +1,6 @@
 """Tests for cyclic boosting regressor."""
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -95,3 +96,34 @@ def test_cyclic_boosting_missing_feature_validation():
         ValueError, match="Features \\['nonexistent1', 'nonexistent2'\\] are not in X"
     ):
         reg.fit(X, y)
+
+
+@pytest.mark.skipif(
+    not run_test_for_class(CyclicBoosting),
+    reason="run test only if softdeps are present and incrementally (if requested)",
+)
+def test_cyclic_boosting_trained_quantile_selection():
+    """Test subsets and permutations of trained quantiles and their interval."""
+    X = pd.DataFrame({"x": np.repeat(np.arange(10), 20)})
+    y = pd.DataFrame({"y": 10 + X["x"] + np.tile(np.arange(20), 10)})
+    X_test = X.iloc[[3, 104, 196]]
+
+    reg = CyclicBoosting(maximal_iterations=5)
+    reg.fit(X, y)
+
+    full = reg.predict_quantiles(X_test, alpha=[0.2, 0.5, 0.8])
+    # quantiles must differ, otherwise mislabelling would go unnoticed
+    assert not full["y"][0.2].equals(full["y"][0.8])
+
+    for alpha in [[0.8, 0.5, 0.2], [0.2, 0.8], 0.5]:
+        labels = alpha if isinstance(alpha, list) else [alpha]
+        expected = full[[("y", a) for a in labels]]
+
+        y_pred = reg.predict_quantiles(X_test, alpha=alpha)
+
+        pd.testing.assert_frame_equal(y_pred, expected)
+
+    # coverage 0.6 corresponds to the trained quantiles 0.2 and 0.8
+    y_int = reg.predict_interval(X_test, coverage=0.6)
+    assert y_int.columns.tolist() == [("y", 0.6, "lower"), ("y", 0.6, "upper")]
+    np.testing.assert_allclose(y_int.to_numpy(), full[[("y", 0.2), ("y", 0.8)]])
