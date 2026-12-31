@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from skpro.distributions.qpd import QPD_B, QPD_S, QPD_U
+from skpro.distributions.qpd_histogram import HistogramQPD
 from skpro.tests.test_switch import run_test_for_class
 
 
@@ -76,3 +77,36 @@ def test_qpd_u_simple_use():
     )
 
     qpd.mean()
+
+
+@pytest.mark.skipif(
+    not run_test_for_class(HistogramQPD),
+    reason="run test only if softdeps are present and incrementally (if requested)",  #
+)
+def test_histogram_qpd_multiindex_quantiles():
+    """Test HistogramQPD with quantile frames of 3+ index levels, see #1388."""
+    import pandas as pd
+
+    alphas = [0.1, 0.5, 0.9]
+    inst = pd.MultiIndex.from_product([["s1", "s2"], [0, 1]], names=["series", "time"])
+    levels = pd.MultiIndex.from_tuples(
+        [(a, *i) for a in alphas for i in inst],
+        names=["quantile", "series", "time"],
+    )
+    base = np.arange(len(inst), dtype=float) * 10
+    vals = np.concatenate([base + k for k in (-1, 0, 1)])
+    q = pd.DataFrame({"y": vals}, index=levels)
+
+    var_expected = {
+        "uniform": 0.5208333333333333,
+        "none": 0.3333333333333333,
+        "mass": 0.4666666666666667,
+    }
+
+    for tails in ["uniform", "none", "mass"]:
+        d = HistogramQPD(q, tails=tails)
+        assert d.index.equals(inst)
+
+        np.testing.assert_allclose(d.mean()["y"], base, atol=1e-9)
+        np.testing.assert_allclose(d.ppf(0.5)["y"], base, atol=1e-6)
+        np.testing.assert_allclose(d.var()["y"], var_expected[tails], atol=1e-6)
