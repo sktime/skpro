@@ -336,10 +336,10 @@ class BaseProbaRegressor(BaseEstimator):
         # so, conditions for defaulting for proba is:
         # default to var if any of the other three are implemented
 
-        # we use predict_var to get scale, and predict to get location
+        # we use predict_var to get scale, and _predict to get inner-type location
         pred_var = self.predict_var(X=X)
         pred_std = np.sqrt(pred_var)
-        pred_mean = self.predict(X=X)
+        pred_mean = self._predict(X=X)
 
         from skpro.distributions.normal import Normal
 
