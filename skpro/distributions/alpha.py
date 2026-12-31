@@ -12,7 +12,7 @@ class Alpha(_ScipyAdapter):
 
     Most methods wrap ``scipy.stats.alpha``.
 
-    The alpha distribution is characterized by its shape parameter :math:`\a`,
+    The alpha distribution is characterized by its shape parameter :math:`a`,
     which determines its skewness and tail behavior.
     It is often used for modeling data with heavy right tails,
     unlike the Gaussian distribution(which is symmetric and bell-shaped).
@@ -21,11 +21,11 @@ class Alpha(_ScipyAdapter):
     .. math::
 
         f(x) = \frac{1}{x^2 \Phi(a) \sqrt{2\pi}}
-                \exp\left(-\frac{1}{2}\left(\frac{a - 1}{x}\right)^2\right)
+                \exp\left(-\frac{1}{2}\left(a - \frac{1}{x}\right)^2\right)
 
     where:
        - :math:`a` is the shape parameter.
-       - :math:`Phi` is the cumulative distribution function (CDF) of the
+       - :math:`\Phi` is the cumulative distribution function (CDF) of the
                     standard normal distribution.
 
     Parameters
@@ -35,6 +35,11 @@ class Alpha(_ScipyAdapter):
         Higher values result in heavier tails and greater skewness towards the right.
     index : pd.Index, optional, default = RangeIndex
     columns : pd.Index, optional, default = RangeIndex
+
+    References
+    ----------
+    .. [1] SciPy documentation, ``scipy.stats.alpha``.
+       https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.alpha.html
 
     Examples
     --------
@@ -57,50 +62,35 @@ class Alpha(_ScipyAdapter):
         "broadcast_init": "on",
     }
 
-    # documentation hooks for formula injection
     _formula_docs = {
         "pdf": r"""
     The probability density function is given by:
 
     .. math::
-        f(x) = \frac{1}{x^2 \Phi(a) \sqrt{2 \pi}}
-        \exp\left(-\frac{1}{2} \left(a - \frac{1}{x}\right)^2\right),
+        f(x; a) = \frac{1}{x^2 \Phi(a) \sqrt{2\pi}}
+        \exp\left(-\frac{1}{2}\left(a - \frac{1}{x}\right)^2\right),
         \quad x > 0
-
-    where :math:`a` is the shape parameter ``a`` and :math:`\Phi` is
-    the cumulative distribution function of the standard normal
-    distribution.
     """,
-        #
         "log_pdf": r"""
-    The log-density is given by:
+    The log probability density function is given by:
 
     .. math::
-        \log f(x) = -2 \log x - \log \Phi(a) - \frac{1}{2} \log(2 \pi)
-        - \frac{1}{2} \left(a - \frac{1}{x}\right)^2,
-        \quad x > 0
+        \log f(x; a) = -2 \log(x) - \log\Phi(a) - \frac{1}{2}\log(2\pi)
+        - \frac{1}{2}\left(a - \frac{1}{x}\right)^2, \quad x > 0
     """,
-        #
         "cdf": r"""
     The cumulative distribution function is given by:
 
     .. math::
-        F(x) = \frac{\Phi\left(a - \frac{1}{x}\right)}{\Phi(a)},
+        F(x; a) = \frac{\Phi\left(a - \frac{1}{x}\right)}{\Phi(a)},
         \quad x > 0
-
-    where :math:`\Phi` is the cumulative distribution function of the
-    standard normal distribution.
     """,
-        #
         "ppf": r"""
-    The quantile function (inverse cdf) is:
+    The quantile function (inverse CDF) is given by:
 
     .. math::
-        F^{-1}(p) = \frac{1}{a - \Phi^{-1}\left(p \, \Phi(a)\right)},
-        \quad 0 \leq p < 1
-
-    where :math:`\Phi^{-1}` is the quantile function of the standard
-    normal distribution.
+        F^{-1}(p; a) = \frac{1}{a - \Phi^{-1}\left(p \Phi(a)\right)},
+        \quad p \in (0, 1)
     """,
     }
 
