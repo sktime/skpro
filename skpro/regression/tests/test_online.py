@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from skpro.regression.base import BaseProbaRegressor
-from skpro.regression.online import OnlineRefitEveryN
+from skpro.regression.online import OnlineBatchMixture, OnlineRefitEveryN
 from skpro.tests.test_switch import run_test_module_changed
 
 
@@ -16,6 +16,7 @@ class _RecordingRegressor(BaseProbaRegressor):
 
     def _fit(self, X, y, C=None):
         self.updates_ = []
+        self.fit_data_ = (X, y, C)
         return self
 
     def _update(self, X, y, C=None):
@@ -140,3 +141,31 @@ def test_online_refit_every_n_failed_fit_keeps_buffer():
 
     reg.update(X[15:20], y[15:20])
     np.testing.assert_array_equal(reg.estimator_.updates_[0][0], X[10:20])
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.regression"),
+    reason="run only if skpro.regression has been changed",
+)
+@pytest.mark.parametrize("censored_first", [True, False])
+def test_online_batch_mixture_partial_censoring(censored_first):
+    """Rows from batches without C are treated as uncensored when pooled.
+
+    Only the batches with C were pooled, so C had fewer rows than X and y,
+    and fitting on the pooled data failed.
+    """
+    X, y, _ = _make_data(20)
+    C = pd.DataFrame({"y": np.ones(20, dtype=int)})
+
+    reg = OnlineBatchMixture(_RecordingRegressor(), min_batch_size=10)
+    reg.fit(X[:10], y[:10])
+    reg.update(X[10:15], y[10:15], C=C[10:15] if censored_first else None)
+    assert len(reg.estimators_) == 1
+    reg.update(X[15:20], y[15:20], C=None if censored_first else C[15:20])
+    assert len(reg.estimators_) == 2
+
+    X_seen, y_seen, C_seen = reg.estimators_[1].fit_data_
+    np.testing.assert_array_equal(X_seen, X[10:20])
+    np.testing.assert_array_equal(y_seen, y[10:20])
+    expected = [1] * 5 + [0] * 5 if censored_first else [0] * 5 + [1] * 5
+    assert C_seen["y"].tolist() == expected
