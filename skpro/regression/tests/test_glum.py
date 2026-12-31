@@ -27,3 +27,26 @@ def test_glum_simple_use():
 
     assert len(y_pred) == len(y_test)
     assert len(y_pred_proba) == len(y_test)
+
+
+@pytest.mark.skipif(
+    not run_test_for_class(GlumRegressor),
+    reason="run test only if softdeps are present and incrementally (if requested)",
+)
+def test_glum_inverse_gaussian_predict_proba():
+    """Test that inverse.gaussian predicts an inverse Gaussian, not a Normal."""
+    import numpy as np
+    import pandas as pd
+
+    from skpro.distributions import InverseGaussian
+
+    rng = np.random.default_rng(0)
+    X = pd.DataFrame({"x": rng.uniform(size=200)})
+    y = pd.DataFrame({"y": rng.wald(np.exp(X["x"]), 4.0)})
+
+    reg = GlumRegressor(dist="inverse.gaussian", link="log").fit(X, y)
+    y_proba = reg.predict_proba(X)
+
+    assert isinstance(y_proba, InverseGaussian)
+    np.testing.assert_allclose(y_proba.mean(), reg.predict(X))
+    np.testing.assert_allclose(y_proba.var(), reg.predict_var(X))

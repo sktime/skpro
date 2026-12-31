@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 
 from skpro.distributions.gamma import Gamma
+from skpro.distributions.inversegaussian import InverseGaussian
 from skpro.distributions.negative_binomial import NegativeBinomial
 from skpro.distributions.normal import Normal
 from skpro.distributions.poisson import Poisson
@@ -337,7 +338,19 @@ class GlumRegressor(BaseProbaRegressor):
             # This is tricky, but let's assume string for now as per init
             dist_str = str(dist).lower()
 
-        if "normal" in dist_str or "gaussian" in dist_str:
+        # check this before "gaussian", which is also part of "inverse.gaussian"
+        if "inverse" in dist_str:
+            # Inverse Gaussian distribution
+            # glum: mean = mu, var = dispersion * mu^3
+            # skpro: mean = mu * scale, var = mu^3 * scale^2
+            return InverseGaussian(
+                mu=self.dispersion_ * mu,
+                scale=1.0 / self.dispersion_,
+                index=X.index,
+                columns=self._y_cols,
+            )
+
+        elif "normal" in dist_str or "gaussian" in dist_str:
             # Normal distribution
             # Variance = dispersion * v(mu) = dispersion * 1 = dispersion
             # So sigma = sqrt(dispersion)
