@@ -312,12 +312,15 @@ class TestAllDistributions(PackageConfig, DistributionFixtureGenerator, QuickTes
         finally:
             np.random.set_state(rng_state)
 
-        # work in units of the largest absolute sample, as fourth-order terms
-        # below overflow for scales above 1e77
-        scale = np.abs(a).max(axis=0)
+        # work in units of the sample range, as fourth-order terms below overflow
+        # for scales above 1e77; shifting by the minimum keeps the location out
+        low = a.min(axis=0)
+        scale = a.max(axis=0) - low
         scale = np.where(scale > 0, scale, 1.0)
-        a = a / scale
+        a = (a - low) / scale
         var = var / scale / scale
+        # var of such a small scale is rounded to zero or loses its digits
+        unresolved = scale < np.sqrt(np.finfo(float).tiny / np.finfo(float).eps)
 
         dev_sq = (a - a.mean(axis=0)) ** 2
         sample_var = dev_sq.sum(axis=0) / (n - 1)
@@ -337,7 +340,7 @@ class TestAllDistributions(PackageConfig, DistributionFixtureGenerator, QuickTes
         deviation = np.abs(sample_var - var)
         tol = VAR_SAMPLE_K * np.sqrt(se_sq) + 1e-8
         # equal samples carry no information on a nonzero var
-        inconclusive = (a.max(axis=0) == a.min(axis=0)) & (var != 0)
+        inconclusive = ((a.max(axis=0) == a.min(axis=0)) & (var != 0)) | unresolved
         # written as not-within-tolerance, so that nan and an infinite tol fail
         within = (deviation <= tol) & np.isfinite(tol)
         failed = ~within & ~inconclusive & checked[:, np.newaxis]
