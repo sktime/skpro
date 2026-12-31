@@ -473,16 +473,16 @@ class NormalMixture(BaseDistribution):
                 n_components, size=N, p=self._pi[i]
             )
 
-        # Sample from selected components
-        sample_arr = np.zeros((N, n_rows, n_outputs))
+        # Sample from selected components, in one vectorized call.
+        # The parameters are laid out as (n_rows, n_outputs, N), so that the
+        # random numbers are drawn row by row, then output, then sample.
+        rows = np.arange(n_rows)[:, None, None]
+        outputs = np.arange(n_outputs)[None, :, None]
+        k = component_indices.T[:, None, :]
 
-        for i in range(n_rows):
-            for j in range(n_outputs):
-                for s in range(N):
-                    k = component_indices[s, i]
-                    sample_arr[s, i, j] = np.random.normal(
-                        self._mu[i, k, j], self._sigma[i, k, j]
-                    )
+        sample_arr = np.random.normal(
+            self._mu[rows, k, outputs], self._sigma[rows, k, outputs]
+        ).transpose(2, 0, 1)
 
         # Reshape to (N * n_rows, n_outputs)
         sample_arr = sample_arr.reshape(N * n_rows, n_outputs)
