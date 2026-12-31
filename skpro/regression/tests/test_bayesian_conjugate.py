@@ -58,3 +58,25 @@ def test_conjugate_update_checks_columns():
 
     with pytest.raises(ValueError, match="same columns"):
         reg.update(X[["b", "a"]][5:], y[5:])
+
+
+@pytest.mark.skipif(
+    not run_test_for_class(BayesianConjugateLinearRegressor),
+    reason="run test only if softdeps are present and incrementally (if requested)",
+)
+@pytest.mark.parametrize("name", ["y", "other", None])
+def test_conjugate_update_after_predict(name):
+    """Predict between fit and update does not change the result of update.
+
+    The column name stored by predict made update drop a Series with another name.
+    """
+    X, y = _make_data()
+    reg = BayesianConjugateLinearRegressor(np.eye(2), noise_precision=100.0)
+    y_new = y["y"][5:].rename(name)
+
+    expected = reg.clone().fit(X, y).predict_proba(X)
+    reg.fit(X[:5], y["y"][:5].to_numpy())
+    reg.predict(X)
+    reg.update(X[5:], y_new)
+
+    _assert_same_proba(reg.predict_proba(X), expected)
