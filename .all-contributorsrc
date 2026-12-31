@@ -402,6 +402,16 @@
       "contributions": [
         "code"
       ]
+    },
+    {
+      "login": "Yasser-Ameur",
+      "name": "Yasser Ameur",
+      "avatar_url": "https://avatars.githubusercontent.com/u/260657856?v=4",
+      "profile": "https://github.com/Yasser-Ameur",
+      "contributions": [
+        "bug",
+        "code"
+      ]
     }
   ]
 }
