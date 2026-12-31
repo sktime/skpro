@@ -40,6 +40,51 @@ class FatigueLife(_ScipyAdapter):
         "broadcast_init": "on",
     }
 
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x; c, s) = \frac{\sqrt{x/s} + \sqrt{s/x}}{2 c x}
+        \phi\left(\frac{\sqrt{x/s} - \sqrt{s/x}}{c}\right), \quad x > 0
+    """,
+        "log_pdf": r"""
+    The log probability density function is given by:
+
+    .. math::
+        \log f(x; c, s) = \log\left(\sqrt{x/s} + \sqrt{s/x}\right)
+        - \log(2 c x) - \frac{1}{2}\log(2\pi)
+        - \frac{(\sqrt{x/s} - \sqrt{s/x})^2}{2 c^2}, \quad x > 0
+    """,
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x; c, s) = \Phi\left(\frac{\sqrt{x/s} - \sqrt{s/x}}{c}\right),
+        \quad x > 0
+    """,
+        "ppf": r"""
+    The quantile function (inverse CDF) is given by:
+
+    .. math::
+        F^{-1}(p; c, s) = \frac{s}{4}\left(
+            c \, z_p + \sqrt{c^2 z_p^2 + 4}
+        \right)^2, \quad z_p = \Phi^{-1}(p), \; p \in (0, 1)
+    """,
+        "mean": r"""
+    The expected value is given by:
+
+    .. math::
+        \mathbb{E}[X] = s \left(1 + \frac{c^2}{2}\right)
+    """,
+        "var": r"""
+    The variance is given by:
+
+    .. math::
+        \mathrm{Var}(X) = s^2 c^2 \left(1 + \frac{5 c^2}{4}\right)
+    """,
+    }
+
     def __init__(self, c, scale=1.0, index=None, columns=None):
         self.c = c
         self.scale = scale
