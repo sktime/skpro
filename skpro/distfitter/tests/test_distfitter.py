@@ -81,3 +81,14 @@ def test_momfitter_constant_data_with_fixed_scale():
     fitted = MOMFitter(dist=NormalMixture, dist_params=dist_params).fit(X).proba()
 
     assert fitted.sigma == [1.0]
+
+
+@pytest.mark.parametrize("seed", [0, 1, 3])
+def test_momfitter_large_mean(seed):
+    """Test that rounding of a large mean does not prevent matching the variance."""
+    noise = np.random.default_rng(seed).normal(size=50)
+    X = pd.DataFrame(1e11 + noise)
+
+    fitted = MOMFitter(dist=GumbelR).fit(X).proba()
+
+    np.testing.assert_allclose(fitted.var(), X[0].var(), rtol=1e-6)
