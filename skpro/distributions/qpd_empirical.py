@@ -33,7 +33,7 @@ class QPD_Empirical(Empirical):
     In explicit terms, the distribution is an empirical distribution (sum-of-diracs),
     supported at the quantiles :math:`q_1, q_2, \dots, q_N`,
     with weights :math:`w_1, w_2, \dots, w_N`
-    such that :math:`w_i = (p_{i+1} - p_{i-1})/2` for :math:`1 = 1, \dots, N`,
+    such that :math:`w_i = (p_{i+1} - p_{i-1})/2` for :math:`i = 1, \dots, N`,
     where we define :math:`p_0 = -p_1` and :math:`p_{N+1} = 2 - p_N`.
 
     Formally, the distribution is parametrized by the quantiles :math:`q_i`
