@@ -24,7 +24,9 @@ class LossOutlierDetector(BaseOutlierDetector):
         regressor used to predict the distribution of the target
     metric : skpro metric for distribution predictions, optional, default=CRPS()
         metric used as loss, must be a ``BaseDistrMetric`` descendant,
-        e.g., ``CRPS``, ``LogLoss``, ``SquaredDistrLoss``
+        e.g., ``CRPS``, ``LogLoss``, ``SquaredDistrLoss``.
+        Metrics that compare samples with each other are not supported,
+        i.e., ``AUCalibration`` and ``ConcordanceHarrell``.
     contamination : float, optional, default=0.1
         expected proportion of outliers in the training data, in (0, 0.5].
         Determines the threshold on the outlier scores used in ``predict``.
@@ -82,7 +84,7 @@ class LossOutlierDetector(BaseOutlierDetector):
 
     def _score(self, y_true, y_pred):
         """Compute outlier scores from predictive distributions."""
-        from skpro.metrics import CRPS
+        from skpro.metrics import CRPS, AUCalibration, ConcordanceHarrell
         from skpro.metrics.base import BaseDistrMetric
 
         metric = CRPS() if self.metric is None else self.metric
@@ -90,6 +92,12 @@ class LossOutlierDetector(BaseOutlierDetector):
             raise TypeError(
                 "metric of LossOutlierDetector must be a metric for distribution "
                 f"predictions, a BaseDistrMetric, but found type {type(metric)}"
+            )
+        # these compare samples with each other, so they are not a loss per sample
+        if isinstance(metric, (AUCalibration, ConcordanceHarrell)):
+            raise TypeError(
+                "metric of LossOutlierDetector must evaluate each sample on its own, "
+                f"but {type(metric).__name__} depends on the other samples"
             )
 
         loss = metric.evaluate_by_index(y_true, y_pred)

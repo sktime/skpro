@@ -9,7 +9,7 @@ from sklearn.linear_model import LinearRegression
 from sklearn.model_selection import ShuffleSplit
 
 from skpro.distributions import Exponential, Normal, Poisson
-from skpro.metrics import CRPS, LogLoss, PinballLoss
+from skpro.metrics import CRPS, AUCalibration, ConcordanceHarrell, LogLoss, PinballLoss
 from skpro.outlier import (
     DensityOutlierDetector,
     LossOutlierDetector,
@@ -118,6 +118,10 @@ def test_errors():
     with pytest.raises(TypeError, match="BaseDistrMetric"):
         LossOutlierDetector(REGRESSOR, PinballLoss()).fit(X, y)
 
+    for metric in [AUCalibration(), ConcordanceHarrell()]:
+        with pytest.raises(TypeError, match="other samples"):
+            LossOutlierDetector(REGRESSOR, metric).fit(X, y)
+
     y_nan = y.copy()
     y_nan.iloc[0] = np.nan
     with pytest.raises(ValueError, match="nan"):
@@ -126,3 +130,41 @@ def test_errors():
     with pytest.raises(ValueError, match="test fold"):
         cv = ShuffleSplit(2, random_state=0)
         DensityOutlierDetector(REGRESSOR, cv=cv).fit(X, y)
+
+
+@pytest.mark.parametrize("detector", DETECTORS)
+def test_columns_match_fit(detector):
+    """Test that columns are matched to those in fit, also with multiple targets."""
+    X, y = _make_data()
+    y["y2"] = 100 + X["x1"]
+    y.loc[3, "y2"] = 0
+
+    det = detector(REGRESSOR).fit(X, y)
+    expected = det.decision_function(X, y)
+    for X_, y_ in [
+        (X.to_numpy(), y.to_numpy()),
+        (X, y.to_numpy()),
+        (X[["x1", "x0"]], y[["y2", "y"]]),
+    ]:
+        np.testing.assert_allclose(det.decision_function(X_, y_), expected)
+
+    for y_ in [y[["y"]], y["y"], y.rename(columns={"y": "z"})]:
+        with pytest.raises(ValueError, match="same columns"):
+            det.predict(X, y_)
+
+    # only X is passed
+    det = detector(REGRESSOR).fit(y)
+    expected = det.decision_function(y)
+    np.testing.assert_allclose(det.decision_function(y.to_numpy()), expected)
+    with pytest.raises(ValueError, match="same columns"):
+        det.predict(y[["y"]])
+
+
+def test_failed_refit():
+    """Test that a detector is not fitted after fit has failed."""
+    X, y = _make_data()
+    detector = DensityOutlierDetector(REGRESSOR).fit(X, y)
+    detector.cv = len(X) + 1
+    with pytest.raises(ValueError):
+        detector.fit(X, y)
+    assert not detector.is_fitted

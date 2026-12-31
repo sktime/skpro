@@ -98,8 +98,17 @@ class BaseOutlierDetector(BaseEstimator):
                 f"but found {self.contamination}"
             )
 
-        # remember whether y was passed, predict must be called in the same way
+        # if refitting fails, the detector should not be left in a mixed state
+        self._is_fitted = False
+
+        # remember metadata, later inputs must be consistent with this
         self._y_in_fit = y is not None
+        X = X if isinstance(X, pd.DataFrame) else pd.DataFrame(np.asarray(X))
+        self._X_columns = X.columns
+        if y is not None:
+            y = pd.DataFrame(y)
+            self._y_columns = y.columns
+
         X_inner, y_inner = self._split_X_y(X, y)
 
         self.regressor_ = self.regressor.clone().fit(X_inner, y_inner)
@@ -139,6 +148,10 @@ class BaseOutlierDetector(BaseEstimator):
                 f"passed in fit, but y was {'' if self._y_in_fit else 'not '}passed "
                 "in fit."
             )
+
+        X = self._match_columns(X, self._X_columns, "X")
+        if y is not None:
+            y = self._match_columns(y, self._y_columns, "y")
 
         X_inner, y_inner = self._split_X_y(X, y)
         return self._checked_score(self.regressor_, X_inner, y_inner)
@@ -215,28 +228,43 @@ class BaseOutlierDetector(BaseEstimator):
             threshold = scores[scores < threshold].max()
         return float(threshold)
 
+    def _match_columns(self, data, columns, name):
+        """Coerce data to pd.DataFrame, with the same columns as seen in fit.
+
+        Columns are matched by label for pd.DataFrame, otherwise by position.
+        """
+        if isinstance(data, pd.DataFrame):
+            if len(data.columns) == len(columns) and set(data.columns) == set(columns):
+                return data[columns]
+        else:
+            data = pd.DataFrame(np.asarray(data))
+            if len(data.columns) == len(columns):
+                return data.set_axis(columns, axis=1)
+        raise ValueError(
+            f"{name} must have the same columns as in fit of {type(self).__name__}, "
+            f"which are {list(columns)}, but found {list(data.columns)}"
+        )
+
     def _split_X_y(self, X, y):
-        """Coerce inputs to pd.DataFrame, and split off the target from X if needed.
+        """Split off the target from X if y is not passed, both are pd.DataFrame.
 
         Rows are matched by position, so indices of the inputs are discarded.
         """
-        target = self.target
-        if not isinstance(X, pd.DataFrame):
-            X = pd.DataFrame(np.asarray(X))
-            if y is None and target is not None:
-                target = X.columns[target]
         X = X.reset_index(drop=True)
 
         if y is not None:
-            y = pd.DataFrame(y).reset_index(drop=True)
             if len(X) != len(y):
                 raise ValueError(
                     f"X and y must have the same number of rows, "
                     f"but found {len(X)} and {len(y)}"
                 )
-            return X, y
+            return X, y.reset_index(drop=True)
 
-        if target is not None:
+        if self.target is not None:
+            target = self.target
+            # integer positions, possibly negative, if X in fit had no column labels
+            if isinstance(self._X_columns, pd.RangeIndex):
+                target = self._X_columns[target]
             y = X[[target]]
             X = X.drop(columns=[target])
         else:
