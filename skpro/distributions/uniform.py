@@ -317,12 +317,20 @@ class Uniform(BaseDistribution):
                 # Translate the endpoints exactly. For floating observations
                 # subtract the representable part first, then its rounding error.
                 rounded = np.asarray(origin, dtype=dtype)
-                residual = origin - np.frompyfunc(int, 1, 1)(rounded)
-                x = (
+                as_int = np.frompyfunc(int, 1, 1)
+                residual = origin - as_int(rounded)
+                translated = (
                     np.asarray(x, dtype=dtype)
                     - rounded
                     - np.asarray(residual, dtype=dtype)
                 )
+                if x.dtype.kind == "O" and x.size > 1:
+                    # A floating entry must not round its integer neighbours.
+                    values, offsets = np.broadcast_arrays(x, origin)
+                    is_integer = np.frompyfunc(pd.api.types.is_integer, 1, 1)
+                    mask = is_integer(values).astype(bool)
+                    translated[mask] = as_int(values[mask]) - as_int(offsets[mask])
+                x = translated
 
         a, b, x = (np.asarray(v, dtype=dtype) for v in (a, b, x))
         clipped = np.clip(x, a, b)

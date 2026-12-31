@@ -25,6 +25,7 @@ _TINY = np.nextafter(0.0, 1.0)
         (2**60, 2**60 + 4, 2**60 + 5, 3.0),
         (2**60, 2**60 + 4, float(2**60), 2.0),
         (2**60 + 1, 2**60 + 5, float(2**60), 3.0),
+        (2**60 + 1, 2**60 + 5, np.array(float(2**60), dtype=object), 3.0),
         (2**100, 2**100 + 4, 2**100 + 1, 1.25),
         (-(10**308), 10**308, 0, 5e307),
         (-(10**308), 0, 10**308, 1.5e308),
@@ -67,6 +68,18 @@ def test_uniform_energy_large_integer_arrays():
     actual = distribution.energy(lower + 1)
 
     np.testing.assert_array_equal(actual.to_numpy(), [[1.25], [1.25]])
+
+
+@pytest.mark.parametrize("integer", [int, np.int64, np.uint64])
+def test_uniform_energy_mixed_observations(integer):
+    """Translate integer and floating observations without rounding either."""
+    origin = 2**60
+    lower = np.array([[origin, origin + 1]])
+    distribution = Uniform(lower=lower, upper=lower + 4)
+    x = np.array([[integer(origin + 1), float(origin)]], dtype=object)
+
+    # The integer is one unit inside its interval, the float one unit below.
+    assert distribution.energy(x).iat[0, 0] == 1.25 + 3.0
 
 
 @pytest.mark.parametrize("sign", [-1, 1])
