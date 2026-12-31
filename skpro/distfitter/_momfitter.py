@@ -150,6 +150,10 @@ class MOMFitter(BaseDistFitter):
         dist : skpro BaseDistribution (scalar)
         """
         dist = self._build_dist(self.mean_, self.std_)
+        # instances with index and columns are not scalar, their moments are not floats
+        if dist.ndim > 0:
+            return dist
+
         mean, var = dist.mean(), dist.var()
 
         can_rescale = np.isfinite(mean) and np.isfinite(var) and var > 0
