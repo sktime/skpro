@@ -99,6 +99,7 @@ class BayesianConjugateLinearRegressor(BaseProbaRegressor):
         "authors": ["meraldoantonio"],
         "capability:multioutput": False,
         "capability:missing": True,
+        "capability:update": True,
         "X_inner_mtype": "pd_DataFrame_Table",
         "y_inner_mtype": "pd_DataFrame_Table",
     }
@@ -259,24 +260,22 @@ class BayesianConjugateLinearRegressor(BaseProbaRegressor):
 
         return coefs_posterior_mu, coefs_posterior_cov
 
-    def update(self, X, y):
+    def _update(self, X, y):
         """Update the posterior with new data.
+
+        The current posterior is used as the prior for the new data.
 
         Parameters
         ----------
         X : pandas DataFrame
             New feature matrix.
-        y : pandas Series or DataFrame
+        y : pandas DataFrame
             New target vector.
 
         Returns
         -------
         self : reference to self
         """
-        # Ensure y is a DataFrame
-        if isinstance(y, pd.Series):
-            y = y.to_frame(name="y_train")
-
         (
             self._coefs_posterior_mu,
             self._coefs_posterior_cov,
