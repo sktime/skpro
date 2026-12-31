@@ -162,6 +162,37 @@ class distfitter(_BaseScitypeOfObject):
 
 
 # ----------------------------------
+# Outlier detection scitypes
+# ----------------------------------
+
+
+class outlier_detector(_BaseScitypeOfObject):
+    """Outlier detector."""
+
+    _tags = {
+        "scitype_name": "outlier_detector",
+        "short_descr": "outlier detector based on probabilistic regression",
+        "parent_scitype": "estimator",
+    }
+
+    @classmethod
+    def get_base_class(cls):
+        """Return base class for outlier_detector scitype."""
+        from skpro.outlier.base import BaseOutlierDetector
+
+        return BaseOutlierDetector
+
+    @classmethod
+    def get_test_class(cls):
+        """Return test class for outlier_detector scitype."""
+        from skpro.outlier.tests.test_all_outlier_detectors import (
+            TestAllOutlierDetectors,
+        )
+
+        return TestAllOutlierDetectors
+
+
+# ----------------------------------
 # Distribution scitypes
 # ----------------------------------
 
