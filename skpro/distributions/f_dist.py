@@ -42,6 +42,52 @@ class FDist(_ScipyAdapter):
         "broadcast_init": "on",
     }
 
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x; d_1, d_2) =
+        \frac{\sqrt{\frac{(d_1 x)^{d_1} d_2^{d_2}}{(d_1 x + d_2)^{d_1 + d_2}}}}
+        {x \, B\left(\frac{d_1}{2}, \frac{d_2}{2}\right)}, \quad x > 0
+    """,
+        "log_pdf": r"""
+    The log probability density function is given by:
+
+    .. math::
+        \log f(x; d_1, d_2) = \frac{d_1}{2}\log(d_1) + \frac{d_2}{2}\log(d_2)
+        + \left(\frac{d_1}{2} - 1\right)\log(x)
+        - \frac{d_1 + d_2}{2}\log(d_1 x + d_2)
+        - \log B\left(\frac{d_1}{2}, \frac{d_2}{2}\right), \quad x > 0
+    """,
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x; d_1, d_2) = I_{\frac{d_1 x}{d_1 x + d_2}}\left(\frac{d_1}{2}, \frac{d_2}{2}\right),
+        \quad x > 0
+    """,
+        "ppf": r"""
+    The quantile function (inverse CDF) satisfies:
+
+    .. math::
+        I_{\frac{d_1 F^{-1}(p)}{d_1 F^{-1}(p) + d_2}}\left(\frac{d_1}{2}, \frac{d_2}{2}\right) = p,
+        \quad p \in [0, 1)
+    """,
+        "mean": r"""
+    The expected value is given by (for :math:`d_2 > 2`):
+
+    .. math::
+        \mathbb{E}[X] = \frac{d_2}{d_2 - 2}
+    """,
+        "var": r"""
+    The variance is given by (for :math:`d_2 > 4`):
+
+    .. math::
+        \mathrm{Var}(X) = \frac{2 d_2^2 (d_1 + d_2 - 2)}{d_1 (d_2 - 2)^2 (d_2 - 4)}
+    """,
+    }
+
     def __init__(self, dfn, dfd, index=None, columns=None):
         self.dfn = dfn
         self.dfd = dfd
