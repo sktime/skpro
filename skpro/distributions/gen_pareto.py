@@ -41,6 +41,46 @@ class GeneralizedPareto(_ScipyAdapter):
         "broadcast_init": "on",
     }
 
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by (with :math:`z = (x - \mu) / s`):
+
+    .. math::
+        f(x; c, s, \mu) = \frac{1}{s}\left(1 + c z\right)^{-1/c - 1}
+    """,
+        "log_pdf": r"""
+    The log probability density function is given by (with :math:`z = (x - \mu) / s`):
+
+    .. math::
+        \log f(x; c, s, \mu) = -\log(s) - \left(1 + \frac{1}{c}\right)\log(1 + c z)
+    """,
+        "cdf": r"""
+    The cumulative distribution function is given by (with :math:`z = (x - \mu) / s`):
+
+    .. math::
+        F(x; c, s, \mu) = 1 - (1 + c z)^{-1/c}
+    """,
+        "ppf": r"""
+    The quantile function (inverse CDF) is given by:
+
+    .. math::
+        F^{-1}(p; c, s, \mu) = \mu + \frac{s}{c}\left((1 - p)^{-c} - 1\right),
+        \quad p \in [0, 1)
+    """,
+        "mean": r"""
+    The expected value is given by (for :math:`c < 1`):
+
+    .. math::
+        \mathbb{E}[X] = \mu + \frac{s}{1 - c}
+    """,
+        "var": r"""
+    The variance is given by (for :math:`c < 1/2`):
+
+    .. math::
+        \mathrm{Var}(X) = \frac{s^2}{(1 - c)^2 (1 - 2c)}
+    """,
+    }
+
     def __init__(self, c=0.5, scale=1.0, mu=0.0, index=None, columns=None):
         self.c = c
         self.scale = scale
