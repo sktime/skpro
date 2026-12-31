@@ -47,6 +47,53 @@ class Fisk(_ScipyAdapter):
         "broadcast_init": "on",
     }
 
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x; \alpha, \beta) = \frac{(\beta / \alpha) (x / \alpha)^{\beta - 1}}
+        {\left(1 + (x / \alpha)^{\beta}\right)^2}, \quad x \ge 0
+    """,
+        "log_pdf": r"""
+    The log probability density function is given by:
+
+    .. math::
+        \log f(x; \alpha, \beta) = \log(\beta) - \log(\alpha)
+        + (\beta - 1)\log\left(\frac{x}{\alpha}\right)
+        - 2\log\left(1 + \left(\frac{x}{\alpha}\right)^{\beta}\right),
+        \quad x > 0
+    """,
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x; \alpha, \beta) = \frac{1}{1 + (x / \alpha)^{-\beta}}, \quad x \ge 0
+    """,
+        "ppf": r"""
+    The quantile function (inverse CDF) is given by:
+
+    .. math::
+        F^{-1}(p; \alpha, \beta) = \alpha \left(\frac{p}{1 - p}\right)^{1/\beta},
+        \quad p \in [0, 1)
+    """,
+        "mean": r"""
+    The expected value is given by (for :math:`\beta > 1`):
+
+    .. math::
+        \mathbb{E}[X] = \frac{\alpha \pi / \beta}{\sin(\pi / \beta)}
+    """,
+        "var": r"""
+    The variance is given by (for :math:`\beta > 2`):
+
+    .. math::
+        \mathrm{Var}(X) = \alpha^2 \left(
+            \frac{2\pi / \beta}{\sin(2\pi / \beta)}
+            - \left(\frac{\pi / \beta}{\sin(\pi / \beta)}\right)^2
+        \right)
+    """,
+    }
+
     def __init__(self, alpha=1, beta=1, index=None, columns=None):
         self.alpha = alpha
         self.beta = beta
