@@ -165,7 +165,9 @@ class MOMFitter(BaseDistFitter):
         # standardized differences, so the check does not depend on the data scale
         mean_diff = (matched.mean() - self.mean_) / self.std_
         var_diff = matched.var() / self.std_**2 - 1
-        if np.allclose([mean_diff, var_diff], 0, atol=1e-6):
+        # if the mean is large relative to the scale, its rounding error is not small
+        mean_tol = 1e-6 + 4 * np.spacing(abs(self.mean_)) / self.std_
+        if abs(mean_diff) <= mean_tol and abs(var_diff) <= 1e-6:
             return matched
         return dist
 
