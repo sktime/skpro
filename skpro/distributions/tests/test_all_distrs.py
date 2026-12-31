@@ -291,20 +291,22 @@ class TestAllDistributions(PackageConfig, DistributionFixtureGenerator, QuickTes
         Only rows with finite ``mean`` and ``var`` in all columns are checked.
         The standard error also needs a finite fourth moment, which distributions
         do not expose, so instances without one are skipped by tag.
+        Entries where all samples are equal although ``var`` is nonzero, as for a rare
+        event that was not drawn, are inconclusive and not checked.
         """
         d = object_instance
         n = VAR_SAMPLE_N
         shape = d.shape if d.ndim > 0 else (1, 1)
 
-        mean = np.asarray(d.mean(), dtype=float).reshape(shape)
-        var = np.asarray(d.var(), dtype=float).reshape(shape)
-        checked = np.isfinite(mean).all(axis=1) & np.isfinite(var).all(axis=1)
-        if not np.any(checked):
-            return
-
+        # seed before mean and var, as their fallbacks sample from the global RNG
         rng_state = np.random.get_state()
         try:
             np.random.seed(VAR_SAMPLE_SEED)
+            mean = np.asarray(d.mean(), dtype=float).reshape(shape)
+            var = np.asarray(d.var(), dtype=float).reshape(shape)
+            checked = np.isfinite(mean).all(axis=1) & np.isfinite(var).all(axis=1)
+            if not np.any(checked):
+                return
             # sample(n) is ordered by sample first, then by row, see test_sample
             a = np.asarray(d.sample(n), dtype=float).reshape(n, *shape)
         finally:
@@ -312,7 +314,9 @@ class TestAllDistributions(PackageConfig, DistributionFixtureGenerator, QuickTes
 
         dev_sq = (a - a.mean(axis=0)) ** 2
         sample_var = dev_sq.sum(axis=0) / (n - 1)
-        se_sq = dev_sq.var(axis=0, ddof=1) / n
+        # variance of the sample variance is (m4 - var**2) / n + 2 * var**2 / n**2,
+        # the second term keeps the tolerance positive if the kurtosis is minimal
+        se_sq = dev_sq.var(axis=0, ddof=1) / n + 2 * sample_var**2 / (n * (n - 1))
 
         # the default var is a Monte Carlo estimate from approx_var_spl samples
         # if there is no ppf, otherwise it integrates over the ppf
@@ -325,7 +329,11 @@ class TestAllDistributions(PackageConfig, DistributionFixtureGenerator, QuickTes
 
         deviation = np.abs(sample_var - var)
         tol = VAR_SAMPLE_K * np.sqrt(se_sq) + 1e-8
-        failed = (deviation > tol) & checked[:, np.newaxis]
+        # equal samples carry no information on a nonzero var
+        inconclusive = (a.max(axis=0) == a.min(axis=0)) & (var != 0)
+        # written as not-within-tolerance, so that nan and an infinite tol fail
+        within = (deviation <= tol) & np.isfinite(tol)
+        failed = ~within & ~inconclusive & checked[:, np.newaxis]
         assert not np.any(failed), (
             f"var of {type(d).__name__} disagrees with the variance of {n} samples "
             f"at entries {np.argwhere(failed).tolist()}: var {var[failed]}, "
