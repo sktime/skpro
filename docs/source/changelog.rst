@@ -16,6 +16,43 @@ For planned changes and upcoming releases, see roadmap in the
 `issue tracker <https://github.com/sktime/skpro/issues>`_.
 
 
+[2.16.2] - 2026-12-20
+=====================
+
+Feature and maintenance update. ``scikit-learn 1.10`` compatibility.
+
+Enhancements
+~~~~~~~~~~~~
+
+* [ENH] Arcsine distribution using SciPy adapter (:pr:`1414`) :user:`stackSentinel-32`
+* [ENH] Generalized Extreme Value (GEV) distribution (:pr:`1401`) :user:`PraptiPatra`
+* [ENH] Implement closed-form energy computations for Geometric distribution (:pr:`1415`) :user:`stackSentinel-32`
+* [ENH] ``Maxwell`` distribution (:pr:`1396`) :user:`khushiYadav-01`
+
+Fixes
+~~~~~
+
+* [BUG] Avoid mutating state during prediction in 4 regressors (:pr:`1403`) :user:`tejas004s`
+* [BUG] fix ``MultipleQuantileRegressor`` default ignoring ``alpha``, use quantile loss (:pr:`1409`) :user:`sohammishra864-wq`
+* [BUG] fix BaseDistribution.tail for negative n (:pr:`1413`) :user:`ShreyanshuGhosh`
+
+Maintenance
+~~~~~~~~~~~
+
+* [MNT] raise ``scikit-learn`` bound to ``scikit-learn<1.11.0`` (:pr:`1391`) :user:`fkiraly`
+
+Contributors
+~~~~~~~~~~~~
+
+:user:`fkiraly`,
+:user:`khushiYadav-01`,
+:user:`PraptiPatra`,
+:user:`ShreyanshuGhosh`,
+:user:`sohammishra864-wq`,
+:user:`stackSentinel-32`,
+:user:`tejas004s`
+
+
 [2.16.1] - 2026-12-06
 =====================
 
