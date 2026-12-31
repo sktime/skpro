@@ -49,6 +49,49 @@ class InverseGamma(_ScipyAdapter):
         "broadcast_init": "on",
     }
 
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x; \alpha, \beta) = \frac{\beta^{\alpha}}{\Gamma(\alpha)}
+        x^{-\alpha - 1} \exp\left(-\frac{\beta}{x}\right), \quad x > 0
+    """,
+        "log_pdf": r"""
+    The log probability density function is given by:
+
+    .. math::
+        \log f(x; \alpha, \beta) = \alpha \log(\beta) - \log \Gamma(\alpha)
+        - (\alpha + 1)\log(x) - \frac{\beta}{x}, \quad x > 0
+    """,
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x; \alpha, \beta) = \frac{\Gamma(\alpha, \beta / x)}{\Gamma(\alpha)},
+        \quad x > 0
+    """,
+        "ppf": r"""
+    The quantile function (inverse CDF) satisfies:
+
+    .. math::
+        \frac{\Gamma(\alpha, \beta / F^{-1}(p))}{\Gamma(\alpha)} = p,
+        \quad p \in (0, 1)
+    """,
+        "mean": r"""
+    The expected value is given by (for :math:`\alpha > 1`):
+
+    .. math::
+        \mathbb{E}[X] = \frac{\beta}{\alpha - 1}
+    """,
+        "var": r"""
+    The variance is given by (for :math:`\alpha > 2`):
+
+    .. math::
+        \mathrm{Var}(X) = \frac{\beta^2}{(\alpha - 1)^2 (\alpha - 2)}
+    """,
+    }
+
     def __init__(self, alpha, beta, index=None, columns=None):
         self.alpha = alpha
         self.beta = beta
