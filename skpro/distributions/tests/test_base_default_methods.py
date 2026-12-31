@@ -12,9 +12,12 @@ which in turn triggers the fallback defaults.
 
 __author__ = ["fkiraly"]
 
+from unittest.mock import patch
+
 import numpy as np
 import pandas as pd
 import pytest
+from scipy.optimize import bisect
 from scipy.special import erfinv
 
 from skpro.distributions.base import BaseDistribution
@@ -222,9 +225,132 @@ def test_ppf_fallback_out_of_range_probabilities():
         ppf = array.ppf(np.full(array.shape, probability))
         assert np.isnan(ppf.to_numpy()).all()
 
-    mixed_ppf = array.ppf(np.array([[-0.1, 0.5]]))
-    assert np.isnan(mixed_ppf.iloc[0, 0])
-    assert np.isfinite(mixed_ppf.iloc[0, 1])
+    for probability in (-0.1, np.nan):
+        mixed_ppf = array.ppf(np.array([[probability, 0.5]]))
+        assert np.isnan(mixed_ppf.iloc[0, 0])
+        assert np.isfinite(mixed_ppf.iloc[0, 1])
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+@pytest.mark.parametrize("p", [0.05, 0.5, 0.95, 1.0])
+def test_ppf_fallback_same_as_scipy_bisect(p):
+    """The generic ppf fallback returns exactly the same as scipy bisect."""
+    from skpro.distributions.delta import Delta
+    from skpro.distributions.mixture import Mixture
+    from skpro.distributions.normal import Normal
+    from skpro.distributions.poisson import Poisson
+    from skpro.distributions.uniform import Uniform
+
+    components = [
+        [Normal(mu=-20, sigma=1), Normal(mu=20, sigma=1)],  # cdf is almost flat at 0
+        [Uniform(lower=0, upper=1), Uniform(lower=2, upper=3)],
+        [Delta(c=1), Delta(c=2)],
+        [Poisson(mu=2), Poisson(mu=9)],
+    ]
+    for dists in components:
+        mixture = Mixture(dists)
+        expected = bisect(lambda x: mixture.cdf(x) - p, -1e6, 1e6)  # noqa: B023
+        assert mixture.ppf(p) == expected
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+@pytest.mark.parametrize(
+    "index, columns",
+    [
+        (pd.RangeIndex(3), pd.Index(["b", "a"])),
+        (pd.Index([0, 0, 1]), pd.Index(["b", "a"])),
+        (
+            pd.MultiIndex.from_product([["a"], [0, 1, 2]]),
+            pd.MultiIndex.from_product([["b", "a"], [0]]),
+        ),
+    ],
+    ids=["unsorted-columns", "duplicate-index", "multiindex"],
+)
+def test_ppf_fallback_array(index, columns):
+    """The generic ppf fallback is correct in each entry, for any index."""
+    from skpro.distributions.mixture import Mixture
+    from skpro.distributions.normal import Normal
+
+    # 1e9 is outside the initial search range
+    mu = [[0.0, 100.0], [1.0, -1e9], [1e9, 2.0]]
+    normal = Normal(mu=mu, sigma=2, index=index, columns=columns)
+    # this is the same distribution as normal, but it has no exact ppf
+    mixture = Mixture([normal, normal])
+
+    p = np.array([[0.1, 0.5], [0.9, 0.001], [0.3, 0.999]])
+    pd.testing.assert_frame_equal(mixture.ppf(p), normal.ppf(p), rtol=1e-11)
+
+    assert mixture.iloc[:, []].ppf(0.5).shape == (3, 0)
+    assert mixture.iloc[[], :].ppf(0.5).shape == (0, 2)
+
+    # max number of iterations also applies if there are multiple columns
+    mixture.set_tags(bisect_iter=1)
+    with pytest.raises(RuntimeError, match="converge"):
+        mixture.ppf(p)
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+def test_ppf_fallback_evaluates_rows_together():
+    """The generic ppf fallback does not need more cdf calls for more rows."""
+    from skpro.distributions.normal import Normal
+
+    # calls the fallback directly, as Normal has an exact ppf
+    normal = Normal(mu=np.arange(50).reshape(-1, 1), sigma=1)
+    with patch.object(Normal, "_cdf", autospec=True, side_effect=Normal._cdf) as cdf:
+        ppf = BaseDistribution._ppf(normal, np.full((50, 1), 0.9))
+    np.testing.assert_allclose(ppf, normal.ppf(0.9))
+    assert cdf.call_count < 100
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+def test_ppf_fallback_cdf_not_reaching_p():
+    """The generic ppf fallback terminates if cdf does not reach p."""
+    from skpro.distributions.delta import Delta
+    from skpro.distributions.mixture import Mixture
+
+    class _LimitedCdf(BaseDistribution):
+        """Distribution with cdf between 0.01 and 0.99."""
+
+        def _cdf(self, x):
+            assert np.isfinite(x)  # fails instead of an infinite loop
+            return 0.5 + 0.49 * np.tanh(x)
+
+    ppf = [_LimitedCdf().ppf(p) for p in [0.0, 0.5, 1.0]]
+    np.testing.assert_array_equal(ppf, [-np.inf, 0, np.inf])
+
+    # very large values are still found
+    for c in [5e307, -5e307]:
+        np.testing.assert_allclose(Mixture([Delta(c=c), Delta(c=c)]).ppf(0.5), c)
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+@pytest.mark.parametrize("nan_from, nan_to", [(-1e7, -10), (-1, 1), (10, 1e7)])
+def test_ppf_fallback_nan_cdf(nan_from, nan_to):
+    """The generic ppf fallback raises an error if cdf is nan where it is needed."""
+
+    class _NanCdf(BaseDistribution):
+        """Distribution with nan cdf in part of the range."""
+
+        def _cdf(self, x):
+            return np.nan if nan_from < x < nan_to else 0.5 + 0.5 * np.tanh(x)
+
+    with pytest.raises(ValueError, match="nan"):
+        _NanCdf().ppf(0.5)
 
 
 @pytest.mark.skipif(

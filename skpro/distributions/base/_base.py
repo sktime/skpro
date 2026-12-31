@@ -1233,61 +1233,48 @@ class BaseDistribution(BaseObject):
             ppf values at the given points
         """
         if self._has_implementation_of("cdf") or self._has_implementation_of("_cdf"):
-            from scipy.optimize import bisect
-
             max_iter = self.get_tag("bisect_iter")
             approx_method = (
-                "by using the bisection method (scipy.optimize.bisect) on "
-                f"the cdf, at {max_iter} maximum iterations"
+                "by using the bisection method on the cdf, "
+                f"at {max_iter} maximum iterations"
             )
             warn(self._method_error_msg("ppf", fill_in=approx_method))
 
-            def bisect_unb(opt_fun, **kwargs):
-                """Unbound version of bisect."""
-                left_bd = -1e6
-                right_bd = 1e6
-                while opt_fun(left_bd) > 0:
-                    left_bd *= 10
-                while opt_fun(right_bd) < 0:
-                    right_bd *= 10
-                return bisect(opt_fun, left_bd, right_bd, maxiter=max_iter, **kwargs)
-
-            shape = self.shape
             valid_p = np.isfinite(p) & (p >= 0) & (p <= 1)
+            if not np.any(valid_p):  # includes the case of no rows or no columns
+                return np.full(np.shape(p), np.nan)
 
-            # TODO: remove duplications in the code below
-            # requires cdf to accept numpy, or allow subsetting to produce scalar
-            if len(shape) == 0:
-                if not valid_p:
-                    return np.nan
+            # cdf is evaluated by column, as it may change their order or names
+            if self.ndim > 0 and self.shape[1] > 1:
+                cols = [self.iloc[:, [j]] for j in range(self.shape[1])]
+            else:
+                cols = [self]
 
-                def opt_fun(x):
-                    """Optimization function, to find x s.t. cdf(x) = p_ix."""
-                    return self.cdf(x) - p  # noqa: B023
+            def opt_fun(x):
+                """Optimization function, to find x s.t. cdf(x) = p."""
+                if self.ndim == 0:
+                    return np.asarray(self.cdf(x[()])) - p
+                cdfs = [d.cdf(x[:, [j]]) for j, d in enumerate(cols)]
+                return np.concatenate(cdfs, axis=1) - p
 
-                result = bisect_unb(opt_fun)
-                return result
+            left = np.full(np.shape(p), -1e6)
+            right = np.full(np.shape(p), 1e6)
+            no_left = no_right = False
 
-            n_row, n_col = self.shape
-            result = np.array([[0.0] * n_col] * n_row, dtype=float)
+            # extend bounds until cdf(left) <= p <= cdf(right), where possible
+            # up to 1e308, as cdf may not reach 0 or 1 due to rounding
+            for _ in range(303):
+                left = np.where(no_left, left * 10, left)
+                right = np.where(no_right, right * 10, right)
+                no_left = valid_p & (opt_fun(left) > 0)
+                no_right = valid_p & (opt_fun(right) < 0)
+                if not np.any(no_left | no_right):
+                    break
 
-            for i in range(n_row):
-                for j in range(n_col):
-                    ix = self.index[i]
-                    col = self.columns[j]
-                    d_ix = self.loc[[ix], [col]]
-                    p_ix = p[i, j]
-                    if not valid_p[i, j]:
-                        result[i, j] = np.nan
-                        continue
-
-                    def opt_fun(x):
-                        """Optimization function, to find x s.t. cdf(x) = p_ix."""
-                        x = pd.DataFrame(x, index=[ix], columns=[col])  # noqa: B023
-                        return d_ix.cdf(x).values[0][0] - p_ix  # noqa: B023
-
-                    result[i, j] = bisect_unb(opt_fun)
-            return result
+            has_root = valid_p & ~no_left & ~no_right
+            result = _bisect_vectorized(opt_fun, left, right, has_root, max_iter)
+            result = np.where(no_left, -np.inf, result)
+            return np.where(no_right, np.inf, result)
 
         raise NotImplementedError(self._method_error_msg("ppf", "error"))
 
@@ -2244,6 +2231,57 @@ def _get_first_argname(fun):
     from inspect import signature
 
     return list(signature(fun).parameters.keys())[0]
+
+
+def _bisect_vectorized(fun, a, b, where, max_iter):
+    """Vectorized version of scipy.optimize.bisect, one root per array entry.
+
+    Does the same steps as scipy.optimize.bisect with default tolerances,
+    but evaluates ``fun`` for all entries at the same time.
+
+    Parameters
+    ----------
+    fun : callable, maps np.ndarray to np.ndarray of same shape, entry by entry
+    a, b : np.ndarray
+        lower and upper bounds, with ``fun(a) <= 0 <= fun(b)`` in all entries
+    where : np.ndarray of bool
+        entries for which to find a root, the others are set to nan
+    max_iter : int
+        maximum number of iterations
+
+    Returns
+    -------
+    np.ndarray of same shape as ``a``
+
+    Raises
+    ------
+    ValueError if ``fun`` is nan at a point where it is needed
+    RuntimeError if the root is not found within ``max_iter`` iterations
+    """
+
+    def fun_not_nan(x, needed):
+        """Evaluate fun, raise error if it is nan in an entry that is needed."""
+        fx = fun(x)
+        if np.any(needed & np.isnan(fx)):
+            raise ValueError("The function value is nan, bisection cannot continue.")
+        return fx
+
+    fa, fb = fun_not_nan(a, where), fun_not_nan(b, where)
+    result = np.where(fa == 0, a, b)
+    active = where & (fa != 0) & (fb != 0)
+    dx = b - a
+    for _ in range(max_iter):
+        if not np.any(active):
+            break
+        dx = dx / 2
+        result = np.where(active, a + dx, result)
+        fx = fun_not_nan(result, active)
+        a = np.where(fx < 0, result, a)
+        tol = 2e-12 + 4 * np.finfo(float).eps * np.abs(result)
+        active = active & (fx != 0) & (dx >= tol)
+    if np.any(active):
+        raise RuntimeError(f"Failed to converge after {max_iter} iterations.")
+    return np.where(where, result, np.nan)
 
 
 def _coerce_to_pd_index_or_none(x):
