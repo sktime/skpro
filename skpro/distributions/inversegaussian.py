@@ -52,6 +52,48 @@ class InverseGaussian(_ScipyAdapter):
         "broadcast_init": "on",
     }
 
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by (with :math:`s = \sigma`):
+
+    .. math::
+        f(x; \mu, s) = \sqrt{\frac{s}{2\pi x^3}}
+        \exp\left(-\frac{(x - \mu s)^2}{2 \mu^2 s x}\right), \quad x > 0
+    """,
+        "log_pdf": r"""
+    The log probability density function is given by (with :math:`s = \sigma`):
+
+    .. math::
+        \log f(x; \mu, s) = \frac{1}{2}\log\left(\frac{s}{2\pi}\right)
+        - \frac{3}{2}\log(x) - \frac{(x - \mu s)^2}{2 \mu^2 s x}, \quad x > 0
+    """,
+        "cdf": r"""
+    The cumulative distribution function is given by (with :math:`s = \sigma`):
+
+    .. math::
+        F(x; \mu, s) = \Phi\left(\sqrt{\frac{s}{x}}\left(\frac{x}{\mu s} - 1\right)\right)
+        + \exp\left(\frac{2}{\mu}\right)
+        \Phi\left(-\sqrt{\frac{s}{x}}\left(\frac{x}{\mu s} + 1\right)\right),
+        \quad x > 0
+    """,
+        "ppf": r"""
+    The quantile function (inverse CDF) satisfies :math:`F(F^{-1}(p); \mu, s) = p`
+    for :math:`p \in (0, 1)`.
+    """,
+        "mean": r"""
+    The expected value is given by:
+
+    .. math::
+        \mathbb{E}[X] = \mu s
+    """,
+        "var": r"""
+    The variance is given by:
+
+    .. math::
+        \mathrm{Var}(X) = \mu^3 s^2
+    """,
+    }
+
     def __init__(self, mu, scale, index=None, columns=None):
         self.mu = mu
         self.scale = scale
