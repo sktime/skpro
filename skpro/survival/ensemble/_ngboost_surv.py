@@ -18,8 +18,6 @@ class NGBoostSurvival(BaseSurvReg, NGBoostAdapter):
     could take an infinite number of
     (ordered) values, but right-censoring is present in the observed data.
 
-    Requires NGBoost 0.5.2 or newer and Python below 3.15.
-
     Parameters
     ----------
     dist : string , default = "LogNormal"
@@ -133,10 +131,6 @@ class NGBoostSurvival(BaseSurvReg, NGBoostAdapter):
         -------
         self : reference to self
         """
-        from skbase.utils.dependencies import _check_estimator_deps
-
-        _check_estimator_deps(self)
-
         import pandas as pd
         from ngboost import NGBSurvival
         from ngboost.scores import LogScore
