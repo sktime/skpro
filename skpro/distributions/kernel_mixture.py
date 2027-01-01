@@ -18,6 +18,17 @@ _KERNEL_VARIANCE = {
 }
 
 
+def _normal_abs_mean(delta, sigma):
+    """Return E|Z| for Z normal with mean delta and standard deviation sigma."""
+    if sigma == 0:  # A subnormal bandwidth can round to zero after scaling.
+        return np.abs(delta)
+    # In the tails the exponential term vanishes even if z**2 overflows.
+    with np.errstate(over="ignore", under="ignore"):
+        z = delta / sigma
+        density = np.sqrt(2 / np.pi) * np.exp(-0.5 * z**2)
+        return delta * erf(z / np.sqrt(2)) + sigma * density
+
+
 class KernelMixture(BaseDistribution):
     r"""Kernel mixture distribution, a.k.a. kernel density estimate.
 
@@ -133,6 +144,11 @@ class KernelMixture(BaseDistribution):
     -----
     Evaluation cost is ``O(len(support) * len(x))`` for ``pdf`` and ``cdf``.
     Very large support arrays (e.g. >10 000 points) may be slow.
+
+    For the built-in Gaussian kernel, ``energy(x)`` is exact and linear in the
+    number of support points per observation. Self-energy (``energy()``) is
+    also exact and takes quadratic time per distinct weight vector.
+    Other kernels use the sampling approximation.
 
     When ``weights`` is 1D (or None), the same weights are shared across all
     distribution instances.  When ``weights`` is 2D, each row of ``index``
@@ -264,6 +280,14 @@ class KernelMixture(BaseDistribution):
                 raise ValueError("weights must be 1D or 2D array-like.")
 
         super().__init__(index=index, columns=columns)
+
+        if self.kernel == "gaussian":
+            exact = self.get_tag("capabilities:exact") + ["energy"]
+            approx = self.get_tag("capabilities:approx").copy()
+            approx.remove("energy")
+            self.set_tags(
+                **{"capabilities:approx": approx, "capabilities:exact": exact}
+            )
 
     def _init_shape_bc(self, index=None, columns=None):
         if self._weights_2d and index is None:
@@ -422,6 +446,88 @@ class KernelMixture(BaseDistribution):
         if self.ndim > 0:
             return np.full(self.shape, var_val)
         return var_val
+
+    def _support_blocks(self):
+        """Yield slices to bound the size of intermediate energy arrays."""
+        block_size = 128
+        for start in range(0, len(self._support), block_size):
+            yield slice(start, start + block_size)
+
+    def _energy_terms(self, left, right, factor):
+        """Return distances grouped by the scale to restore after weighting."""
+        h = self._h
+        terms = {}
+        with np.errstate(over="ignore", under="ignore"):
+            # A very wide kernel needs room for both the difference and spread.
+            if h > np.finfo(float).max / 4:
+                return {4.0: _normal_abs_mean(left / 4 - right / 4, factor * (h / 4))}
+
+            delta = left - right
+            tiny = np.finfo(float).tiny
+            if h < tiny:
+                # Scale up before weighting. For |delta| < 1, delta / tiny
+                # stays finite. Farther out the spread has no effect at this precision.
+                near = np.abs(delta) < 1.0
+                scaled = np.where(near, delta, 0.0) / tiny
+                values = _normal_abs_mean(scaled, factor * (h / tiny))
+                terms[tiny] = np.where(near, values, 0.0)
+                distances = np.where(near, 0.0, np.abs(delta))
+            else:
+                distances = _normal_abs_mean(delta, factor * h)
+
+            # Only rescale overflowing pairs. Two large centers can be identical.
+            overflow = np.isinf(distances)
+            if np.any(overflow):
+                scaled = _normal_abs_mean(left / 4 - right / 4, factor * (h / 4))
+                terms[4.0] = np.where(overflow, scaled, 0.0)
+                distances = np.where(overflow, 0.0, distances)
+            terms[1.0] = distances
+        return terms
+
+    def _gaussian_energy(self, x=None):
+        """Average absolute normal differences in blocks of support points."""
+        weights = self._weights
+        if x is not None and self._weights_2d:
+            weights = weights[:, None, :]
+
+        totals = {}
+        with np.errstate(under="ignore"):
+            for block in self._support_blocks():
+                centers = self._support[block]
+                if x is None:
+                    # Two independent components have difference variance 2 h^2.
+                    terms = self._energy_terms(
+                        centers[:, None], self._support, np.sqrt(2)
+                    )
+                else:
+                    terms = self._energy_terms(x[..., None], centers, 1.0)
+                for scale, values in terms.items():
+                    if x is None:
+                        values = weights @ values.T
+                    partial = np.sum(weights[..., block] * values, axis=-1)
+                    totals[scale] = totals.get(scale, 0.0) + partial
+            return sum(scale * total for scale, total in totals.items())
+
+    def _energy_self(self):
+        """Return E|X-Y| for two independent draws from the mixture."""
+        if self.kernel != "gaussian":
+            return super()._energy_self()
+
+        energy = self._gaussian_energy()
+        if self.ndim == 0:
+            return float(energy)
+        # All columns of a row share its mixture weights.
+        return np.broadcast_to(energy * self.shape[1], (self.shape[0],))
+
+    def _energy_x(self, x):
+        """Return E|X-x| by averaging the component energies."""
+        if self.kernel != "gaussian":
+            return super()._energy_x(x)
+
+        energy = self._gaussian_energy(x)
+        if self.ndim == 0:
+            return float(energy)
+        return energy.sum(axis=1)
 
     def _pdf(self, x):
         """Probability density function."""

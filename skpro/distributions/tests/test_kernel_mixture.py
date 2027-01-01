@@ -71,6 +71,113 @@ class TestKernelMixture:
         expected_var = h**2 * 1.0 + np.var(support)
         assert abs(simple_km.var() - expected_var) < 1e-10
 
+    @pytest.mark.parametrize("n", [1, 257])
+    def test_gaussian_energy_same_center(self, n):
+        """Identical kernels give a single normal, even across multiple blocks."""
+        km = KernelMixture(support=[3.0] * n, h=0.5, random_state=42)
+        np.testing.assert_allclose(km.energy(), 1 / np.sqrt(np.pi))
+        np.testing.assert_allclose(km.energy(3.0), 1 / np.sqrt(2 * np.pi))
+        assert "energy" in km.get_tag("capabilities:exact")
+        assert "energy" not in km.get_tag("capabilities:approx")
+
+    @pytest.mark.parametrize("weights", [[1, 3, 0], [[1, 3, 0], [0, 2, 1]]])
+    def test_gaussian_energy_weighted(self, weights):
+        """Check row-wise energies against a mixture of explicit normals."""
+        from skpro.distributions.normal_mixture import NormalMixture
+
+        support = [-1.0, 0.0, 2.0]
+        x = pd.DataFrame([[0.1, 0.5], [3.0, -1.0]], index=["b", "a"])
+        km = KernelMixture(
+            support,
+            h=0.7,
+            weights=weights,
+            index=x.index,
+            columns=x.columns,
+            random_state=42,
+        )
+        ref = NormalMixture(
+            pi=np.broadcast_to(weights, (2, 3)),
+            mu=np.broadcast_to(np.array(support)[:, None], (2, 3, 2)),
+            sigma=np.full((2, 3, 2), 0.7),
+            index=x.index,
+            columns=x.columns,
+        )
+        pd.testing.assert_frame_equal(km.energy(), ref.energy())
+        pd.testing.assert_frame_equal(km.energy(x), ref.energy(x))
+
+    def test_gaussian_energy_across_blocks(self):
+        """Check distinct centers and weights across two full blocks and a tail."""
+        from skpro.distributions.normal_mixture import NormalMixture
+
+        centers = np.linspace(-2, 5, 257)
+        weights = np.arange(1, 258)
+        km = KernelMixture(centers, h=0.5, weights=weights)
+        ref = NormalMixture(pi=weights, mu=centers, sigma=np.full_like(centers, 0.5))
+        np.testing.assert_allclose(km.energy(), ref.energy())
+        np.testing.assert_allclose(km.energy(1.0), ref.energy(1.0))
+
+    def test_gaussian_energy_in_the_tails(self):
+        """A negligible density term may underflow while the distance is finite."""
+        h = 1e-200
+        with np.errstate(under="raise"):
+            point = KernelMixture([0.0], h=h).energy(30 * h)
+            pair = KernelMixture([0.0, 40 * h], h=h).energy()
+        np.testing.assert_allclose(point / h, 30.0)
+        np.testing.assert_allclose(pair / h, 20.0 + 1 / np.sqrt(np.pi))
+
+    @pytest.mark.parametrize("n", [1, 513])
+    def test_gaussian_energy_tiny_bandwidth(self, n):
+        """Moving identical kernels far from zero must preserve their spread."""
+        h = 2 * np.finfo(float).smallest_subnormal
+        km = KernelMixture([1e308] * n, h=h)
+        with np.errstate(all="raise"):
+            assert km.energy() == h
+            assert km.energy(1e308) == h
+
+    def test_gaussian_energy_wide_kernel(self):
+        """The intermediate standard deviation can exceed the largest float."""
+        h = 1.4e308
+        km = KernelMixture([0.0], h=h)
+        np.testing.assert_allclose(km.energy() / h, 2 / np.sqrt(np.pi))
+        np.testing.assert_allclose(km.energy(0.0) / h, np.sqrt(2 / np.pi))
+
+    def test_gaussian_energy_extreme_support(self):
+        """Opposite centers can be farther apart than the largest float."""
+        support = [0.0, 1e308, -1e308]
+        km = KernelMixture(support, h=0.5, weights=[1, 0, 0])
+        with np.errstate(over="raise", invalid="raise"):
+            np.testing.assert_allclose(km.energy(), 1 / np.sqrt(np.pi))
+
+        x = pd.DataFrame({"y": [1e308, -1e308, 1e308]})
+        km = KernelMixture(
+            support,
+            h=0.5,
+            weights=[[0, 1, 0], [0, 0, 1], [0, 1, 1]],
+            index=x.index,
+            columns=x.columns,
+        )
+        with np.errstate(over="raise", invalid="raise"):
+            center = 1 / np.sqrt(np.pi)
+            point = 1 / np.sqrt(2 * np.pi)
+            np.testing.assert_allclose(km.energy()["energy"], [center, center, 1e308])
+            np.testing.assert_allclose(km.energy(x)["energy"], [point, point, 1e308])
+
+        # At vanishing bandwidth this is a pair of equally likely point masses.
+        tiny = np.finfo(float).smallest_subnormal
+        km = KernelMixture([-1e308, 1e308], h=tiny)
+        np.testing.assert_allclose(km.energy(), 1e308)
+        np.testing.assert_allclose(km.energy(1e308), 1e308)
+
+    def test_non_gaussian_energy_approximate(self):
+        """Other kernels still use the sampling fallback."""
+        km = KernelMixture([1, 2], kernel="tophat", random_state=42)
+        assert "energy" in km.get_tag("capabilities:approx")
+        assert "energy" not in km.get_tag("capabilities:exact")
+        with pytest.warns(UserWarning, match="approximating the energy"):
+            assert np.isfinite(km.energy())
+        with pytest.warns(UserWarning, match="approximating the energy"):
+            assert np.isfinite(km.energy(1.0))
+
     def test_cdf_monotonicity(self, simple_km):
         """Test CDF is non-decreasing."""
         xs = np.linspace(-3, 7, 200)
