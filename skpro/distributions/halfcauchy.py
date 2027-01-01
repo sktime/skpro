@@ -58,6 +58,37 @@ class HalfCauchy(_ScipyAdapter):
         "broadcast_init": "on",
     }
 
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x; \beta) = \frac{2}{\pi \beta \left(1 + \left(\frac{x}{\beta}\right)^2\right)},
+        \quad x \ge 0
+    """,
+        "log_pdf": r"""
+    The log probability density function is given by:
+
+    .. math::
+        \log f(x; \beta) = \log(2) - \log(\pi \beta)
+        - \log\left(1 + \left(\frac{x}{\beta}\right)^2\right), \quad x \ge 0
+    """,
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x; \beta) = \frac{2}{\pi} \arctan\left(\frac{x}{\beta}\right),
+        \quad x \ge 0
+    """,
+        "ppf": r"""
+    The quantile function (inverse CDF) is given by:
+
+    .. math::
+        F^{-1}(p; \beta) = \beta \tan\left(\frac{\pi p}{2}\right),
+        \quad p \in [0, 1)
+    """,
+    }
+
     def __init__(self, beta, index=None, columns=None):
         self.beta = beta
 
