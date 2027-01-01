@@ -2,7 +2,10 @@
 
 """Skew-Normal probability distribution."""
 
-from scipy.stats import skewnorm
+import numpy as np
+from scipy.integrate import quad
+from scipy.special import owens_t
+from scipy.stats import norm, skewnorm
 
 from skpro.distributions.adapters.scipy._distribution import _ScipyAdapter
 
@@ -49,8 +52,8 @@ class SkewNormal(_ScipyAdapter):
         "authors": ["Spinachboul"],
         "python_dependencies": ["scipy"],
         "distr:measuretype": "continuous",
-        "capabilities:approx": ["energy"],
-        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf"],
+        "capabilities:approx": [],
+        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf", "energy"],
         "broadcast_init": "on",
     }
 
@@ -76,6 +79,66 @@ class SkewNormal(_ScipyAdapter):
             "scale": sigma,
             "a": alpha,
         }
+
+    def _energy_self(self):
+        r"""Energy of self, w.r.t. self.
+
+        Uses the closed form :math:`2\sigma / \sqrt{\pi}` when :math:`\alpha = 0`
+        and deterministic 1D quadrature on the standardized distribution
+        :math:`2\sigma \int_{-\infty}^{\infty} F_0(t)(1 - F_0(t))\,dt` otherwise.
+        """
+        sigma = np.asarray(self._bc_params["sigma"], dtype=float)
+        alpha = np.asarray(self._bc_params["alpha"], dtype=float)
+
+        def self_energy_cell(s, a):
+            if a == 0.0:
+                return 2.0 * s / np.sqrt(np.pi)
+            integral, _ = quad(
+                lambda t: skewnorm.cdf(t, a) * skewnorm.sf(t, a),
+                -np.inf,
+                np.inf,
+                limit=200,
+                epsabs=1e-11,
+                epsrel=1e-10,
+            )
+            return 2.0 * s * integral
+
+        vec_energy = np.vectorize(self_energy_cell, otypes=[float])
+        energy_arr = vec_energy(sigma, alpha)
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
+
+    def _energy_x(self, x):
+        r"""Energy of self, w.r.t. a constant frame x.
+
+        Uses the exact identity with :math:`z = (x - \mu)/\sigma` and
+        :math:`\delta = \alpha / \sqrt{1 + \alpha^2}`:
+
+        .. math::
+            \mathbb{E}[|X - x|] = (x - \mu)(2F(x) - 1)
+            + \sigma \left[
+                4\phi(z)\Phi(\alpha z)
+                + \delta\sqrt{\frac{2}{\pi}}
+                \left(1 - 2\Phi\!\left(z\sqrt{1 + \alpha^2}\right)\right)
+            \right]
+        """
+        mu = np.asarray(self._bc_params["mu"], dtype=float)
+        sigma = np.asarray(self._bc_params["sigma"], dtype=float)
+        alpha = np.asarray(self._bc_params["alpha"], dtype=float)
+        x_arr = np.asarray(x, dtype=float)
+        z = (x_arr - mu) / sigma
+        cdf_val = norm.cdf(z) - 2.0 * owens_t(z, alpha)
+        delta = alpha / np.sqrt(1.0 + alpha**2)
+        energy_arr = (x_arr - mu) * (2.0 * cdf_val - 1.0) + sigma * (
+            4.0 * norm.pdf(z) * norm.cdf(alpha * z)
+            + delta
+            * np.sqrt(2.0 / np.pi)
+            * (1.0 - 2.0 * norm.cdf(z * np.sqrt(1.0 + alpha**2)))
+        )
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):
