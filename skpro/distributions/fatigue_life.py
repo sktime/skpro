@@ -14,7 +14,7 @@ class FatigueLife(_ScipyAdapter):
     density function (PDF) is:
 
     .. math::
-        f(x; c, s) = \frac{1}{2 c s \sqrt{2 \pi}}
+        f(x; c, s) = \frac{1}{2 c \sqrt{2 \pi}}
         \left( \frac{\sqrt{x/s} + \sqrt{s/x}}{x} \right)
         \exp\left( -\frac{(\sqrt{x/s} - \sqrt{s/x})^2}{2 c^2} \right),
         \quad x > 0
