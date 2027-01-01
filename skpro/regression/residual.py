@@ -1,5 +1,4 @@
 """Residual regression - one regressor for mean, one for scale."""
-
 # copyright: skpro developers, BSD-3-Clause License (see LICENSE file)
 
 __author__ = ["fkiraly"]

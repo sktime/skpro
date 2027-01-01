@@ -1,5 +1,4 @@
 """Automated tests based on the skbase test suite template."""
-
 import numbers
 import types
 from copy import deepcopy
