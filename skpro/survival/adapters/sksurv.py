@@ -35,6 +35,7 @@ class _SksurvAdapter:
         # -----------------
         "tests:vm": True,  # requires its own test VM to run
         "tests:libs": ["skpro.survival.adapters.sksurv"],
+        "tests:specific": ["skpro.survival.adapters.tests.test_sksurv"],
     }
 
     # defines the name of the attribute containing the sksurv estimator
