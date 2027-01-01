@@ -34,11 +34,11 @@ class _BaseArrayDistribution(BaseDistribution, BaseObject):
             colidx = pd.Index([colidx])
 
         if rowidx is not None:
-            row_iloc = pd.Index(self.index.get_indexer_for(rowidx))
+            row_iloc = pd.Index(self._get_indexer_like_pandas(self.index, rowidx))
         else:
             row_iloc = None
         if colidx is not None:
-            col_iloc = pd.Index(self.columns.get_indexer_for(colidx))
+            col_iloc = pd.Index(self._get_indexer_like_pandas(self.columns, colidx))
         else:
             col_iloc = None
         return self._iloc(rowidx=row_iloc, colidx=col_iloc)
