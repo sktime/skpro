@@ -79,7 +79,7 @@ class QPD_Empirical(Empirical):
         # estimator tags
         # --------------
         "capabilities:approx": [],
-        "capabilities:exact": ["mean", "var", "energy", "cdf", "ppf"],
+        "capabilities:exact": ["mean", "var", "energy", "pmf", "log_pmf", "cdf", "ppf"],
         "distr:measuretype": "discrete",
     }
 

@@ -73,7 +73,7 @@ class Empirical(BaseDistribution):
         # estimator tags
         # --------------
         "capabilities:approx": [],
-        "capabilities:exact": ["mean", "var", "energy", "cdf", "ppf"],
+        "capabilities:exact": ["mean", "var", "energy", "pmf", "log_pmf", "cdf", "ppf"],
         "distr:measuretype": "discrete",
         "distr:paramtype": "nonparametric",
     }
@@ -471,6 +471,16 @@ class Empirical(BaseDistribution):
         var_df = var_df.loc[self.index]  # ensure consistent sorting
         return var_df
 
+    def _pmf(self, x):
+        """Probability mass function."""
+        pmf_val = self._apply_per_ix(_pmf_np, {}, x=x)
+        return pmf_val
+
+    def _log_pmf(self, x):
+        """Logarithmic probability mass function, -inf outside the support."""
+        with np.errstate(divide="ignore"):
+            return np.log(self._pmf(x))
+
     def _cdf(self, x):
         """Cumulative distribution function."""
         cdf_val = self._apply_per_ix(_cdf_np, {"assume_sorted": True}, x=x)
@@ -726,6 +736,33 @@ def _energy_np(spl, x=None, weights=None, assume_sorted=False):
     return energy
 
 
+def _pmf_np(spl, x, weights=None):
+    """Compute empirical pmf, fast numpy based subroutine.
+
+    Parameters
+    ----------
+    spl : 1D np.ndarray
+        empirical sample, needs not be sorted
+    x : float
+        value at which to evaluate pmf
+    weights : None or 1D np.ndarray, optional, default=None
+        if None, computes unweighted pmf, if 1D np.ndarray, computes weighted pmf
+        if not None, must be of same length as ``spl``, needs not be normalized
+
+    Returns
+    -------
+    pmf_val float
+        pmf-value at x, this is zero if x is not in ``spl``
+    """
+    if weights is None:
+        weights = np.ones(len(spl))
+
+    # sums can overflow in the dtype of the weights, e.g., int64 or float16
+    weights = weights.astype("float64")
+
+    return np.sum(weights[spl == x]) / np.sum(weights)
+
+
 def _cdf_np(spl, x, weights=None, assume_sorted=False):
     """Compute empirical cdf, fast numpy based subroutine.
 
@@ -755,6 +792,10 @@ def _cdf_np(spl, x, weights=None, assume_sorted=False):
         weights = weights[sorter]
 
     w_sum = np.sum(weights)
+    # the sum can overflow in the dtype of the weights, e.g., int64 or float16
+    if weights.dtype.kind in "iu" or w_sum == np.inf:
+        weights = weights.astype("float64")
+        w_sum = np.sum(weights)
     weights = weights / w_sum
 
     weights_select = weights[spl <= x]
