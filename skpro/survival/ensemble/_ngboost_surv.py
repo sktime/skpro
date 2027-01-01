@@ -66,7 +66,10 @@ class NGBoostSurvival(BaseSurvReg, NGBoostAdapter):
     _tags = {
         "authors": ["ShreeshaM07"],
         "maintainers": ["ShreeshaM07"],
-        "python_dependencies": "ngboost",
+        # 0.5.2 fixed batched natural-gradient solves with NumPy 2.
+        "python_dependencies": "ngboost>=0.5.2",
+        # Remove when upstream supports Python 3.15 (ngboost issue #486).
+        "python_version": "<3.15",
         "tests:vm": True,
         "tests:specific": ["skpro.survival.tests.test_ngboost_surv"],
     }
