@@ -316,6 +316,13 @@ class BaseGridSearch(_DelegatedProbaRegressor):
                     "requires training data to be stored at fit time. "
                     "Set update_behaviour='full_refit' before calling fit."
                 )
+
+            # Batches without C contain only uncensored observations.
+            if self._C is None and C is not None:
+                self._C = pd.DataFrame(0, index=self._X.index, columns=C.columns)
+            elif self._C is not None and C is None:
+                C = pd.DataFrame(0, index=X.index, columns=self._C.columns)
+
             self._X = self._update_data(self._X, X)
             self._y = self._update_data(self._y, y)
             self._C = self._update_data(self._C, C)

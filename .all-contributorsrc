@@ -349,7 +349,9 @@
       "profile": "https://github.com/Me-Priyank",
       "contributions": [
         "maintenance",
-        "security"
+        "security",
+        "bug",
+        "code"
       ]
     },
     {
