@@ -226,13 +226,13 @@ class TestAllRegressors(PackageConfig, BaseFixtureGenerator, QuickTester):
         regressor = object_instance
         regressor.fit(X_train, y_train)
 
-        params_before = regressor.__dict__.copy()
+        params_before = copy.deepcopy(regressor.get_params())
 
         regressor.predict_proba(X_test)
         regressor.predict_proba(X_test[:5])
 
         # constructor params must be unchanged after predict_proba calls
-        params_after = regressor.__dict__
+        params_after = regressor.get_params()
 
         for key in params_before:
             before_val = params_before[key]
@@ -285,12 +285,12 @@ class TestAllRegressors(PackageConfig, BaseFixtureGenerator, QuickTester):
         regressor = object_instance
         regressor.fit(X_train, y_train)
 
-        params_before = regressor.__dict__.copy()
+        params_before = copy.deepcopy(regressor.get_params(deep=True))
 
         getattr(regressor, method)(X_test)
         getattr(regressor, method)(X_test[:5])
 
-        params_after = regressor.__dict__
+        params_after = regressor.get_params(deep=True)
 
         is_equal, msg = deep_equals(params_before, params_after, return_msg=True)
         assert is_equal, (
