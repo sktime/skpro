@@ -37,8 +37,8 @@ class Arcsine(_ScipyAdapter):
 
     _tags = {
         "authors": ["stackSentinel-32"],
-        "capabilities:approx": ["energy"],
-        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf"],
+        "capabilities:approx": [],
+        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf", "energy"],
         "distr:measuretype": "continuous",
         "distr:paramtype": "parametric",
         "broadcast_init": "on",
@@ -74,6 +74,42 @@ class Arcsine(_ScipyAdapter):
         upper = np.asarray(self._bc_params["upper"], dtype=float)
 
         return [], {"loc": lower, "scale": upper - lower}
+
+    def _energy_self(self):
+        r"""Energy of self, w.r.t. self.
+
+        For Arcsine(lower, upper) with width ``w = upper - lower``,
+        :math:`\mathbb{E}[|X - Y|] = \frac{4}{\pi^2} w`.
+        """
+        lower = np.asarray(self._bc_params["lower"], dtype=float)
+        upper = np.asarray(self._bc_params["upper"], dtype=float)
+        energy_arr = (4.0 / np.pi**2) * (upper - lower)
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
+
+    def _energy_x(self, x):
+        r"""Energy of self, w.r.t. a constant frame x.
+
+        For standardized :math:`U \sim \mathrm{Arcsine}(0, 1)` and :math:`z = (x - l) / w`:
+        - if :math:`z \le 0`: :math:`1/2 - z`
+        - if :math:`z \ge 1`: :math:`z - 1/2`
+        - if :math:`0 < z < 1`:
+          :math:`\frac{2}{\pi}\sqrt{z(1-z)} + (z - \frac{1}{2})\left(\frac{4}{\pi}\arcsin(\sqrt{z}) - 1\right)`
+        """
+        lower = np.asarray(self._bc_params["lower"], dtype=float)
+        upper = np.asarray(self._bc_params["upper"], dtype=float)
+        width = upper - lower
+        z = (x - lower) / width
+        zc = np.clip(z, 0.0, 1.0)
+        inside = (2.0 / np.pi) * np.sqrt(zc * (1.0 - zc)) + (zc - 0.5) * (
+            (4.0 / np.pi) * np.arcsin(np.sqrt(zc)) - 1.0
+        )
+        std_energy = np.where(z <= 0.0, 0.5 - z, np.where(z >= 1.0, z - 0.5, inside))
+        energy_arr = width * std_energy
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):
