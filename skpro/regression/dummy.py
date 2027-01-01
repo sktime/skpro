@@ -38,6 +38,17 @@ class DummyProbaRegressor(BaseProbaRegressor):
     distribution_ : skpro.distribution
         Normal distribution or Empirical distribution, depending on chosen strategy.
         Scalar version of the distribution that is returned by ``predict_proba``.
+
+    Examples
+    --------
+    >>> import pandas as pd
+    >>> from skpro.regression.dummy import DummyProbaRegressor
+    >>> X = pd.DataFrame({"x": [1, 2, 3]})
+    >>> y = pd.DataFrame({"y": [2, 4, 6]})
+    >>> reg = DummyProbaRegressor()
+    >>> reg.fit(X, y)
+    DummyProbaRegressor()
+    >>> y_pred = reg.predict_proba(X)
     """
 
     _tags = {

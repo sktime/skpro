@@ -24,6 +24,28 @@ class OnlineDontRefit(_DelegatedProbaRegressor):
     ----------
     estimator_ : skpro regressor, descendant of BaseProbaRegressor
         clone of the regressor passed in the constructor, fitted on all data
+
+    Examples
+    --------
+    ``OnlineDontRefit`` can wrap a probabilistic regressor to create a
+    no-op online regressor that can be fitted normally and used for
+    prediction without refitting during updates.
+
+    >>> import pandas as pd
+    >>> from skpro.regression.dummy import DummyProbaRegressor
+    >>> from skpro.regression.online import OnlineDontRefit
+    >>> X = pd.DataFrame({"x": [1, 2, 3]})
+    >>> y = pd.DataFrame({"y": [2, 4, 6]})
+    >>> estimator = DummyProbaRegressor()
+    >>> reg = OnlineDontRefit(estimator)
+    >>> reg.fit(X, y)
+    OnlineDontRefit(estimator=DummyProbaRegressor())
+    >>> y_pred_proba = reg.predict_proba(X)
+    >>> X_new = pd.DataFrame({"x": [4, 5]})
+    >>> y_new = pd.DataFrame({"y": [8, 10]})
+    >>> reg.update(X_new, y_new)
+    OnlineDontRefit(estimator=DummyProbaRegressor())
+    >>> y_pred_proba = reg.predict_proba(X_new)
     """
 
     _tags = {
@@ -38,12 +60,30 @@ class OnlineDontRefit(_DelegatedProbaRegressor):
 
         super().__init__()
 
+    def __dynamic_tags__(self):
+        """Dynamic tag setter logic for setting tag values conditional on parameters.
+
+        This method should be used for setting dynamic tags only.
+        """
+        estimator = self.estimator
         tags_to_clone = [
             "capability:missing",
             "capability:survival",
         ]
         self.clone_tags(estimator, tags_to_clone)
 
+    def __post_init__(self):
+        """Post-init constructor logic, can be used by inheriting classes.
+
+        This method should be used for:
+
+        * parameter validation
+        * initialization logic beyond self.param = param
+        * any soft dependency imports in the constructor
+
+        IMPORTANT: no significant compute or memory use should happen in __post_init__,
+        memory and compute intensive operations should be in _fit, not __post_init__.
+        """
         self.estimator_ = self.estimator.clone()
 
     def _update(self, X, y, C=None):

@@ -24,7 +24,7 @@ def run_test_for_class(cls, return_reason=False):
        If yes, behaviour depends on ONLY_CHANGED_MODULES setting:
        if off (False), always runs the test (return True);
        if on (True), runs test if and only if
-       at least one of conditions 2, 3, 4 below are met.
+       at least one of conditions 2, 3, 4, 5, 6 below are met.
 
     2. Condition 2:
 
@@ -48,13 +48,18 @@ def run_test_for_class(cls, return_reason=False):
       If the object is an skpro ``BaseObject``, and any of the modules
       in the class tag ``tests:libs`` have changed, condition 5 is met.
 
+    6. Condition 6:
+
+      If the object is an skpro ``BaseObject``, and any of the modules
+      in the class tag ``tests:specific`` have changed, condition 6 is met.
+
     cls can also be a list of classes or functions,
     in this case the test is run if and only if both of the following are True:
 
     * all required soft dependencies are present
     * if ``ONLY_CHANGED_MODULES`` is True, additionally,
       if any of the estimators in the list should be tested by
-      at least one of criteria 2-4 above.
+      at least one of criteria 2-6 above.
       If ``ONLY_CHANGED_MODULES`` is False, this condition is always True.
 
     Also checks whether the class or function is on the exclude override list,
@@ -83,6 +88,7 @@ def run_test_for_class(cls, return_reason=False):
         * "True_changed_tests" - run reason, test(s) covering class have changed
         * "True_changed_class" - run reason, module(s) containing class changed
         * "True_changed_libs" - run reason, library dependencies have changed
+        * "True_changed_specific" - run reason, object specific test module(s) changed
 
         If multiple reasons are present, the first one in the above list is returned.
 
@@ -92,7 +98,7 @@ def run_test_for_class(cls, return_reason=False):
         * otherwise, any reasons to run cause the entire list to be run
         * otherwise, the list is not run due to "no change"
     """
-    from skpro.tests._config import ONLY_CHANGED_MODULES
+    from skpro.tests._config import ONLY_CHANGED_MODULES, ONLY_VM_ESTIMATORS
 
     def _return(run, reason):
         if return_reason:
@@ -127,6 +133,7 @@ def run_test_for_class(cls, return_reason=False):
             "True_changed_tests",
             "True_changed_class",
             "True_changed_libs",
+            "True_changed_specific",
         ]
         for pos_reason in POS_REASONS:
             if any(reason == pos_reason for reason in reasons):
@@ -144,7 +151,11 @@ def run_test_for_class(cls, return_reason=False):
 
     # now we know that cls is a class or function,
     # and not on the exclude list
-    run, reason = _run_test_for_class(cls, only_changed_modules=ONLY_CHANGED_MODULES)
+    run, reason = _run_test_for_class(
+        cls,
+        only_changed_modules=ONLY_CHANGED_MODULES,
+        only_vm_required=ONLY_VM_ESTIMATORS,
+    )
     return _return(run, reason)
 
 
@@ -186,6 +197,7 @@ def _run_test_for_class(
         * "True_changed_tests" - run reason, test(s) covering class have changed
         * "True_changed_class" - run reason, module(s) containing class changed
         * "True_changed_libs" - run reason, library dependencies changed
+        * "True_changed_specific" - run reason, object specific test module(s) changed
 
         If multiple reasons are present, the first one in the above list is returned.
     """
@@ -217,7 +229,7 @@ def _run_test_for_class(
 
     def _tests_covering_class_changed(cls):
         """Check if any of the tests covering cls have changed, return bool."""
-        from skpro.tests.test_class_register import get_test_classes_for_obj
+        from skpro.registry._base_classes_tests import get_test_classes_for_obj
 
         test_classes = get_test_classes_for_obj(cls)
         return any(is_class_changed(x) for x in test_classes)
@@ -244,16 +256,32 @@ def _run_test_for_class(
 
         return any(x in PACKAGE_REQ_CHANGED for x in package_deps)
 
-    def _is_impacted_by_lib_dep_change(cls, only_changed_modules):
-        """Check if library dependencies have changed, return bool."""
+    def _is_impacted_by_module_tag_change(cls, only_changed_modules, tag_name):
+        """Check if modules listed in the tag ``tag_name`` have changed.
+
+        Parameters
+        ----------
+        cls : class or function
+            class for which to check the tag
+        only_changed_modules : boolean
+            whether to check only changed modules, passed on to the module switch
+        tag_name : str
+            name of the tag containing the module list, e.g., ``"tests:libs"``
+
+        Returns
+        -------
+        bool : True if any of the modules in the tag have changed, False otherwise
+        """
         if not isclass(cls) or not hasattr(cls, "get_class_tags"):
             return False
 
-        libs = cls.get_class_tag("tests:libs", [])
-        if libs is None or libs == []:
+        modules = cls.get_class_tag(tag_name, [])
+        if modules is None or modules == []:
             return False
 
-        return run_test_module_changed(libs, only_changed_modules=only_changed_modules)
+        return run_test_module_changed(
+            modules, only_changed_modules=only_changed_modules
+        )
 
     # Condition 1:
     # if any of the required soft dependencies are not present, do not run the test
@@ -296,17 +324,26 @@ def _run_test_for_class(
     if cond2:
         return True, "True_changed_class"
 
-    # Condition 6:
+    # Condition 5:
     # any of the specified library dependencies within skpro have changed
-    if _is_impacted_by_lib_dep_change(cls, only_changed_modules=only_changed_modules):
+    if _is_impacted_by_module_tag_change(
+        cls, only_changed_modules=only_changed_modules, tag_name="tests:libs"
+    ):
         return True, "True_changed_libs"
+
+    # Condition 6:
+    # any of the specified estimator specific test modules have changed
+    if _is_impacted_by_module_tag_change(
+        cls, only_changed_modules=only_changed_modules, tag_name="tests:specific"
+    ):
+        return True, "True_changed_specific"
 
     # if none of the conditions are met, do not run the test
     # reason is that there was no change
     return False, "False_no_change"
 
 
-def run_test_module_changed(module):
+def run_test_module_changed(module, only_changed_modules=None):
     """Check if test should run based on module changes
 
     This switch can be used to decorate tests not pertaining to a specific class.
@@ -317,27 +354,38 @@ def run_test_module_changed(module):
     This checks whether the module ``module``, or any of its child modules,
     have changed.
 
-    If ``ONLY_CHANGED_MODULES`` is False, the test is always run,
+    If ``only_changed_modules`` is False, the test is always run,
     i.e., this function always returns True.
 
     Parameters
     ----------
     module : string, or list of strings
         modules to check for changes, e.g., ``skpro.regression``
+    only_changed_modules : boolean or None, default=_config.ONLY_CHANGED_MODULES
+        whether to run tests only for classes impacted by changed modules.
+        If False, will only check active "False" conditions to skip.
+        If True, only run the test when one of the specified modules has changed.
+        if None, uses the global setting from
+        skpro.tests._config.ONLY_CHANGED_MODULES
 
     Returns
     -------
     bool : switch to run or skip the test
         True iff: at least one of the modules or its submodules have changed,
-        or if ``ONLY_CHANGED_MODULES`` is False
+        or if ``only_changed_modules`` is False
     """
-    from skpro.tests._config import ONLY_CHANGED_MODULES
-    from skpro.utils.git_diff import is_module_changed
+    # default value for only_changed_modules
+    if only_changed_modules is None:
+        from skpro.tests._config import ONLY_CHANGED_MODULES
+
+        only_changed_modules = ONLY_CHANGED_MODULES
 
     # if ONLY_CHANGED_MODULES is off: always True
     # tests are always run if soft dependencies are present
-    if not ONLY_CHANGED_MODULES:
+    if not only_changed_modules:
         return True
+
+    from skpro.utils.git_diff import is_module_changed
 
     if not isinstance(module, (list, tuple)):
         module = [module]

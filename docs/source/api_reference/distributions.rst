@@ -35,12 +35,16 @@ Continuous support - full reals
     :toctree: auto_generated/
     :template: class.rst
 
+    Arcsine
     Cauchy
+    GeneralizedExtremeValue
+    Gumbel
     Laplace
     Logistic
     Normal
     SkewNormal
     TDistribution
+    Triangular
     TruncatedNormal
     Uniform
 
@@ -66,16 +70,19 @@ Continuous support - non-negative reals
     Fisk
     Gamma
     GeneralizedPareto
+    Gompertz
     GumbelL
     GumbelR
     Levy
     LogGamma
+    LogNormal
     HalfCauchy
     HalfLogistic
     HalfNormal
     InverseGamma
     InverseGaussian
     LogLaplace
+    Maxwell
     Pareto
     Rayleigh
     TruncatedPareto
@@ -110,6 +117,7 @@ Non-parametric and empirical distributions
     Delta
     Empirical
     Histogram
+    HistogramQPD
     QPD_Empirical
     QPD_Johnson
     QPD_U

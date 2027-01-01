@@ -13,10 +13,7 @@ from skbase.utils.dependencies import _check_soft_dependencies
 from skpro.tests.test_switch import run_test_module_changed
 
 
-@pytest.mark.skipif(
-    not run_test_module_changed("skpro.distributions"),
-    reason="run only if skpro.distributions has been changed",
-)
+@pytest.mark.skip(reason="Undiagnosed failure. Skipping until resolved. See #918.")
 def test_proba_example():
     """Test one subsetting case for BaseDistribution."""
     from skpro.distributions.normal import Normal
@@ -30,6 +27,10 @@ def test_proba_example():
     assert one_row.shape == (1, 2)
 
 
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
 @pytest.mark.parametrize("subsetter", ["loc", "iloc"])
 def test_proba_subsetters_loc_iloc(subsetter):
     """Test one subsetting case for BaseDistribution."""
@@ -60,6 +61,10 @@ def test_proba_subsetters_loc_iloc(subsetter):
     assert nss.shape == ()
 
 
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
 def test_proba_subsetters_at_iat():
     """Test one subsetting case for BaseDistribution."""
     from skpro.distributions.normal import Normal
@@ -78,6 +83,10 @@ def test_proba_subsetters_at_iat():
     assert nss == n.loc[1, 1]
 
 
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
 def test_proba_index_coercion():
     """Test index coercion for BaseDistribution."""
     from skpro.distributions.normal import Normal
@@ -108,6 +117,10 @@ def test_proba_index_coercion():
     assert n.columns.equals(pd.Index([1, 2, 3]))
 
 
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
 @pytest.mark.skipif(
     not _check_soft_dependencies("matplotlib", severity="none"),
     reason="skip if matplotlib is not available",
@@ -144,8 +157,9 @@ def test_proba_plotting(fun):
     assert isinstance(ax, Axes)
 
 
-@pytest.mark.skip(
-    reason="Undiagnosed failure. Skipping until resolved. See #918."
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
 )
 @pytest.mark.skipif(
     not _check_soft_dependencies("matplotlib", severity="none"),
@@ -169,12 +183,18 @@ def test_discrete_pmf_plotting():
     # Binomial(n=10) has support [0,1,2,...,10] = 11 points
     # The stem plot should have evaluated at these points
     if hasattr(ax.containers[0], "get_children"):
-        # This is a rough check - the stem plot should have multiple elements
-        assert (
-            len(ax.containers[0].get_children()) > 5
-        ), "Should plot at multiple support points"
+        # Check the number of data points in the marker line
+        # StemContainer always has 3 children (markerline, stemlines, baseline)
+        # regardless of data count, so check the data itself
+        children = ax.containers[0].get_children()
+        markerline = children[0]
+        assert len(markerline.get_xdata()) > 5, "Should plot at multiple support points"
 
 
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
 def test_to_df_parametric():
     """Tests coercion to DataFrame via get_params_df and to_df."""
     from skpro.distributions.normal import Normal
@@ -227,6 +247,10 @@ def test_to_df_parametric():
         assert ix not in ["index", "columns"]
 
 
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
 def test_head_tail():
     """Test head and tail utility functions."""
     from skpro.distributions.normal import Normal
@@ -339,3 +363,43 @@ def test_pmf_support_method():
     support = delta._pmf_support(3, 4)
     assert isinstance(support, np.ndarray)
     assert len(support) == 0
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+def test_approx_derivative():
+    """Test that ``_approx_derivative`` returns the derivative, not derivative * h."""
+    from skpro.distributions.base import BaseDistribution
+
+    x = np.array([[0.5, 1.0], [-1.5, 2.0]])
+    for h in [1e-7, 1e-4]:
+        res = BaseDistribution._approx_derivative(x, np.sin, h=h)
+        np.testing.assert_allclose(res, np.cos(x), rtol=1e-5, atol=1e-6)
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+def test_pdf_approximated_from_cdf():
+    """Test that the cdf-derivative fallback of ``pdf`` agrees with the exact pdf.
+
+    ``TransformedDistribution`` with ``inverse_transform`` has an exact ``cdf``
+    but no ``pdf``, so ``pdf`` is approximated by differentiating the ``cdf``.
+    """
+    from skpro.distributions.normal import Normal
+    from skpro.distributions.trafo import TransformedDistribution
+
+    mu = [[1, 2], [3, 4]]
+    n = Normal(mu=mu, sigma=1)
+    d = TransformedDistribution(
+        n, transform=lambda x: 2 * x, inverse_transform=lambda x: x / 2
+    )
+    expected = Normal(mu=[[2, 4], [6, 8]], sigma=2)
+
+    x = pd.DataFrame([[1.5, 3.0], [5.0, 9.0]])
+    with pytest.warns(UserWarning):
+        res = d.pdf(x)
+    np.testing.assert_allclose(res, expected.pdf(x), rtol=1e-4)

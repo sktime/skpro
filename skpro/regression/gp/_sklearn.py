@@ -103,6 +103,19 @@ class GaussianProcess(_DelegateWithFittedParamForwarding):
 
     log_marginal_likelihood_value_ : float
         The log-marginal-likelihood of ``self.kernel_.theta``.
+
+    Examples
+    --------
+    ``GaussianProcess`` provides a probabilistic regression interface based on
+    scikit-learn's ``GaussianProcessRegressor``.
+
+    >>> import pandas as pd
+    >>> from skpro.regression.gp import GaussianProcess
+    >>> X = pd.DataFrame({"x": [1, 2, 3]})
+    >>> y = pd.DataFrame({"y": [2, 4, 6]})
+    >>> reg = GaussianProcess()
+    >>> reg = reg.fit(X, y)
+    >>> y_pred_proba = reg.predict_proba(X)
     """
 
     def __init__(
@@ -125,6 +138,29 @@ class GaussianProcess(_DelegateWithFittedParamForwarding):
         self.n_targets = n_targets
         self.random_state = random_state
 
+        super().__init__()
+
+    def __post_init__(self):
+        """Post-init constructor logic, can be used by inheriting classes.
+
+        This method should be used for:
+
+        * parameter validation
+        * initialization logic beyond self.param = param
+        * any soft dependency imports in the constructor
+
+        IMPORTANT: no significant compute or memory use should happen in __post_init__,
+        memory and compute intensive operations should be in _fit, not __post_init__.
+        """
+        kernel = self.kernel
+        alpha = self.alpha
+        optimizer = self.optimizer
+        n_restarts_optimizer = self.n_restarts_optimizer
+        normalize_y = self.normalize_y
+        copy_X_train = self.copy_X_train
+        n_targets = self.n_targets
+        random_state = self.random_state
+
         from sklearn.gaussian_process import GaussianProcessRegressor
 
         skl_estimator = GaussianProcessRegressor(
@@ -140,8 +176,6 @@ class GaussianProcess(_DelegateWithFittedParamForwarding):
 
         skpro_est = SklearnProbaReg(skl_estimator)
         self._estimator = skpro_est.clone()
-
-        super().__init__()
 
     FITTED_PARAMS_TO_FORWARD = [
         "kernel_",

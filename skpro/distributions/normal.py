@@ -3,7 +3,7 @@
 
 import numpy as np
 import pandas as pd
-from scipy.special import erf, erfinv
+from scipy.special import erf, erfc, erfinv
 
 from skpro.distributions.base import BaseDistribution
 
@@ -34,7 +34,7 @@ class Normal(BaseDistribution):
     Examples
     --------
     >>> from skpro.distributions.normal import Normal
-
+    >>>
     >>> n = Normal(mu=[[0, 1], [2, 3], [4, 5]], sigma=1)
     """  # noqa E501
 
@@ -49,6 +49,60 @@ class Normal(BaseDistribution):
         "distr:measuretype": "continuous",
         "distr:paramtype": "parametric",
         "broadcast_init": "on",
+    }
+
+    # documentation hooks for formula injection
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x) = \frac{1}{\sigma \sqrt{2\pi}} \exp\left(-\frac{(x - \mu)^2}
+        {2\sigma^2}\right)
+    """,
+        #
+        "log_pdf": r"""
+    The log-density is given by:
+
+    .. math::
+        \log f(x) = -\frac{(x - \mu)^2}{2\sigma^2} - \log(\sigma \sqrt{2\pi})
+    """,
+        #
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x) = \frac{1}{2} \left[1 + \operatorname{erf}\left(\frac{x - \mu}
+        {\sigma\sqrt{2}}\right)\right]
+    """,
+        #
+        "ppf": r"""
+    The quantile function (inverse cdf) is:
+
+    .. math::
+        F^{-1}(p; \mu, \sigma) = \mu + \sigma \sqrt{2} \operatorname{erf}^{-1}(2p - 1)
+    """,
+        #
+        "mean": r"""
+    The expected value is:
+
+    .. math::
+        \mathbb{E}[X] = \mu
+    """,
+        #
+        "var": r"""
+    The variance is:
+
+    .. math::
+        \text{Var}(X) = \sigma^2
+    """,
+        #
+        "energy": r"""
+    The self-energy is:
+
+    .. math::
+        \mathbb{E}[|X - Y|] = \frac{2\sigma}{\sqrt{\pi}}
+    """,
     }
 
     def __init__(self, mu, sigma, index=None, columns=None):
@@ -200,6 +254,13 @@ class Normal(BaseDistribution):
 
         icdf_arr = mu + sigma * np.sqrt(2) * erfinv(2 * p - 1)
         return icdf_arr
+
+    def _surv(self, x):
+        """Survival function, stable in the upper tail when cdf rounds to 1.0."""
+        mu = self._bc_params["mu"]
+        sigma = self._bc_params["sigma"]
+        z = (x - mu) / (sigma * np.sqrt(2))
+        return 0.5 * erfc(z)
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):

@@ -42,7 +42,7 @@ class Cauchy(_ScipyAdapter):
     Examples
     --------
     >>> from skpro.distributions.cauchy import Cauchy
-
+    >>>
     >>> c = Cauchy(mu=0, scale=1)
     """
 
@@ -50,10 +50,44 @@ class Cauchy(_ScipyAdapter):
         "authors": "patelchaitany",
         "capabilities:approx": ["pdfnorm"],
         "capabilities:exact": ["pdf", "log_pdf", "cdf", "ppf"],
-        "capabilities:undefined": ["mean"],
+        "capabilities:undefined": ["mean", "var"],
         "distr:measuretype": "continuous",
         "distr:paramtype": "parametric",
         "broadcast_init": "on",
+    }
+
+    # documentation hooks for formula injection
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x) = \frac{1}{\pi \gamma \left[1 + \left(\frac{x - x_0}
+        {\gamma}\right)^2\right]}
+    """,
+        #
+        "log_pdf": r"""
+    The log-density is given by:
+
+    .. math::
+        \log f(x) = -\log(\pi \gamma) - \log\left(1 + \left(\frac{x - x_0}
+        {\gamma}\right)^2\right)
+    """,
+        #
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x) = \frac{1}{2} + \frac{1}{\pi} \arctan\left(\frac{x - x_0}
+        {\gamma}\right)
+    """,
+        #
+        "ppf": r"""
+    The quantile function (inverse cdf) is:
+
+    .. math::
+        F^{-1}(p) = x_0 + \gamma \tan\left(\pi \left(p - \frac{1}{2}\right)\right)
+    """,
     }
 
     def __init__(self, mu, scale, index=None, columns=None):

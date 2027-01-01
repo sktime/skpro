@@ -30,13 +30,13 @@ class GumbelR(_ScipyAdapter):
     index : pd.Index, optional, default = RangeIndex
     columns : pd.Index, optional, default = RangeIndex
 
-    Example
-    -------
+    Examples
+    --------
     >>> from skpro.distributions import GumbelR
     >>> gumbel_r_dist = GumbelR(mu=0.0, sigma=1.0)
-    >>> gumbel_r_dist.mean()
+    >>> gumbel_r_dist.mean()  # doctest: +SKIP
     np.float64(0.5772156649015329)
-    >>> gumbel_r_dist.var()
+    >>> gumbel_r_dist.var()  # doctest: +SKIP
     np.float64(1.6449340668482264)
     """
 

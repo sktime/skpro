@@ -30,6 +30,32 @@ class ConditionUncensored(BaseProbaRegressor):
     ----------
     estimator_ : skpro regressor, BaseProbaRegressor descendant
         fitted probabilistic regressor, clone of ``regressor``
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> import pandas as pd
+    >>> from sklearn.datasets import load_diabetes
+    >>> from sklearn.linear_model import LinearRegression
+    >>> from sklearn.model_selection import train_test_split
+    >>> from skpro.regression.residual import ResidualDouble
+    >>> from skpro.survival.compose import ConditionUncensored
+    >>>
+    >>> X, y = load_diabetes(return_X_y=True, as_frame=True)
+    >>> y = pd.DataFrame(y)
+    >>> X_train, X_test, y_train, _ = train_test_split(X, y, random_state=42)
+
+    Censoring indicator, 0 = uncensored, 1 = right censored:
+
+    >>> C_train = pd.DataFrame(
+    ...     (np.arange(len(y_train)) % 4 == 0).astype(int),
+    ...     index=y_train.index,
+    ...     columns=y_train.columns,
+    ... )
+    >>> reg = ConditionUncensored(estimator=ResidualDouble(LinearRegression()))
+    >>> reg.fit(X_train, y_train, C=C_train)
+    ConditionUncensored(...)
+    >>> y_pred_proba = reg.predict_proba(X_test)
     """
 
     _tags = {
@@ -85,6 +111,11 @@ class ConditionUncensored(BaseProbaRegressor):
         else:
             C = C.copy().astype("float")
         X_and_C = pd.concat([X, C], axis=1)
+
+        X_colnames = [f"X__{col}" for col in X.columns]
+        C_colnames = [f"C__{col}" for col in C.columns]
+
+        X_and_C.columns = X_colnames + C_colnames
         return X_and_C
 
     def _predict(self, X):

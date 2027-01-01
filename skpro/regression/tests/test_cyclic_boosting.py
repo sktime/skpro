@@ -35,9 +35,10 @@ def test_cyclic_boosting_simple_use():
 )
 def test_cyclic_boosting_with_manual_parameters():
     """Test use of cyclic boosting regressor with_manual_parameters."""
-    from cyclic_boosting import flags
     from sklearn.datasets import load_diabetes
     from sklearn.model_selection import train_test_split
+
+    from skpro.libs.cyclic_boosting import flags
 
     X, y = load_diabetes(return_X_y=True, as_frame=True)
     y = pd.DataFrame(y)
@@ -78,3 +79,19 @@ def test_cyclic_boosting_with_manual_parameters():
     y_pred = reg_proba.predict_proba(X_test)
 
     assert y_pred.shape == y_test.shape
+
+
+@pytest.mark.skipif(
+    not run_test_for_class(CyclicBoosting),
+    reason="run test only if softdeps are present and incrementally (if requested)",
+)
+def test_cyclic_boosting_missing_feature_validation():
+    """Test that feature validation provides clear error messages."""
+    reg = CyclicBoosting(feature_groups=[("nonexistent1", "nonexistent2")])
+    X = pd.DataFrame({"existing": [1, 2, 3]})
+    y = pd.DataFrame({"target": [1, 2, 3]})
+
+    with pytest.raises(
+        ValueError, match="Features \\['nonexistent1', 'nonexistent2'\\] are not in X"
+    ):
+        reg.fit(X, y)
