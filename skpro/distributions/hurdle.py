@@ -1,4 +1,5 @@
 """Hurdle distribution implementation."""
+
 import numpy as np
 from numpy.typing import ArrayLike
 
@@ -59,6 +60,66 @@ class Hurdle(BaseDistribution):
         "broadcast_init": "on",
     }
 
+    _formula_docs = {
+        "pmf": r"""
+    Let :math:`X` be the base distribution with cdf :math:`F_X` and pmf/pdf
+    :math:`f_X`, and let :math:`p` be the non-zero gate probability ``p``.
+    For the zero-truncated base distribution
+    :math:`X_+ = X \mid X > 0`, the probability mass function is:
+
+    .. math::
+        \mathbb{P}(Y = x) = \begin{cases}
+        1 - p & x = 0 \\
+        p \, \frac{f_X(x)}{1 - F_X(0)} & x > 0 \\
+        0 & x < 0
+        \end{cases}
+    """,
+        "log_pmf": r"""
+    The log probability mass function is:
+
+    .. math::
+        \log \mathbb{P}(Y = x) = \begin{cases}
+        \log(1 - p) & x = 0 \\
+        \log p + \log f_X(x) - \log\left(1 - F_X(0)\right) & x > 0 \\
+        -\infty & x < 0
+        \end{cases}
+    """,
+        "cdf": r"""
+    The cumulative distribution function is:
+
+    .. math::
+        F_Y(x) = \begin{cases}
+        0 & x < 0 \\
+        1 - p & x = 0 \\
+        (1 - p) + p \, F_{X_+}(x) & x > 0
+        \end{cases}
+
+    where :math:`F_{X_+}` is the cdf of the zero-truncated base distribution.
+    """,
+        "ppf": r"""
+    The quantile function (inverse cdf) is:
+
+    .. math::
+        F_Y^{-1}(q) = \begin{cases}
+        0 & q \le 1 - p \\
+        F_{X_+}^{-1}\!\left(\frac{q - (1 - p)}{p}\right) & q > 1 - p
+        \end{cases}
+    """,
+        "mean": r"""
+    The expected value is:
+
+    .. math::
+        \mathbb{E}[Y] = p \, \mathbb{E}[X_+]
+    """,
+        "var": r"""
+    The variance is:
+
+    .. math::
+        \operatorname{Var}(Y) = p \, \operatorname{Var}(X_+)
+        + p(1 - p) \, \mathbb{E}[X_+]^2
+    """,
+    }
+
     def __init__(
         self,
         p: ArrayLike,
@@ -69,9 +130,9 @@ class Hurdle(BaseDistribution):
         if isinstance(p, np.ndarray) and p.ndim == 1:
             raise ValueError("p must be a scalar or a 2D array.")
         elif isinstance(p, np.ndarray) and p.ndim == 2:
-            assert (
-                p.shape[0] == distribution.shape[0]
-            ), "If p is a 2D array, it must match the shape of the distribution."
+            assert p.shape[0] == distribution.shape[0], (
+                "If p is a 2D array, it must match the shape of the distribution."
+            )
 
         self.p = p
         self.distribution = distribution
