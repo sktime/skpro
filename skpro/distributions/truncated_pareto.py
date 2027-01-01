@@ -124,7 +124,7 @@ class TruncatedPareto(BaseDistribution):
         upper = self._bc_params["upper"]
 
         norm = (scale / lower) ** b - (scale / upper) ** b
-        exponent = k - b
+        exponent = np.asarray(k - b, dtype=float)
         # k - b == 0 is a removable singularity; avoid 0/0 in the unused branch
         safe_exponent = np.where(exponent == 0, 1.0, exponent)
         integral = np.where(
