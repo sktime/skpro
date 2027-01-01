@@ -118,10 +118,11 @@ class TruncatedPareto(BaseDistribution):
         :math:`b \neq k`, and :math:`\ln(u/l)` at the removable singularity
         :math:`b = k`.
         """
-        b = self._bc_params["b"]
-        scale = self._bc_params["scale"]
-        lower = self._bc_params["lower"]
-        upper = self._bc_params["upper"]
+        # float, as integers can overflow and do not allow negative powers
+        b, scale, lower, upper = (
+            np.asarray(self._bc_params[p], dtype=float)
+            for p in ("b", "scale", "lower", "upper")
+        )
 
         norm = (scale / lower) ** b - (scale / upper) ** b
         exponent = k - b

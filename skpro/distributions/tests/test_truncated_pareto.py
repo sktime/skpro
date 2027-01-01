@@ -22,6 +22,9 @@ MOMENT_CASES = [
     (1.0, 1.0, 1.0, 10.0),  # b == 1: mean uses the log form
     (2.0, 1.0, 1.0, 50.0),  # b == 2: second moment uses the log form
     (4.0, 1.0, 1.0, 1000.0),
+    (2, 1, 1, 10),  # integer parameters
+    (3, 2, 2, 20),
+    (20, 10, 10, 100),  # scale**b overflows int64
 ]
 
 
