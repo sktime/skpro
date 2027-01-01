@@ -82,6 +82,7 @@ Continuous support - non-negative reals
     InverseGamma
     InverseGaussian
     LogLaplace
+    Lomax
     Maxwell
     Pareto
     Rayleigh
