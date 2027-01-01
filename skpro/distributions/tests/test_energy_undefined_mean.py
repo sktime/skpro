@@ -2,6 +2,7 @@
 # copyright: skpro developers, BSD-3-Clause License (see LICENSE file)
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from skpro.distributions import LogLaplace
@@ -27,7 +28,8 @@ def _rows_without_finite_mean(d):
     undefined = d.get_tag("capabilities:undefined", None, raise_error=False)
     if "mean" in (undefined or []):
         return np.ones(n_rows, dtype=bool)
-    mean = np.asarray(d.mean(), dtype=float).reshape(n_rows, -1)
+    n_cols = 1 if d.ndim == 0 else d.shape[1]
+    mean = np.asarray(d.mean(), dtype=float).reshape(n_rows, n_cols)
     return ~np.isfinite(mean).all(axis=1)
 
 
@@ -66,3 +68,15 @@ def test_energy_finite_rows_unchanged():
     energy_row = np.asarray(d.iloc[[1]].energy(0.5), dtype=float).ravel()
     assert np.isposinf(energy[0])
     np.testing.assert_allclose(energy[1], energy_row[0])
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
+def test_energy_zero_rows():
+    """Energy of a distribution without rows is empty, also for an exact mean."""
+    d = LogLaplace(scale=[[1.0], [2.0]], index=[0, 1], columns=["a"]).iloc[[]]
+    x = pd.DataFrame([[0.5], [0.5]], index=[0, 1], columns=["a"]).iloc[[]]
+    assert len(d.energy()) == 0
+    assert len(d.energy(x)) == 0

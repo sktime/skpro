@@ -1382,7 +1382,8 @@ class BaseDistribution(BaseObject):
         if "mean" in (undefined or []):
             inf_rows = np.ones(n_rows, dtype=bool)
         elif "mean" in (exact or []):
-            mean = np.asarray(self.mean(), dtype=float).reshape(n_rows, -1)
+            n_cols = 1 if self.ndim == 0 else self.shape[1]
+            mean = np.asarray(self.mean(), dtype=float).reshape(n_rows, n_cols)
             inf_rows = ~np.isfinite(mean).all(axis=1)
         else:
             inf_rows = np.zeros(n_rows, dtype=bool)
