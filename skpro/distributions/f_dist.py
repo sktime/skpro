@@ -76,8 +76,8 @@ class FDist(_ScipyAdapter):
     The cumulative distribution function is given by (see ``scipy.stats.f``):
 
     .. math::
-        F(x; d_1, d_2) = I_{\frac{d_1 x}{d_1 x + d_2}}\left(\frac{d_1}{2}, \frac{d_2}{2}\right),
-        \quad x > 0
+        F(x; d_1, d_2) = I_{\frac{d_1 x}{d_1 x + d_2}}
+        \left(\frac{d_1}{2}, \frac{d_2}{2}\right), \quad x > 0
 
     where :math:`d_1` is ``dfn``, :math:`d_2` is ``dfd``, and :math:`I_z(a, b)`
     is the regularized incomplete beta function.
@@ -86,8 +86,8 @@ class FDist(_ScipyAdapter):
     The quantile function (inverse CDF) satisfies (see ``scipy.stats.f``):
 
     .. math::
-        I_{\frac{d_1 F^{-1}(p)}{d_1 F^{-1}(p) + d_2}}\left(\frac{d_1}{2}, \frac{d_2}{2}\right) = p,
-        \quad p \in [0, 1)
+        I_{\frac{d_1 F^{-1}(p)}{d_1 F^{-1}(p) + d_2}}
+        \left(\frac{d_1}{2}, \frac{d_2}{2}\right) = p, \quad p \in [0, 1)
 
     where :math:`d_1` is ``dfn``, :math:`d_2` is ``dfd``, and :math:`I_z(a, b)`
     is the regularized incomplete beta function.
