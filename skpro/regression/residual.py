@@ -57,7 +57,8 @@ class ResidualDouble(BaseProbaRegressor):
     2. Predict residual ``resid`` for ``X`` using ``estimator_resid_.predict(X)``.
        If ``use_y_pred`` is ``True``, ``y_pred`` is used as a feature in predicting.
     3. Predict distribution ``y_pred_proba`` for ``X`` as follows:
-       The location parameter is ``y_pred``. The scale parameter is ``resid``.
+       The location parameter is ``y_pred``. The scale parameter is ``resid``,
+       or its square root if ``residual_trafo`` is ``"squared"``.
        Further parameters can be specified via ``distr_params``.
     4. Return ``y_pred_proba``.
 
@@ -72,7 +73,8 @@ class ResidualDouble(BaseProbaRegressor):
         determines the labels predicted by ``estimator_resid``
 
         * ``"absolute"`` = absolute residuals
-        * ``"squared"`` = squared residuals
+        * ``"squared"`` = squared residuals; the square root of the prediction
+          is used as the scale
         * if transformer, applies ``fit_transform`` to batch of signed residuals
 
     dist : str or BaseDistribution, default = "Normal"
@@ -318,6 +320,7 @@ class ResidualDouble(BaseProbaRegressor):
         distr_loc_scale_name = self.distr_loc_scale_name
         distr_params = self.distr_params
         min_scale = self.min_scale
+        residual_trafo = self.residual_trafo
 
         # coerce X to pandas DataFrame with string column names
         X = prep_skl_df(X, copy_df=True)
@@ -344,6 +347,9 @@ class ResidualDouble(BaseProbaRegressor):
         X_r = prep_skl_df(X_r, copy_df=True)
 
         y_pred_scale = est_r.predict(X_r)
+        # squared residuals are predicted on the variance scale
+        if residual_trafo == "squared":
+            y_pred_scale = np.sqrt(y_pred_scale.clip(min=0))
         y_pred_scale = y_pred_scale.clip(min=min_scale)
         y_pred_scale = y_pred_scale.reshape(-1, n_cols)
 
