@@ -24,6 +24,7 @@ MOMENT_CASES = [
     (4.0, 1.0, 1.0, 1000.0),
     (2, 1, 1, 10),  # integer parameters
     (3, 2, 2, 20),
+    (20, 10, 10, 100),  # scale**b overflows int64
 ]
 
 
