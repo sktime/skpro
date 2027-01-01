@@ -16,6 +16,12 @@ For planned changes and upcoming releases, see roadmap in the
 `issue tracker <https://github.com/sktime/skpro/issues>`_.
 
 
+[2.16.3] - 2027-01-01
+=====================
+
+Feature and maintenance update. ``numpy 2.7`` compatibility.
+
+
 [2.16.2] - 2026-12-20
 =====================
 
