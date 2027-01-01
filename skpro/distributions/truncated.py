@@ -1,4 +1,5 @@
 """Truncated distributions."""
+
 from typing import Tuple, Union
 
 import numpy as np
@@ -69,6 +70,68 @@ class TruncatedDistribution(BaseDistribution):
         "distr:measuretype": "mixed",
         "distr:paramtype": "parametric",
         "broadcast_init": "on",
+    }
+
+    _formula_docs = {
+        "pdf": r"""
+    Let :math:`X` be the base distribution with density :math:`f_X` and
+    total probability mass :math:`Z = \mathbb{P}(X \in I)` on the truncation
+    interval :math:`I` defined by ``lower``, ``upper``, and ``interval_type``.
+    The probability density function is:
+
+    .. math::
+        f(x) = \begin{cases}
+        \frac{f_X(x)}{Z} & x \in I \\
+        0 & x \notin I
+        \end{cases}
+    """,
+        "log_pdf": r"""
+    The log probability density function is:
+
+    .. math::
+        \log f(x) = \begin{cases}
+        \log f_X(x) - \log Z & x \in I \\
+        -\infty & x \notin I
+        \end{cases}
+    """,
+        "pmf": r"""
+    For a discrete base distribution with pmf :math:`p_X` and mass
+    :math:`Z = \mathbb{P}(X \in I)` on the truncation interval :math:`I`,
+    the probability mass function is:
+
+    .. math::
+        \mathbb{P}(Y = x) = \begin{cases}
+        \frac{p_X(x)}{Z} & x \in I \\
+        0 & x \notin I
+        \end{cases}
+    """,
+        "log_pmf": r"""
+    The log probability mass function is:
+
+    .. math::
+        \log \mathbb{P}(Y = x) = \begin{cases}
+        \log p_X(x) - \log Z & x \in I \\
+        -\infty & x \notin I
+        \end{cases}
+    """,
+        "cdf": r"""
+    Let :math:`l_0 = \mathbb{P}(X < I)` be the mass strictly below :math:`I`
+    and :math:`Z = \mathbb{P}(X \in I)`. The cumulative distribution function
+    is:
+
+    .. math::
+        F_Y(x) = \begin{cases}
+        0 & x < I \\
+        \frac{F_X(x) - l_0}{Z} & x \in I \\
+        1 & x > I
+        \end{cases}
+    """,
+        "ppf": r"""
+    The quantile function (inverse cdf) is:
+
+    .. math::
+        F_Y^{-1}(q) = F_X^{-1}(l_0 + q \, Z)
+    """,
     }
 
     def __init__(
