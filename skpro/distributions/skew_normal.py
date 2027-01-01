@@ -54,6 +54,44 @@ class SkewNormal(_ScipyAdapter):
         "broadcast_init": "on",
     }
 
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by (with :math:`z = (x - \mu) / \sigma`):
+
+    .. math::
+        f(x; \mu, \sigma, \alpha) = \frac{2}{\sigma} \phi(z) \Phi(\alpha z)
+    """,
+        "log_pdf": r"""
+    The log probability density function is given by (with :math:`z = (x - \mu) / \sigma`):
+
+    .. math::
+        \log f(x; \mu, \sigma, \alpha) = \log(2) - \log(\sigma)
+        + \log \phi(z) + \log \Phi(\alpha z)
+    """,
+        "cdf": r"""
+    The cumulative distribution function is given by (with :math:`z = (x - \mu) / \sigma`):
+
+    .. math::
+        F(x; \mu, \sigma, \alpha) = \Phi(z) - 2 T(z, \alpha)
+    """,
+        "ppf": r"""
+    The quantile function (inverse CDF) satisfies
+    :math:`F(F^{-1}(p); \mu, \sigma, \alpha) = p` for :math:`p \in (0, 1)`.
+    """,
+        "mean": r"""
+    The expected value is given by (with :math:`\delta = \alpha / \sqrt{1 + \alpha^2}`):
+
+    .. math::
+        \mathbb{E}[X] = \mu + \sigma \delta \sqrt{\frac{2}{\pi}}
+    """,
+        "var": r"""
+    The variance is given by (with :math:`\delta = \alpha / \sqrt{1 + \alpha^2}`):
+
+    .. math::
+        \mathrm{Var}(X) = \sigma^2 \left(1 - \frac{2 \delta^2}{\pi}\right)
+    """,
+    }
+
     def __init__(self, mu, sigma, alpha=0, index=None, columns=None):
         self.mu = mu
         self.sigma = sigma
