@@ -404,6 +404,16 @@
       ]
     },
     {
+      "login": "Yasser-Ameur",
+      "name": "Yasser Ameur",
+      "avatar_url": "https://avatars.githubusercontent.com/u/260657856?v=4",
+      "profile": "https://github.com/Yasser-Ameur",
+      "contributions": [
+        "bug",
+        "code"
+      ]
+    },
+    {
       "login": "ARYAN10227",
       "name": "Aryan Raj",
       "avatar_url": "https://avatars.githubusercontent.com/u/191250587?v=4",
@@ -418,6 +428,15 @@
       "name": "Saurav Gupta",
       "avatar_url": "https://avatars.githubusercontent.com/u/91198524?v=4",
       "profile": "https://github.com/Saurav-Gupta-9741",
+        "bug",
+        "code"
+      ]
+    },
+    {
+      "login": "Darsh-Nandu",
+      "name": "Darsh Nandu",
+      "avatar_url": "https://avatars.githubusercontent.com/u/112240931?v=4",
+      "profile": "https://github.com/Darsh-Nandu",
       "contributions": [
         "bug",
         "code"
