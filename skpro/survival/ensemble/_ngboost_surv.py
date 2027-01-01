@@ -53,9 +53,14 @@ class NGBoostSurvival(BaseSurvReg, NGBoostAdapter):
         numerical tolerance to be used in optimization
     random_state : int, RandomState instance or None, optional (default=None)
 
-    Returns
+    Example
     -------
-        An NGBSurvival object that can be fit.
+    >>> from skpro.survival.ensemble import NGBoostSurvival  # doctest: +SKIP
+    >>> from sklearn.datasets import load_diabetes  # doctest: +SKIP
+    >>> X, y = load_diabetes(return_X_y=True, as_frame=True)  # doctest: +SKIP
+    >>> model = NGBoostSurvival()  # doctest: +SKIP
+    >>> model.fit(X, y)  # doctest: +SKIP
+    >>> y_pred = model.predict_proba(X)  # doctest: +SKIP
     """
 
     _tags = {
