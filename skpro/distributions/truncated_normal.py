@@ -56,6 +56,58 @@ class TruncatedNormal(_ScipyAdapter):
         "broadcast_init": "on",
     }
 
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by (with :math:`z = (x - \mu) / \sigma`,
+    :math:`a = (l - \mu) / \sigma`, and :math:`b = (r - \mu) / \sigma`):
+
+    .. math::
+        f(x; \mu, \sigma, l, r) =
+        \frac{\phi(z)}{\sigma \left(\Phi(b) - \Phi(a)\right)}, \quad l \le x \le r
+    """,
+        "log_pdf": r"""
+    The log probability density function is given by (with :math:`z = (x - \mu) / \sigma`,
+    :math:`a = (l - \mu) / \sigma`, and :math:`b = (r - \mu) / \sigma`):
+
+    .. math::
+        \log f(x; \mu, \sigma, l, r) =
+        \log \phi(z) - \log(\sigma) - \log\left(\Phi(b) - \Phi(a)\right),
+        \quad l \le x \le r
+    """,
+        "cdf": r"""
+    The cumulative distribution function is given by (with :math:`z = (x - \mu) / \sigma`,
+    :math:`a = (l - \mu) / \sigma`, and :math:`b = (r - \mu) / \sigma`):
+
+    .. math::
+        F(x; \mu, \sigma, l, r) =
+        \frac{\Phi(z) - \Phi(a)}{\Phi(b) - \Phi(a)}, \quad l \le x \le r
+    """,
+        "ppf": r"""
+    The quantile function (inverse CDF) is given by (with :math:`a = (l - \mu) / \sigma`
+    and :math:`b = (r - \mu) / \sigma`):
+
+    .. math::
+        F^{-1}(p; \mu, \sigma, l, r) =
+        \mu + \sigma \Phi^{-1}\left(\Phi(a) + p \left(\Phi(b) - \Phi(a)\right)\right),
+        \quad p \in [0, 1]
+    """,
+        "mean": r"""
+    The expected value is given by (with :math:`Z = \Phi(b) - \Phi(a)`):
+
+    .. math::
+        \mathbb{E}[X] = \mu + \sigma \frac{\phi(a) - \phi(b)}{Z}
+    """,
+        "var": r"""
+    The variance is given by (with :math:`Z = \Phi(b) - \Phi(a)`):
+
+    .. math::
+        \mathrm{Var}(X) = \sigma^2 \left[
+            1 + \frac{a \phi(a) - b \phi(b)}{Z}
+            - \left(\frac{\phi(a) - \phi(b)}{Z}\right)^2
+        \right]
+    """,
+    }
+
     def __init__(self, mu, sigma, l_trunc, r_trunc, index=None, columns=None):
         self.mu = mu
         self.sigma = sigma
