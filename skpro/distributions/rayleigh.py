@@ -154,7 +154,7 @@ class Rayleigh(BaseDistribution):
         scale = self._bc_params["scale"]
 
         # CDF: 1 - exp(-x^2 / 2sigma^2) for x >= 0
-        cdf_arr = 1 - np.exp(-0.5 * (x / scale) ** 2)
+        cdf_arr = -np.expm1(-0.5 * (x / scale) ** 2)
         cdf_arr = cdf_arr * (x >= 0)
         return cdf_arr
 
@@ -163,8 +163,8 @@ class Rayleigh(BaseDistribution):
         scale = self._bc_params["scale"]
 
         # PPF: sigma * sqrt(-2 * ln(1 - p))
-        # If p is within [0, 1] (base class usually handles this, but for safety)
-        ppf_arr = scale * np.sqrt(-2 * np.log(1 - p))
+        # Subtract from a float to support integer and boolean probabilities.
+        ppf_arr = scale * np.sqrt(-2 * np.log1p(0.0 - p))
         return ppf_arr
 
     def _energy_self(self):
