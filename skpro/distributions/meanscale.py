@@ -227,18 +227,28 @@ class MeanScale(BaseDistribution):
         2D np.ndarray, same shape as ``self``
             energy values w.r.t. the given points
         """
-        scale = self._bc_params["sigma"]
-        en_df = self.d.energy()
-        if hasattr(en_df, "values"):
-            en_vals = en_df.values[:, 0]
-        else:
-            en_vals = np.asarray(en_df)
+        return self._energy_by_column()
 
-        if np.ndim(scale) == 0:
-            return en_vals * scale
-        # compute a row-wise scale factor (constant across columns cases align)
-        scale_row = np.mean(scale, axis=1)
-        return en_vals * scale_row
+    def _energy_by_column(self, x=None):
+        """Energy of self, each column of ``d`` is scaled by its own ``sigma``.
+
+        ``x`` is on the scale of ``d``. If None, computes self-energy.
+        """
+        scale = self._bc_params["sigma"]
+
+        if self.ndim == 0:
+            return scale * (self.d.energy() if x is None else self.d.energy(x))
+
+        if x is None and self.d.ndim == 0:
+            # all entries have the same component distribution
+            return scale.sum(axis=1) * self.d.energy()
+
+        res = np.zeros(self.shape[0])
+        for j in range(self.shape[1]):
+            d_j = self.d.iloc[:, [j]]
+            en_j = d_j.energy() if x is None else d_j.energy(x[:, [j]])
+            res += scale[:, j] * en_j.values[:, 0]
+        return res
 
     def _energy_x(self, x):
         r"""Energy of self, w.r.t. a constant frame x.
@@ -261,17 +271,7 @@ class MeanScale(BaseDistribution):
         mu = self._bc_params["mu"]
         scale = self._bc_params["sigma"]
 
-        x_offset = (x - mu) / scale
-        en_df = self.d.energy(x_offset)
-        if hasattr(en_df, "values"):
-            en_vals = en_df.values[:, 0]
-        else:
-            en_vals = np.asarray(en_df)
-
-        if np.ndim(scale) == 0:
-            return en_vals * scale
-        scale_row = np.mean(scale, axis=1)
-        return en_vals * scale_row
+        return self._energy_by_column((x - mu) / scale)
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):
