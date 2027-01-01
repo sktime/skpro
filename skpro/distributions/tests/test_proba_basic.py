@@ -87,6 +87,54 @@ def test_proba_subsetters_at_iat():
     not run_test_module_changed("skpro.distributions"),
     reason="run only if skpro.distributions has been changed",
 )
+def test_iat_does_not_copy_full_broadcast_grid():
+    """Single-cell access must not materialize the full broadcast grid."""
+    import os
+    import subprocess
+    import sys
+    import textwrap
+
+    # measure in a fresh subprocess: if the test session already runs
+    # tracemalloc, start() would not reset the peak and stop() would
+    # disable tracing this test does not own
+    code = textwrap.dedent(
+        """
+        import tracemalloc
+
+        from skpro.distributions.normal import Normal
+
+        # scalar params broadcast over a large grid: copying the cached
+        # broadcast views before slicing would allocate ~16 MB per param
+        n = Normal(mu=0.0, sigma=1.0, index=range(200_000), columns=range(10))
+
+        tracemalloc.start()
+        cell = n.iat[0, 0]
+        _, peak = tracemalloc.get_traced_memory()
+        tracemalloc.stop()
+
+        assert cell.shape == ()
+        print(peak)
+        """
+    )
+    # PYTHONTRACEMALLOC would start tracing in the child before its
+    # imports, inflating the measured peak with import allocations
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONTRACEMALLOC"}
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        check=True,
+        env=env,
+    )
+    peak = int(result.stdout.strip())
+
+    assert peak < 2_000_000
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.distributions"),
+    reason="run only if skpro.distributions has been changed",
+)
 def test_proba_index_coercion():
     """Test index coercion for BaseDistribution."""
     from skpro.distributions.normal import Normal

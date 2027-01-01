@@ -374,8 +374,20 @@ class BaseDistribution(BaseObject):
         """
         params = self._get_dist_params()
 
+        # subset the broadcast values, not the raw constructor params:
+        # params passed in broadcastable shapes (e.g. (1, 2) with (2, 1))
+        # do not line up with the distribution shape. The raw params
+        # stay untouched, so get_params/cloning are unaffected.
+        # Params excluded from broadcasting (e.g. QPD's scalar base_dist)
+        # keep their raw value: their cached form is not aligned with
+        # the distribution shape and must not be indexed.
+        bc_params = getattr(self, "_bc_params", {})
+        broadcast_params = self.get_tags()["broadcast_params"]
+
         subset_param_dict = {}
         for param, val in params.items():
+            if broadcast_params is None or param in broadcast_params:
+                val = bc_params.get(param, val)
             subset_param_dict[param] = self._subset_param(
                 val=val,
                 rowidx=rowidx,
@@ -405,7 +417,10 @@ class BaseDistribution(BaseObject):
         """
         if val is None:
             return None
-        arr = np.array(val)
+        # asarray first, copy only the subset below: cached broadcast
+        # params are views over the full grid, and copying before
+        # slicing makes single-cell access cost O(grid), not O(subset)
+        arr = np.asarray(val)
         # if len(arr.shape) == 0:
         # do nothing with arr
         if len(arr.shape) == 2 and rowidx is not None:
@@ -416,6 +431,8 @@ class BaseDistribution(BaseObject):
             arr = arr[:, colidx]
         if np.issubdtype(arr.dtype, np.integer):
             arr = arr.astype("float")
+        else:
+            arr = np.array(arr)
         if coerce_scalar:
             arr = arr[(0,) * len(arr.shape)]
         return arr
@@ -495,6 +512,9 @@ class BaseDistribution(BaseObject):
 
         def to_df(x):
             if self.ndim > 0:
+                # scalar config params excluded from broadcasting (e.g. a
+                # string flag) are cached un-broadcast; expand them here
+                x = np.broadcast_to(np.asarray(x), self.shape)
                 return pd.DataFrame(x, index=self.index, columns=self.columns)
             return pd.DataFrame([[x]])
 

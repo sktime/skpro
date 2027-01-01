@@ -83,6 +83,7 @@ Continuous support - non-negative reals
     InverseGaussian
     LogLaplace
     Maxwell
+    Nakagami
     Pareto
     Rayleigh
     TruncatedPareto
