@@ -9,8 +9,8 @@ class BurrIII(_ScipyAdapter):
     r"""Burr III probability distribution.
 
     The Burr III distribution is a continuous probability distribution with two
-    shape parameters $c > 0$ and $d > 0$ and a scale parameter $s > 0$.
-    Its probability density function (PDF) is:
+    shape parameters :math:`c > 0` and :math:`d > 0` and a scale parameter
+    :math:`s > 0` (``scale``). Its probability density function (PDF) is:
 
     .. math::
         f(x; c, d, s) = \frac{c d}{s} \left(\frac{x}{s}\right)^{-c-1}
@@ -24,6 +24,11 @@ class BurrIII(_ScipyAdapter):
         Shape parameter
     scale : float
         Scale parameter
+
+    References
+    ----------
+    .. [1] SciPy documentation, ``scipy.stats.burr``.
+       https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.burr.html
 
     Examples
     --------
@@ -41,50 +46,64 @@ class BurrIII(_ScipyAdapter):
 
     _formula_docs = {
         "pdf": r"""
-    The probability density function is given by:
+    The probability density function is given by (see ``scipy.stats.burr``):
 
     .. math::
         f(x; c, d, s) = \frac{c d}{s} \left(\frac{x}{s}\right)^{-c - 1}
         \left(1 + \left(\frac{x}{s}\right)^{-c}\right)^{-d - 1},
         \quad x > 0
+
+    where :math:`s` is the ``scale`` parameter.
     """,
         "log_pdf": r"""
-    The log probability density function is given by:
+    The log probability density function is given by (taking the natural
+    logarithm of the PDF; see ``scipy.stats.burr``):
 
     .. math::
         \log f(x; c, d, s) = \log(c d) - \log(s)
         - (c + 1)\log\left(\frac{x}{s}\right)
         - (d + 1)\log\left(1 + \left(\frac{x}{s}\right)^{-c}\right),
         \quad x > 0
+
+    where :math:`s` is the ``scale`` parameter.
     """,
         "cdf": r"""
-    The cumulative distribution function is given by:
+    The cumulative distribution function is given by (see ``scipy.stats.burr``):
 
     .. math::
         F(x; c, d, s) = \left(1 + \left(\frac{x}{s}\right)^{-c}\right)^{-d},
         \quad x > 0
+
+    where :math:`s` is the ``scale`` parameter.
     """,
         "ppf": r"""
-    The quantile function (inverse CDF) is given by:
+    The quantile function (inverse CDF) is obtained by inverting the CDF
+    (see ``scipy.stats.burr``):
 
     .. math::
         F^{-1}(p; c, d, s) = s \left(p^{-1/d} - 1\right)^{-1/c},
         \quad p \in (0, 1)
+
+    where :math:`s` is the ``scale`` parameter.
     """,
         "mean": r"""
-    The expected value is given by (for :math:`c > 1`):
+    The expected value is given by (for :math:`c > 1`; see ``scipy.stats.burr``):
 
     .. math::
         \mathbb{E}[X] = s \, d \, B\left(d + \frac{1}{c}, 1 - \frac{1}{c}\right)
+
+    where :math:`s` is the ``scale`` parameter and :math:`B` is the beta function.
     """,
         "var": r"""
-    The variance is given by (for :math:`c > 2`):
+    The variance is given by (for :math:`c > 2`; see ``scipy.stats.burr``):
 
     .. math::
         \mathrm{Var}(X) = s^2 \left[
             d \, B\left(d + \frac{2}{c}, 1 - \frac{2}{c}\right)
             - d^2 B\left(d + \frac{1}{c}, 1 - \frac{1}{c}\right)^2
         \right]
+
+    where :math:`s` is the ``scale`` parameter and :math:`B` is the beta function.
     """,
     }
 
