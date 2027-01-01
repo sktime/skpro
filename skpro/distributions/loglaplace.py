@@ -57,6 +57,72 @@ class LogLaplace(_ScipyAdapter):
         "broadcast_init": "on",
     }
 
+    # documentation hooks for formula injection
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x) = \frac{c}{2} x^{c - 1}, \quad 0 < x < 1
+
+    .. math::
+        f(x) = \frac{c}{2} x^{-c - 1}, \quad x \geq 1
+
+    where :math:`c` is the shape parameter, represented by
+    the parameter ``scale``.
+    """,
+        #
+        "log_pdf": r"""
+    The log-density is given by:
+
+    .. math::
+        \log f(x) = \log c - \log 2 + (c - 1) \log x,
+        \quad 0 < x < 1
+
+    .. math::
+        \log f(x) = \log c - \log 2 - (c + 1) \log x,
+        \quad x \geq 1
+    """,
+        #
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x) = \frac{x^c}{2}, \quad 0 \leq x < 1
+
+    .. math::
+        F(x) = 1 - \frac{x^{-c}}{2}, \quad x \geq 1
+    """,
+        #
+        "ppf": r"""
+    The quantile function (inverse cdf) is:
+
+    .. math::
+        F^{-1}(p) = (2 p)^{1 / c}, \quad 0 \leq p < \frac{1}{2}
+
+    .. math::
+        F^{-1}(p) = (2 (1 - p))^{-1 / c},
+        \quad \frac{1}{2} \leq p < 1
+    """,
+        #
+        "mean": r"""
+    The expected value is:
+
+    .. math::
+        \mathbb{E}[X] = \frac{c^2}{c^2 - 1},
+        \quad c > 1
+    """,
+        #
+        "var": r"""
+    The variance is:
+
+    .. math::
+        \text{Var}(X) = \frac{c^2}{c^2 - 4}
+        - \left(\frac{c^2}{c^2 - 1}\right)^2,
+        \quad c > 2
+    """,
+    }
+
     def __init__(self, scale, index=None, columns=None):
         self.scale = scale
 

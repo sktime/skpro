@@ -54,6 +54,58 @@ class SkewNormal(_ScipyAdapter):
         "broadcast_init": "on",
     }
 
+    # documentation hooks for formula injection
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x) = \frac{2}{\sigma} \phi(z) \Phi(\alpha z),
+        \quad z = \frac{x - \mu}{\sigma}
+
+    where :math:`\mu` is the location parameter ``mu``, :math:`\sigma`
+    is the scale parameter ``sigma``, :math:`\alpha` is the shape
+    parameter ``alpha``, and :math:`\phi` and :math:`\Phi` are the
+    pdf and cdf of the standard normal distribution.
+    """,
+        #
+        "log_pdf": r"""
+    The log-density is given by:
+
+    .. math::
+        \log f(x) = \log 2 - \log \sigma + \log \phi(z)
+        + \log \Phi(\alpha z),
+        \quad z = \frac{x - \mu}{\sigma}
+    """,
+        #
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x) = \Phi(z) - 2 T(z, \alpha),
+        \quad z = \frac{x - \mu}{\sigma}
+
+    where :math:`\Phi` is the cumulative distribution function of the
+    standard normal distribution and :math:`T` is Owen's T function.
+    """,
+        #
+        "mean": r"""
+    The expected value is:
+
+    .. math::
+        \mathbb{E}[X] = \mu + \sigma \delta \sqrt{\frac{2}{\pi}},
+        \quad \delta = \frac{\alpha}{\sqrt{1 + \alpha^2}}
+    """,
+        #
+        "var": r"""
+    The variance is:
+
+    .. math::
+        \text{Var}(X) = \sigma^2 \left(1 - \frac{2 \delta^2}{\pi}\right),
+        \quad \delta = \frac{\alpha}{\sqrt{1 + \alpha^2}}
+    """,
+    }
+
     def __init__(self, mu, sigma, alpha=0, index=None, columns=None):
         self.mu = mu
         self.sigma = sigma

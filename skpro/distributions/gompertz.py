@@ -45,6 +45,57 @@ class Gompertz(_ScipyAdapter):
         "broadcast_init": "on",
     }
 
+    # documentation hooks for formula injection
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x) = \frac{c}{b} \exp\left(\frac{x}{b}\right)
+        \exp\left(-c \left(\exp\left(\frac{x}{b}\right) - 1\right)\right),
+        \quad x \geq 0
+
+    where :math:`c` is the shape parameter ``c`` and :math:`b` is the
+    scale parameter ``scale``.
+    """,
+        #
+        "log_pdf": r"""
+    The log-density is given by:
+
+    .. math::
+        \log f(x) = \log c - \log b + \frac{x}{b}
+        - c \left(\exp\left(\frac{x}{b}\right) - 1\right),
+        \quad x \geq 0
+    """,
+        #
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x) = 1 - \exp\left(-c \left(\exp\left(\frac{x}{b}\right)
+        - 1\right)\right),
+        \quad x \geq 0
+    """,
+        #
+        "ppf": r"""
+    The quantile function (inverse cdf) is:
+
+    .. math::
+        F^{-1}(p) = b \log\left(1 - \frac{\log(1 - p)}{c}\right),
+        \quad 0 \leq p < 1
+    """,
+        #
+        "mean": r"""
+    The expected value is:
+
+    .. math::
+        \mathbb{E}[X] = b \, e^{c} E_1(c)
+
+    where :math:`E_1(c) = \int_c^{\infty} e^{-t} / t \, dt` is the
+    exponential integral.
+    """,
+    }
+
     def __init__(self, c, scale=1, index=None, columns=None):
         self.c = c
         self.scale = scale

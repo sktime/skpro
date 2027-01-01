@@ -59,6 +59,78 @@ class MeanScale(BaseDistribution):
         "broadcast_params": ["mu", "sigma"],
     }
 
+    # documentation hooks for formula injection
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x) = \frac{1}{\sigma} f_Y\left(\frac{x - \mu}{\sigma}\right)
+
+    where :math:`Y` is distributed according to the component
+    distribution ``d`` with pdf :math:`f_Y`, :math:`\mu` is the
+    offset parameter ``mu``, and :math:`\sigma > 0` is the scaling
+    parameter ``sigma``, so that :math:`X = \mu + \sigma Y`.
+    """,
+        #
+        "log_pdf": r"""
+    The log-density is given by:
+
+    .. math::
+        \log f(x) = \log f_Y\left(\frac{x - \mu}{\sigma}\right)
+        - \log \sigma
+    """,
+        #
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x) = F_Y\left(\frac{x - \mu}{\sigma}\right)
+
+    where :math:`F_Y` is the cdf of the component distribution ``d``.
+    """,
+        #
+        "ppf": r"""
+    The quantile function (inverse cdf) is:
+
+    .. math::
+        F^{-1}(p) = \mu + \sigma F_Y^{-1}(p),
+        \quad 0 \leq p \leq 1
+
+    where :math:`F_Y^{-1}` is the quantile function of the component
+    distribution ``d``.
+    """,
+        #
+        "mean": r"""
+    The expected value is:
+
+    .. math::
+        \mathbb{E}[X] = \mu + \sigma \mathbb{E}[Y]
+    """,
+        #
+        "var": r"""
+    The variance is:
+
+    .. math::
+        \text{Var}(X) = \sigma^2 \text{Var}(Y)
+    """,
+        #
+        "energy": r"""
+    The self-energy is:
+
+    .. math::
+        \mathbb{E}[|X - X'|] = \sigma \mathbb{E}[|Y - Y'|]
+
+    where :math:`X, X'` are i.i.d. copies of this distribution and
+    :math:`Y, Y'` are i.i.d. copies of the component distribution
+    ``d``. The energy with respect to a constant ``x`` is:
+
+    .. math::
+        \mathbb{E}[|X - x|]
+        = \sigma \mathbb{E}\left[\left|Y - \frac{x - \mu}{\sigma}\right|\right]
+    """,
+    }
+
     def __init__(self, d, mu=0, sigma=1, index=None, columns=None):
         self.d = d
         self.mu = mu

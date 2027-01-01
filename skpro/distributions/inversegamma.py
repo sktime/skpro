@@ -49,6 +49,72 @@ class InverseGamma(_ScipyAdapter):
         "broadcast_init": "on",
     }
 
+    # documentation hooks for formula injection
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x) = \frac{\beta^{\alpha}}{\Gamma(\alpha)}
+        x^{-\alpha - 1} e^{-\beta / x},
+        \quad x > 0
+
+    where :math:`\alpha` is the shape parameter ``alpha``,
+    :math:`\beta` is the scale parameter ``beta``, and
+    :math:`\Gamma` is the gamma function.
+    """,
+        #
+        "log_pdf": r"""
+    The log-density is given by:
+
+    .. math::
+        \log f(x) = \alpha \log \beta - \log \Gamma(\alpha)
+        - (\alpha + 1) \log x - \frac{\beta}{x},
+        \quad x > 0
+    """,
+        #
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x) = Q\left(\alpha, \frac{\beta}{x}\right),
+        \quad x > 0
+
+    where :math:`Q(a, z) = \Gamma(a, z) / \Gamma(a)` is the
+    regularized upper incomplete gamma function. This follows
+    from :math:`1 / X` being gamma distributed with shape
+    :math:`\alpha` and rate :math:`\beta`.
+    """,
+        #
+        "ppf": r"""
+    The quantile function (inverse cdf) is:
+
+    .. math::
+        F^{-1}(p) = \frac{\beta}{P^{-1}(\alpha, 1 - p)}
+
+    where :math:`P^{-1}` is the inverse, in its second argument,
+    of the regularized lower incomplete gamma function
+    :math:`P(a, z) = \gamma(a, z) / \Gamma(a)`.
+    """,
+        #
+        "mean": r"""
+    The expected value is:
+
+    .. math::
+        \mathbb{E}[X] = \frac{\beta}{\alpha - 1},
+        \quad \alpha > 1
+    """,
+        #
+        "var": r"""
+    The variance is:
+
+    .. math::
+        \text{Var}(X) = \frac{\beta^2}
+        {(\alpha - 1)^2 (\alpha - 2)},
+        \quad \alpha > 2
+    """,
+    }
+
     def __init__(self, alpha, beta, index=None, columns=None):
         self.alpha = alpha
         self.beta = beta

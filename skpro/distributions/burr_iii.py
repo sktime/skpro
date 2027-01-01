@@ -39,6 +39,74 @@ class BurrIII(_ScipyAdapter):
         "broadcast_init": "on",
     }
 
+    # documentation hooks for formula injection
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x) = \frac{c d}{s} \left(\frac{x}{s}\right)^{-c - 1}
+        \left[1 + \left(\frac{x}{s}\right)^{-c}\right]^{-d - 1},
+        \quad x > 0
+
+    where :math:`c` and :math:`d` are the shape parameters
+    ``c`` and ``d``, and :math:`s` is the scale parameter
+    ``scale``.
+    """,
+        #
+        "log_pdf": r"""
+    The log-density is given by:
+
+    .. math::
+        \log f(x) = \log c + \log d - \log s
+        - (c + 1) \log\left(\frac{x}{s}\right)
+        - (d + 1) \log\left[1 + \left(\frac{x}{s}\right)^{-c}\right],
+        \quad x > 0
+    """,
+        #
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x) = \left[1 + \left(\frac{x}{s}\right)^{-c}\right]^{-d},
+        \quad x \geq 0
+    """,
+        #
+        "ppf": r"""
+    The quantile function (inverse cdf) is:
+
+    .. math::
+        F^{-1}(p) = s \left[p^{-1 / d} - 1\right]^{-1 / c},
+        \quad 0 < p < 1
+    """,
+        #
+        "mean": r"""
+    The expected value is:
+
+    .. math::
+        \mathbb{E}[X] = s \,
+        \frac{\Gamma\left(d + \frac{1}{c}\right)
+        \Gamma\left(1 - \frac{1}{c}\right)}{\Gamma(d)},
+        \quad c > 1
+
+    where :math:`\Gamma` is the gamma function.
+    """,
+        #
+        "var": r"""
+    The variance is:
+
+    .. math::
+        \text{Var}(X) = s^2 \left[
+        \frac{\Gamma\left(d + \frac{2}{c}\right)
+        \Gamma\left(1 - \frac{2}{c}\right)}{\Gamma(d)}
+        - \left(
+        \frac{\Gamma\left(d + \frac{1}{c}\right)
+        \Gamma\left(1 - \frac{1}{c}\right)}{\Gamma(d)}
+        \right)^2 \right],
+        \quad c > 2
+    """,
+    }
+
     def __init__(self, c, d=1.0, scale=1.0, index=None, columns=None):
         self.c = c
         self.d = d

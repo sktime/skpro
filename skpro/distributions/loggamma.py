@@ -52,6 +52,66 @@ class LogGamma(_ScipyAdapter):
         "broadcast_init": "on",
     }
 
+    # documentation hooks for formula injection
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x) = \frac{\exp(c x - e^x)}{\Gamma(c)}
+
+    where :math:`c` is the shape parameter ``c`` and
+    :math:`\Gamma` is the gamma function. This is the density
+    of :math:`\log Y` for :math:`Y` gamma distributed with
+    shape :math:`c` and rate 1.
+    """,
+        #
+        "log_pdf": r"""
+    The log-density is given by:
+
+    .. math::
+        \log f(x) = c x - e^x - \log \Gamma(c)
+    """,
+        #
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x) = P(c, e^x)
+
+    where :math:`P(a, z) = \gamma(a, z) / \Gamma(a)` is the
+    regularized lower incomplete gamma function.
+    """,
+        #
+        "ppf": r"""
+    The quantile function (inverse cdf) is:
+
+    .. math::
+        F^{-1}(p) = \log P^{-1}(c, p)
+
+    where :math:`P^{-1}` is the inverse, in its second argument,
+    of the regularized lower incomplete gamma function.
+    """,
+        #
+        "mean": r"""
+    The expected value is:
+
+    .. math::
+        \mathbb{E}[X] = \psi(c)
+
+    where :math:`\psi` is the digamma function.
+    """,
+        #
+        "var": r"""
+    The variance is:
+
+    .. math::
+        \text{Var}(X) = \psi_1(c)
+
+    where :math:`\psi_1` is the trigamma function.
+    """,
+    }
+
     def __init__(self, c, index=None, columns=None):
         self.c = c
 
