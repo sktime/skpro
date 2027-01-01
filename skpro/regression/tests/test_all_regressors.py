@@ -1,7 +1,5 @@
 """Automated tests based on the skbase test suite template."""
 
-import copy
-
 import pandas as pd
 import pytest
 from skbase.testing import QuickTester
