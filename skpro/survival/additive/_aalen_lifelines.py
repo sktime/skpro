@@ -48,6 +48,20 @@ class AalenAdditive(_LifelinesAdapter, BaseSurvReg):
         The lower and upper confidence intervals for the cumulative hazard
     durations: array
         The durations provided
+
+    Examples
+    --------
+    >>> from lifelines.datasets import load_rossi
+    >>> from skpro.survival.additive import AalenAdditive
+    >>> df = load_rossi()
+    >>> X, y = df.drop(columns=["week", "arrest"]), df[["week"]]
+    >>> C = 1 - df[["arrest"]]
+    >>> model = AalenAdditive(coef_penalizer=0.1, smoothing_penalizer=0.1)
+    >>> model.fit(X, y, C=C)
+    AalenAdditive(coef_penalizer=0.1, smoothing_penalizer=0.1)
+    >>> hazards = model.cumulative_hazards_
+    >>> y_pred = model.predict(X.iloc[:5])
+    >>> y_pred_proba = model.predict_proba(X.iloc[:5])
     """
 
     _tags = {
@@ -56,7 +70,6 @@ class AalenAdditive(_LifelinesAdapter, BaseSurvReg):
         #
         # CI and test flags
         # -----------------
-        "tests:skip_by_name": ["test_class_has_doctest_example"],
     }
 
     def __init__(
