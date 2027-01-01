@@ -211,6 +211,13 @@ class metric(_BaseScitypeOfObject):
 
         return BaseProbaMetric
 
+    @classmethod
+    def get_test_class(cls):
+        """Return test class for metric scitype."""
+        from skpro.metrics.tests.test_all_metrics import TestAllProbaMetrics
+
+        return TestAllProbaMetrics
+
 
 class metric_distr(_BaseScitypeOfObject):
     """Performance metric for distribution predictions."""
