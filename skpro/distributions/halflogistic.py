@@ -58,6 +58,51 @@ class HalfLogistic(_ScipyAdapter):
         "broadcast_init": "on",
     }
 
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x; \beta) = \frac{2 \exp\left(-\frac{x}{\beta}\right)}
+        {\beta \left(1 + \exp\left(-\frac{x}{\beta}\right)\right)^2},
+        \quad x \ge 0
+    """,
+        "log_pdf": r"""
+    The log probability density function is given by:
+
+    .. math::
+        \log f(x; \beta) = \log(2) - \log(\beta) - \frac{x}{\beta}
+        - 2 \log\left(1 + \exp\left(-\frac{x}{\beta}\right)\right),
+        \quad x \ge 0
+    """,
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x; \beta) = \frac{1 - \exp\left(-\frac{x}{\beta}\right)}
+        {1 + \exp\left(-\frac{x}{\beta}\right)}, \quad x \ge 0
+    """,
+        "ppf": r"""
+    The quantile function (inverse CDF) is given by:
+
+    .. math::
+        F^{-1}(p; \beta) = \beta \log\left(\frac{1 + p}{1 - p}\right),
+        \quad p \in [0, 1)
+    """,
+        "mean": r"""
+    The expected value is given by:
+
+    .. math::
+        \mathbb{E}[X] = 2 \beta \log(2)
+    """,
+        "var": r"""
+    The variance is given by:
+
+    .. math::
+        \mathrm{Var}(X) = \beta^2 \left(\frac{\pi^2}{3} - 4 (\log 2)^2\right)
+    """,
+    }
+
     def __init__(self, beta, index=None, columns=None):
         self.beta = beta
 
