@@ -126,9 +126,24 @@ class QPD_Empirical(Empirical):
 
         if rowidx is not None:
             rowidx_loc = index[rowidx]
-            # subset multiindex to rowidx by last level
-            spl_subset = self.spl.loc[(slice(None), rowidx_loc), :]
-            subs_rowidx = index[rowidx]
+            if self._spl_pos is not None or rowidx_loc.has_duplicates:
+                spl_pos = (
+                    self._spl_pos
+                    if self._spl_pos is not None
+                    else self._compute_spl_pos(index)[0]
+                )
+                target_pos = np.atleast_1d(np.arange(len(index))[rowidx])
+                take_parts = [np.flatnonzero(spl_pos == p) for p in target_pos]
+                take_idx = (
+                    np.concatenate(take_parts)
+                    if take_parts
+                    else np.array([], dtype=int)
+                )
+                spl_subset = self.spl.iloc[take_idx]
+            else:
+                # subset multiindex to rowidx by last level
+                spl_subset = self.spl.loc[(slice(None), rowidx_loc), :]
+            subs_rowidx = rowidx_loc
         else:
             subs_rowidx = index
 

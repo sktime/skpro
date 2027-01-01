@@ -736,7 +736,12 @@ class BaseDistribution(BaseObject):
         for k, x in kwargs.items():
             # if x is a DataFrame, subset and reorder distribution to match it
             if isinstance(x, pd.DataFrame):
-                d = self.loc[x.index, x.columns]
+                if not (
+                    d.index.has_duplicates
+                    and d.index.equals(x.index)
+                    and d.columns.equals(x.columns)
+                ):
+                    d = self.loc[x.index, x.columns]
                 x_inner = x.values
             # else, coerce to a numpy array if needed
             # then, broadcast it to the shape of self
