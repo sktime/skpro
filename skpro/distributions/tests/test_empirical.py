@@ -129,3 +129,12 @@ def test_empirical_nullable_int_weights():
     assert dist.cdf(pd.DataFrame({"a": [0]}, index=["t0"])).iloc[0, 0] == 0.5
     assert dist.ppf(pd.DataFrame({"a": [0.75]}, index=["t0"])).iloc[0, 0] == 1
     assert dist.ppf(pd.DataFrame({"a": [1.0]}, index=["t0"])).iloc[0, 0] == 2
+
+
+def test_empirical_middle_quantile_and_cdf_roundtrip():
+    """Unweighted Empirical ppf matches exact middle levels and cdf roundtrip."""
+    assert Empirical(pd.Series(range(1, 11))).ppf(0.9) == 9
+    assert Empirical(pd.Series(range(1, 21))).ppf(0.5) == 10
+    assert Empirical(pd.Series(range(1, 101))).ppf(0.1) == 10
+    dist = Empirical(pd.Series(range(1, 11)))
+    assert dist.ppf(dist.cdf(3)) == 3
