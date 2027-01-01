@@ -362,19 +362,12 @@ class MultipleQuantileRegressor(BaseProbaRegressor):
         from sklearn.ensemble import GradientBoostingRegressor
         from sklearn.linear_model import LinearRegression, QuantileRegressor
 
-        from skpro.regression.tests.test_all_regressors import TEST_ALPHAS
+        # alpha values used by the common regressor tests. They are listed here, as
+        # importing them from the test module would require pytest to be installed
+        alpha = [0.05, 0.1, 0.25, 0.3, 0.75, 0.9]
 
-        # extract all alpha values from TEST_ALPHAS
-        alpha = []
-        for a in TEST_ALPHAS:
-            if isinstance(a, list):
-                for a2 in a:
-                    alpha.append(a2)
-            else:
-                alpha.append(a)
-
-        # TEST_ALPHAS also used for predict_interval coverage, so we also need the
-        # corresponding coverage quantile probabilities
+        # the same values are also used as predict_interval coverage, so we also need
+        # the corresponding coverage quantile probabilities
         coverage_alpha = []
         for a in alpha:
             coverage_alpha.extend([0.5 - 0.5 * float(a), 0.5 + 0.5 * float(a)])
