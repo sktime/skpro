@@ -294,13 +294,13 @@ class MultipleQuantileRegressor(BaseProbaRegressor):
         columns_sorted = pd.MultiIndex.from_product([y_cols, sorted(alpha)])
         columns = pd.MultiIndex.from_product([y_cols, alpha])
         index = X.index
-        preds = pd.DataFrame(np.transpose(preds), columns=columns_sorted, index=index)
+        preds = np.transpose(preds)
 
         # solve quantile crossing problem
         if self.sort_quantiles:
-            preds = preds.apply(
-                lambda row: row.sort_values().values, axis=1, result_type="broadcast"
-            )
+            preds = np.sort(preds, axis=1)
+
+        preds = pd.DataFrame(preds, columns=columns_sorted, index=index)
 
         # sort columns in the order of alpha requested
         preds = preds.reindex(columns=columns)
@@ -336,7 +336,11 @@ class MultipleQuantileRegressor(BaseProbaRegressor):
         # format as empirical sample for empirical distr
         # row multiindex: (alpha, X.index)
         # column index  : as y in fit
-        empirical_spl = quantile_preds.stack(level=1).swaplevel(0, 1)
+        empirical_spl = quantile_preds.stack(level=1)
+        n_row_levels = empirical_spl.index.nlevels - 1
+        empirical_spl = empirical_spl.reorder_levels(
+            [n_row_levels, *range(n_row_levels)]
+        )
 
         y_pred_proba = QPD_Empirical(
             empirical_spl,
