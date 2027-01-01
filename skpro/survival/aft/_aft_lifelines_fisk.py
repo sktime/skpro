@@ -8,6 +8,7 @@ import numpy as np
 from skpro.distributions.fisk import Fisk
 from skpro.survival.adapters.lifelines import _LifelinesAdapter
 from skpro.survival.base import BaseSurvReg
+from skpro.utils.sklearn import prep_skl_df
 
 
 class AFTFisk(_LifelinesAdapter, BaseSurvReg):
@@ -106,8 +107,10 @@ class AFTFisk(_LifelinesAdapter, BaseSurvReg):
 
         super().__init__()
 
-        if alpha_cols is not None:
-            self.X_col_subset = alpha_cols
+    @property
+    def X_col_subset(self):
+        """Return column subset for the alpha parameter."""
+        return self.alpha_cols
 
     def _get_lifelines_class(self):
         """Getter of the lifelines class to be used for the adapter."""
@@ -127,7 +130,7 @@ class AFTFisk(_LifelinesAdapter, BaseSurvReg):
         params.pop("beta_cols", None)
         return cls(**params)
 
-    def _add_extra_fit_args(self, X, y, C=None):
+    def _get_extra_fit_args(self, X, y, C=None):
         """Get extra arguments for the fit method.
 
         Parameters
@@ -138,19 +141,17 @@ class AFTFisk(_LifelinesAdapter, BaseSurvReg):
             Training labels
         C: pd.DataFrame, optional (default=None)
             Censoring information for survival analysis.
-        fit_args: dict, optional (default=None)
-            Existing arguments for the fit method, from the adapter.
 
         Returns
         -------
         dict
             Extra arguments for the fit method.
         """
-        if self.alpha_cols is not None:
-            if self.alpha_cols == "all":
-                return {"ancillary": True}
+        if self.beta_cols is not None:
+            if isinstance(self.beta_cols, str) and self.beta_cols == "all":
+                return {"ancillary": X}
             else:
-                return {"ancillary": X[self.alpha_cols]}
+                return {"ancillary": X[self.beta_cols]}
         else:
             return {}
 
@@ -164,24 +165,22 @@ class AFTFisk(_LifelinesAdapter, BaseSurvReg):
 
         Returns
         -------
-        skpro Empirical distribution
+        skpro Fisk distribution
         """
-        if self.beta_cols == "all":
+        X = X.astype("float")  # lifelines insists on float dtype
+        X = prep_skl_df(X)
+
+        if isinstance(self.beta_cols, str) and self.beta_cols == "all":
             ancillary = X
         elif self.beta_cols is not None:
             ancillary = X[self.beta_cols]
         else:
             ancillary = None
 
-        if self.alpha_cols is not None:
-            df = X[self.alpha_cols]
-        else:
-            df = X
-
         lifelines_est = getattr(self, self._estimator_attr)
         ll_pred_proba = lifelines_est._prep_inputs_for_prediction_and_return_scores
 
-        alpha, beta = ll_pred_proba(df, ancillary)
+        alpha, beta = ll_pred_proba(X, ancillary)
         alpha = np.expand_dims(alpha, axis=1)
         beta = np.expand_dims(beta, axis=1)
 
