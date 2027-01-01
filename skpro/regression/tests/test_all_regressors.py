@@ -210,6 +210,8 @@ class TestAllRegressors(PackageConfig, BaseFixtureGenerator, QuickTester):
 
     def test_predict_proba_no_param_mutation(self, object_instance):
         """Test that predict_proba does not mutate constructor parameters."""
+        import copy
+
         import pandas as pd
         from sklearn.datasets import load_diabetes
         from sklearn.model_selection import train_test_split
@@ -224,13 +226,13 @@ class TestAllRegressors(PackageConfig, BaseFixtureGenerator, QuickTester):
         regressor = object_instance
         regressor.fit(X_train, y_train)
 
-        params_before = regressor.__dict__.copy()
+        params_before = copy.deepcopy(regressor.get_params())
 
         regressor.predict_proba(X_test)
         regressor.predict_proba(X_test[:5])
 
         # constructor params must be unchanged after predict_proba calls
-        params_after = regressor.__dict__
+        params_after = regressor.get_params()
 
         for key in params_before:
             before_val = params_before[key]
@@ -263,7 +265,7 @@ class TestAllRegressors(PackageConfig, BaseFixtureGenerator, QuickTester):
         ],
     )
     def test_non_state_changing_method_contract(self, object_instance, method):
-        """Test that predict methods do not mutate constructor parameters.
+        """Test that predict methods do not mutate attributes of the estimator.
 
         Checks this for all predict methods, and for parameters that are
         component estimators, i.e., parameters inside parameters that are estimators.
