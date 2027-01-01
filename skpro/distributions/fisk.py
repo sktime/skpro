@@ -1,7 +1,9 @@
 # copyright: skpro developers, BSD-3-Clause License (see LICENSE file)
 """Log-logistic aka Fisk probability distribution."""
 
+import numpy as np
 import pandas as pd
+from scipy.special import betainc, expit
 from scipy.stats import fisk, rv_continuous
 
 from skpro.distributions.adapters.scipy import _ScipyAdapter
@@ -40,8 +42,8 @@ class Fisk(_ScipyAdapter):
         "authors": ["fkiraly", "malikrafsan"],
         # estimator tags
         # --------------
-        "capabilities:approx": ["energy", "pdfnorm"],
-        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf"],
+        "capabilities:approx": ["pdfnorm"],
+        "capabilities:exact": ["mean", "var", "pdf", "log_pdf", "cdf", "ppf", "energy"],
         "distr:measuretype": "continuous",
         "distr:paramtype": "parametric",
         "broadcast_init": "on",
@@ -61,6 +63,51 @@ class Fisk(_ScipyAdapter):
         beta = self._bc_params["beta"]
 
         return [], {"c": beta, "scale": alpha}
+
+    def _energy_self(self):
+        r"""Energy of self, w.r.t. self.
+
+        Computed analytically for :math:`\beta > 1` as
+        :math:`\frac{2\alpha\pi}{\beta^2 \sin(\pi/\beta)}`;
+        returns :math:`\infty` for :math:`\beta \le 1`.
+        """
+        alpha = np.asarray(self._bc_params["alpha"], dtype=float)
+        beta = np.asarray(self._bc_params["beta"], dtype=float)
+        finite = beta > 1.0
+        safe_b = np.where(finite, beta, 2.0)
+        energy_arr = np.where(
+            finite,
+            2.0 * alpha * np.pi / (safe_b**2 * np.sin(np.pi / safe_b)),
+            np.inf,
+        )
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
+
+    def _energy_x(self, x):
+        r"""Energy of self, w.r.t. a constant frame x.
+
+        Computed analytically for :math:`\beta > 1` via regularized incomplete
+        Beta functions; returns :math:`\infty` for :math:`\beta \le 1`.
+        """
+        alpha = np.asarray(self._bc_params["alpha"], dtype=float)
+        beta = np.asarray(self._bc_params["beta"], dtype=float)
+        finite = beta > 1.0
+        safe_b = np.where(finite, beta, 2.0)
+        mean = alpha * np.pi / (safe_b * np.sin(np.pi / safe_b))
+        x_arr = np.asarray(x, dtype=float)
+        pos = x_arr > 0.0
+        safe_x = np.where(pos, x_arr, alpha)
+        is_inf = np.isposinf(safe_x)
+        fin_x = np.where(is_inf, alpha, safe_x)
+        u = np.where(is_inf, 1.0, expit(safe_b * (np.log(fin_x) - np.log(alpha))))
+        part = mean * betainc(1.0 + 1.0 / safe_b, 1.0 - 1.0 / safe_b, u)
+        inside = fin_x * (2.0 * u - 1.0) + mean - 2.0 * part
+        energy_pos = np.where(is_inf, np.inf, inside)
+        energy_arr = np.where(finite, np.where(pos, energy_pos, mean - x_arr), np.inf)
+        if energy_arr.ndim > 0:
+            energy_arr = energy_arr.sum(axis=1)
+        return energy_arr
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):
