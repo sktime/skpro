@@ -15,6 +15,8 @@ class NGBoostRegressor(BaseProbaRegressor, NGBoostAdapter):
     Use this class if you want to predict an outcome that could take an
     infinite number of (ordered) values.
 
+    Requires NGBoost 0.5.2 or newer and Python below 3.15.
+
     Parameters
     ----------
     dist : string , default = "Normal"
@@ -91,7 +93,10 @@ class NGBoostRegressor(BaseProbaRegressor, NGBoostAdapter):
     _tags = {
         "authors": ["ShreeshaM07"],
         "maintainers": ["ShreeshaM07"],
-        "python_dependencies": "ngboost",
+        # 0.5.2 fixed batched natural-gradient solves with NumPy 2.
+        "python_dependencies": "ngboost>=0.5.2",
+        # Remove when upstream supports Python 3.15 (ngboost issue #486).
+        "python_version": "<3.15",
         "tests:vm": True,
     }
 
@@ -146,6 +151,10 @@ class NGBoostRegressor(BaseProbaRegressor, NGBoostAdapter):
         -------
         self : reference to self
         """
+        from skbase.utils.dependencies import _check_estimator_deps
+
+        _check_estimator_deps(self)
+
         from ngboost import NGBRegressor
         from ngboost.scores import LogScore
         from sklearn.base import clone

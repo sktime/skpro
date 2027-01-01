@@ -1,9 +1,14 @@
-"""Tests for NGBoostSurvival."""
+"""Tests for NGBoostSurvival and shared NGBoost compatibility."""
+
+import sys
 
 import numpy as np
 import pandas as pd
 import pytest
+from packaging.requirements import Requirement
+from skbase.utils.dependencies import _check_python_version
 
+from skpro.regression.ensemble import NGBoostRegressor
 from skpro.survival.ensemble import NGBoostSurvival
 from skpro.tests.test_switch import run_test_for_class
 
@@ -29,3 +34,34 @@ def test_ngboost_survival_natural_gradient():
         y_pred[natural_gradient] = est.predict(X).values
 
     assert not np.allclose(y_pred[True], y_pred[False])
+
+
+@pytest.mark.parametrize("estimator", [NGBoostRegressor, NGBoostSurvival])
+def test_ngboost_python_compatibility(estimator, monkeypatch):
+    """Reject Python versions not supported by current NGBoost releases."""
+    monkeypatch.setattr(sys, "version", "3.14.0")
+    assert _check_python_version(estimator, severity="none")
+    monkeypatch.setattr(sys, "version", "3.15.0")
+    assert not _check_python_version(estimator, severity="none")
+
+
+@pytest.mark.parametrize("estimator", [NGBoostRegressor, NGBoostSurvival])
+def test_ngboost_dependency_version(estimator):
+    """Require a version with the NumPy 2 natural-gradient fix."""
+    requirement = Requirement(estimator.get_class_tag("python_dependencies"))
+    assert requirement.name == "ngboost"
+    assert "0.5.1" not in requirement.specifier
+    assert "0.5.2" in requirement.specifier
+
+
+@pytest.mark.parametrize("estimator", [NGBoostRegressor, NGBoostSurvival])
+def test_ngboost_fit_rejects_unsupported_python(estimator, monkeypatch):
+    """Raise a dependency error instead of a low-level error during fit."""
+    X = pd.DataFrame({"x": [0, 1, 2]})
+    y = pd.DataFrame({"t": [1.0, 2.0, 3.0]})
+
+    monkeypatch.setattr(sys, "version", "3.15.0")
+    with pytest.warns(UserWarning, match="requires python version"):
+        est = estimator(n_estimators=2, verbose=False)
+    with pytest.raises(ModuleNotFoundError, match="requires python version"):
+        est.fit(X, y)
