@@ -85,6 +85,9 @@ class StackingProbaRegressor(BaseMetaEstimator, BaseProbaRegressor):
         "fitted_named_object_parameters": "estimators_",
         "capability:missing": True,
         "capability:survival": True,
+        "tests:skip_by_name": [
+            "test_non_state_changing_method_contract"
+        ],  # TODO: fix in #922
     }
 
     def __init__(

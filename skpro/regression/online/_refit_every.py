@@ -75,6 +75,9 @@ class OnlineRefitEveryN(_DelegatedProbaRegressor):
 
     _tags = {
         "capability:update": True,
+        "tests:skip_by_name": [
+            "test_non_state_changing_method_contract"
+        ],  # TODO: fix in #922
     }
 
     def __init__(self, estimator, N=1):

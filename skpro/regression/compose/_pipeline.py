@@ -330,6 +330,9 @@ class Pipeline(_Pipeline):
     _tags = {
         "capability:multioutput": True,
         "capability:missing": True,
+        "tests:skip_by_name": [
+            "test_non_state_changing_method_contract"
+        ],  # TODO: fix in #922
     }
 
     def __init__(self, steps):

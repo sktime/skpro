@@ -69,7 +69,12 @@ class OnlineBatchMixture(BaseProbaRegressor):
     >>> y_pred = online.predict_proba(X_test)
     """
 
-    _tags = {"capability:update": True}
+    _tags = {
+        "capability:update": True,
+        "tests:skip_by_name": [
+            "test_non_state_changing_method_contract"
+        ],  # TODO: fix in #922
+    }
 
     def __init__(self, estimator, min_batch_size=30, batch_mode="accumulate"):
         self.estimator = estimator

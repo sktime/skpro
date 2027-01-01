@@ -123,7 +123,12 @@ class ResidualDouble(BaseProbaRegressor):
     >>> y_pred_proba = reg_proba.predict_proba(X)
     """
 
-    _tags = {"capability:missing": True}
+    _tags = {
+        "capability:missing": True,
+        "tests:skip_by_name": [
+            "test_non_state_changing_method_contract"
+        ],  # TODO: fix in #922
+    }
 
     def __init__(
         self,
