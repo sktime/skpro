@@ -52,6 +52,45 @@ class LogGamma(_ScipyAdapter):
         "broadcast_init": "on",
     }
 
+    _formula_docs = {
+        "pdf": r"""
+    The probability density function is given by:
+
+    .. math::
+        f(x; c) = \frac{\exp(c x - \exp(x))}{\Gamma(c)}, \quad x \in \mathbb{R}
+    """,
+        "log_pdf": r"""
+    The log probability density function is given by:
+
+    .. math::
+        \log f(x; c) = c x - \exp(x) - \log \Gamma(c), \quad x \in \mathbb{R}
+    """,
+        "cdf": r"""
+    The cumulative distribution function is given by:
+
+    .. math::
+        F(x; c) = \frac{\gamma(c, \exp(x))}{\Gamma(c)}, \quad x \in \mathbb{R}
+    """,
+        "ppf": r"""
+    The quantile function (inverse CDF) satisfies:
+
+    .. math::
+        \frac{\gamma(c, \exp(F^{-1}(p)))}{\Gamma(c)} = p, \quad p \in (0, 1)
+    """,
+        "mean": r"""
+    The expected value is given by:
+
+    .. math::
+        \mathbb{E}[X] = \psi(c)
+    """,
+        "var": r"""
+    The variance is given by:
+
+    .. math::
+        \mathrm{Var}(X) = \psi_1(c)
+    """,
+    }
+
     def __init__(self, c, index=None, columns=None):
         self.c = c
 
