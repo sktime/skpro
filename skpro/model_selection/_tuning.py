@@ -418,8 +418,6 @@ class GridSearchCV(BaseGridSearch):
     error_score : numeric value or the str 'raise', optional (default=np.nan)
         The test score returned when a estimator fails to be fitted.
 
-    return_train_score : bool, optional (default=False)
-
     backend : {"dask", "loky", "multiprocessing", "threading"}, by default "loky".
         Runs parallel evaluate if specified and `strategy` is set as "refit".
 
