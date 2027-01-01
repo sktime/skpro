@@ -40,6 +40,7 @@ Maintenance
 ~~~~~~~~~~~
 
 * [MNT] bump ``numpy`` core dependency bound to ``numpy<2.7`` (:pr:`1547`) :user:`fkiraly`
+* [MNT] fix invalid json in ``.all-contributorsrc`` (:pr:`1567`) :user:`jahandadirfan`
 
 Documentation
 ~~~~~~~~~~~~~
