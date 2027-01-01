@@ -98,3 +98,35 @@ def test_legacy_aliases_rejected():
     """Legacy aliases should be rejected to enforce canonical naming."""
     with pytest.raises(ValueError, match="Unknown method"):
         bandwidth_1d(np.array([0.0, 1.0, 2.0]), method="sqrt_decay")
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.regression"),
+    reason="run only if skpro.regression has been changed",
+)
+@pytest.mark.parametrize("n", [1000, 10_000])
+def test_bw_isj_close_to_optimum_for_normal_data(n):
+    """Test ISJ against the known AMISE-optimal bandwidth for normal data.
+
+    Failure case of issue #1523. ``n=10_000`` covers sample sizes above the value
+    at which the sample size is clipped for the root search interval.
+    """
+    y = np.random.default_rng(0).normal(size=n)
+    optimum = (4 / (3 * n)) ** (1 / 5)
+
+    np.testing.assert_allclose(bw_isj_1d(y, fallback="none"), optimum, rtol=0.1)
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed("skpro.regression"),
+    reason="run only if skpro.regression has been changed",
+)
+@pytest.mark.parametrize(
+    "shift, scale", [(0, 1e-3), (0, 0.1), (0, 1e3), (1e4, 0.1), (1e6, 1)]
+)
+def test_bw_isj_shift_and_scale(shift, scale):
+    """Test that ISJ scales with the data and does not depend on location, #1523."""
+    y = np.random.default_rng(0).normal(size=1000)
+
+    h = bw_isj_1d(shift + scale * y, fallback="none")
+    np.testing.assert_allclose(h, scale * bw_isj_1d(y, fallback="none"), rtol=1e-6)

@@ -2,6 +2,7 @@
 
 __author__ = ["fkiraly"]
 
+import pandas as pd
 import pytest
 
 from skpro.datatypes._convert import convert_to
@@ -84,3 +85,25 @@ def test_convert_to_mtype_list():
     msg = "convert_to call does not work with list for to_type."
     assert deep_equals(converted_on, exp_fixt_on), msg
     assert deep_equals(converted_off, exp_fixt_off), msg
+
+
+@pytest.mark.skipif(
+    not run_test_module_changed(["skpro.datatypes", "skpro.utils"]),
+    reason="Test only if skpro.datatypes has been changed",
+)
+@pytest.mark.parametrize("name", ["a", "b", None])
+def test_convert_to_series_to_df_uses_stored_column(name):
+    """Converting a Series keeps its values and index, whatever its name."""
+    series = pd.Series([1.0, 2.0], index=[3, 4], name=name)
+
+    res = convert_to(
+        series,
+        to_type="pd_DataFrame_Table",
+        as_scitype="Table",
+        store={"columns": ["a"]},
+        store_behaviour="freeze",
+    )
+
+    expected = pd.DataFrame({"a": [1.0, 2.0]}, index=[3, 4])
+    pd.testing.assert_frame_equal(res, expected)
+    assert series.name == name

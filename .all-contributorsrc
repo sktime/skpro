@@ -404,11 +404,12 @@
       ]
     },
     {
-      "login": "PMN123",
-      "name": "Praniil M Nagaraj",
-      "avatar_url": "https://avatars.githubusercontent.com/u/63744152?v=4",
-      "profile": "https://github.com/PMN123",
+      "login": "Yasser-Ameur",
+      "name": "Yasser Ameur",
+      "avatar_url": "https://avatars.githubusercontent.com/u/260657856?v=4",
+      "profile": "https://github.com/Yasser-Ameur",
       "contributions": [
+        "bug",
         "code"
       ]
     },
@@ -419,6 +420,35 @@
       "profile": "https://github.com/ARYAN10227",
       "contributions": [
         "bug",
+        "code"
+      ]
+    },
+    {
+      "login": "Saurav-Gupta-9741",
+      "name": "Saurav Gupta",
+      "avatar_url": "https://avatars.githubusercontent.com/u/91198524?v=4",
+      "profile": "https://github.com/Saurav-Gupta-9741",
+      "contributions": [
+        "bug",
+        "code"
+      ]
+    },
+    {
+      "login": "Darsh-Nandu",
+      "name": "Darsh Nandu",
+      "avatar_url": "https://avatars.githubusercontent.com/u/112240931?v=4",
+      "profile": "https://github.com/Darsh-Nandu",
+      "contributions": [
+        "bug",
+        "code"
+      ]
+    },
+    {
+      "login": "PMN123",
+      "name": "Praniil M Nagaraj",
+      "avatar_url": "https://avatars.githubusercontent.com/u/63744152?v=4",
+      "profile": "https://github.com/PMN123",
+      "contributions": [
         "code"
       ]
     }

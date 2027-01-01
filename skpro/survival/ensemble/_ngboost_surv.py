@@ -53,9 +53,14 @@ class NGBoostSurvival(BaseSurvReg, NGBoostAdapter):
         numerical tolerance to be used in optimization
     random_state : int, RandomState instance or None, optional (default=None)
 
-    Returns
+    Example
     -------
-        An NGBSurvival object that can be fit.
+    >>> from skpro.survival.ensemble import NGBoostSurvival  # doctest: +SKIP
+    >>> from sklearn.datasets import load_diabetes  # doctest: +SKIP
+    >>> X, y = load_diabetes(return_X_y=True, as_frame=True)  # doctest: +SKIP
+    >>> model = NGBoostSurvival()  # doctest: +SKIP
+    >>> model.fit(X, y)  # doctest: +SKIP
+    >>> y_pred = model.predict_proba(X)  # doctest: +SKIP
     """
 
     _tags = {
@@ -63,6 +68,7 @@ class NGBoostSurvival(BaseSurvReg, NGBoostAdapter):
         "maintainers": ["ShreeshaM07"],
         "python_dependencies": "ngboost",
         "tests:vm": True,
+        "tests:specific": ["skpro.survival.tests.test_ngboost_surv"],
     }
 
     def __init__(
@@ -172,7 +178,7 @@ class NGBoostSurvival(BaseSurvReg, NGBoostAdapter):
             Dist=dist_ngboost,
             Score=score,
             Base=self.estimator_,
-            natural_gradient=True,
+            natural_gradient=self.natural_gradient,
             n_estimators=self.n_estimators,
             learning_rate=self.learning_rate,
             minibatch_frac=self.minibatch_frac,
@@ -288,5 +294,9 @@ class NGBoostSurvival(BaseSurvReg, NGBoostAdapter):
             "minibatch_frac": 0.8,
             "estimator": LinearRegression(),
         }
+        params6 = {
+            "natural_gradient": False,
+            "n_estimators": 200,
+        }
 
-        return [params1, params2, params3, params4, params5]
+        return [params1, params2, params3, params4, params5, params6]

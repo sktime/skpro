@@ -205,14 +205,15 @@ def convert_s_to_df_as_table(obj: pd.Series, store=None) -> pd.DataFrame:
     if not isinstance(obj, pd.Series):
         raise TypeError("input must be a pd.Series")
 
+    res = pd.DataFrame(obj)
+
     if (
         isinstance(store, dict)
         and "columns" in store.keys()
         and len(store["columns"]) == 1
     ):
-        res = pd.DataFrame(obj, columns=store["columns"])
-    else:
-        res = pd.DataFrame(obj)
+        # not passed to the constructor, which drops all rows if the names differ
+        res.columns = store["columns"]
 
     return res
 
