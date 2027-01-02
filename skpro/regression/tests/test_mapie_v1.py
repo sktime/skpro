@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 import pytest
 from sklearn.datasets import make_regression
@@ -129,3 +130,61 @@ def test_mapie_v1_fit_predict(estimator_class):
         lower = y_pred_int[("target", cov, "lower")]
         upper = y_pred_int[("target", cov, "upper")]
         assert (lower <= upper).all()
+
+
+@pytest.mark.skipif(
+    not run_test_for_class(MapieConformalizedQuantileRegressor),
+    reason="run test only if tested object has changed",
+)
+@pytest.mark.parametrize("confidence_level", [0.5, 0.9])
+def test_mapie_cqr_predict_var_matches_noise(confidence_level):
+    """Regression test for ``predict_var`` of CQR, for ``confidence_level != 0.5``.
+
+    ``predict_var`` defaulted to the interval at ``coverage=0.5``, read as the
+    inter-quartile range, but CQR returns the interval trained at
+    ``confidence_level`` for any coverage, so the variance was too large.
+    """
+    from sklearn.ensemble import GradientBoostingRegressor
+
+    rng = np.random.default_rng(0)
+    X = pd.DataFrame(rng.normal(size=(3000, 3)), columns=["a", "b", "c"])
+    noise = rng.normal(size=3000)  # standard deviation 1
+    y = pd.DataFrame({"y": X @ [1.0, -2.0, 0.5] + noise})
+
+    est = MapieConformalizedQuantileRegressor(
+        estimator=GradientBoostingRegressor(loss="quantile", alpha=0.5, random_state=0),
+        confidence_level=confidence_level,
+        random_state=0,
+    )
+    est.fit(X[:1000], y[:1000])
+
+    pred_std = np.sqrt(est.predict_var(X[1000:]).values)
+    assert 0.8 < pred_std.mean() < 1.25
+
+
+@pytest.mark.skipif(
+    not run_test_for_class(MapieConformalizedQuantileRegressor),
+    reason="run test only if tested object has changed",
+)
+def test_mapie_cqr_warns_if_coverage_differs():
+    """Test that CQR warns if ``coverage`` differs from ``confidence_level``.
+
+    CQR can only return the interval at ``confidence_level``, so a different
+    ``coverage`` gets the same interval, which should not happen silently.
+    """
+    from sklearn.ensemble import GradientBoostingRegressor
+
+    X, y = make_regression(n_samples=200, n_features=5, noise=0.1, random_state=42)
+    X = pd.DataFrame(X, columns=[f"col_{i}" for i in range(5)])
+    y = pd.DataFrame(y, columns=["target"])
+
+    est = MapieConformalizedQuantileRegressor(
+        estimator=GradientBoostingRegressor(loss="quantile", alpha=0.5),
+        confidence_level=0.9,
+        test_size=0.3,
+        random_state=42,
+    )
+    est.fit(X, y)
+
+    with pytest.warns(UserWarning, match="confidence_level=0.9"):
+        est.predict_interval(X, coverage=0.5)
