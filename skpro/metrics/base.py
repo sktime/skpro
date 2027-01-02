@@ -131,7 +131,7 @@ class BaseProbaMetric(BaseObject):
                 out = out  # don't average
         else:  # is np.array with weights
             if self.score_average:
-                out_raw = out.T.groupby(level=0).mean().T
+                out_raw = out.T.groupby(level=0, sort=False).mean().T
                 out = out_raw.dot(multioutput)[0]
             else:
                 out = _groupby_dot(out, multioutput)
@@ -227,7 +227,7 @@ class BaseProbaMetric(BaseObject):
                 out = out  # don't average
         else:  # is np.array with weights
             if self.score_average:
-                out_raw = out.T.groupby(level=0).mean().T
+                out_raw = out.T.groupby(level=0, sort=False).mean().T
                 out = out_raw.dot(multioutput)[0]
             else:
                 out = _groupby_dot(out, multioutput)
