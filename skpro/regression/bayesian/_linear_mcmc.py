@@ -29,18 +29,28 @@ class BayesianLinearRegressor(BaseProbaRegressor):
         Dictionary of parameters that initialise sampler configuration.
         Class-default defined by default_sampler_config method.
 
-    Example
-    -------
+    Examples
+    --------
     >>> from skpro.regression.bayesian import BayesianLinearRegressor
-    >>> from sklearn.datasets import load_diabetes  # doctest: +SKIP
-    >>> from sklearn.model_selection import train_test_split  # doctest: +SKIP
-    >>> X, y = load_diabetes(return_X_y=True, as_frame=True)  # doctest: +SKIP
-    >>> X_train, X_test, y_train, y_test = train_test_split(X, y)  # doctest: +SKIP
-    >>>
-    >>> bayes_model = BayesianLinearRegressor()  # doctest: +SKIP
+    >>> from sklearn.datasets import load_diabetes
+    >>> from sklearn.model_selection import train_test_split
+    >>> X, y = load_diabetes(return_X_y=True, as_frame=True)
+    >>> X = X[["bmi", "bp"]]
+    >>> y = y.to_frame()
+    >>> X_train, X_test, y_train, y_test = train_test_split(X, y, random_state=42)
+
+    Keep the sampler small so the example runs quickly:
+
+    >>> bayes_model = BayesianLinearRegressor(
+    ...     sampler_config={
+    ...         "draws": 50, "tune": 50, "chains": 1, "progressbar": False
+    ...     }
+    ... )
     >>> bayes_model.fit(X_train, y_train)  # doctest: +SKIP
-    >>> y_test_pred_proba = bayes_model.predict_proba(X_test)  # doctest: +SKIP
-    >>> y_test_pred = bayes_model.predict(X_test)  # doctest: +SKIP
+    BayesianLinearRegressor(...)
+    >>> y_pred_proba = bayes_model.predict_proba(X_test)  # doctest: +SKIP
+    >>> y_pred = bayes_model.predict(X_test)  # doctest: +SKIP
+    >>> y_int = bayes_model.predict_interval(X_test, coverage=0.9)  # doctest: +SKIP
     """
 
     _tags = {
