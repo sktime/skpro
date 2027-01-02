@@ -59,7 +59,7 @@ class SurvivalForestSkSurv(_SksurvAdapter, BaseSurvReg):
         the input samples) required to be at a leaf node. Samples have
         equal weight when sample_weight is not provided.
 
-    max_features : int, float, string or None, optional, default: None
+    max_features : int, float, string or None, optional, default: "sqrt"
         The number of features to consider when looking for the best split:
 
         - If int, then consider `max_features` features at each split.
@@ -280,7 +280,7 @@ class SurvivalForestXtraSkSurv(_SksurvAdapter, BaseSurvReg):
         the input samples) required to be at a leaf node. Samples have
         equal weight when sample_weight is not provided.
 
-    max_features : int, float, string or None, optional, default: None
+    max_features : int, float, string or None, optional, default: "sqrt"
         The number of features to consider when looking for the best split:
 
         - If int, then consider `max_features` features at each split.
