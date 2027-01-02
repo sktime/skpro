@@ -11,7 +11,8 @@ class EmpiricalFitter(BaseDistFitter):
 
     Constructs a nonparametric :class:`~skpro.distributions.Empirical`
     distribution directly from the sample passed to ``fit``. Currently
-    supports univariate samples (single column).
+    supports univariate samples (single column); multi-column
+    inputs pool values into one sample (matching ``NormalFitter``).
 
     Parameters
     ----------
@@ -63,6 +64,9 @@ class EmpiricalFitter(BaseDistFitter):
         dist : skpro Empirical distribution (scalar)
         """
         from skpro.distributions.empirical import Empirical
+
+        if self.spl_.empty:
+            raise ValueError("Cannot build Empirical distribution from an empty sample.")
 
         return Empirical(spl=self.spl_.copy(), skip_init_sorted=self.skip_init_sorted)
 
