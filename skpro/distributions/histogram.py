@@ -323,6 +323,34 @@ class Histogram(_BaseArrayDistribution):
             mean.append(mean_row)
         return np.array(mean)
 
+    @staticmethod
+    def _single_var(bins, bin_mass):
+        bins = np.asarray(bins)
+        bin_mass = np.asarray(bin_mass)
+        dtype = np.result_type(bins, bin_mass, float)
+        bins = bins.astype(dtype, copy=False)
+        bin_mass = bin_mass.astype(dtype, copy=False)
+        mask = bin_mass > 0
+        if not np.any(mask):
+            return dtype.type(0.0)
+        left = bins[:-1][mask]
+        right = bins[1:][mask]
+        m = bin_mass[mask]
+        ref = left[np.argmax(m)]
+        u = left - ref
+        v = right - ref
+        mu_rel = np.dot(m, u + 0.5 * (v - u))
+        a = u - mu_rel
+        b = v - mu_rel
+        s = np.maximum(np.abs(a), np.abs(b))
+        nz = s > 0
+        if not np.any(nz):
+            return dtype.type(0.0)
+        a_s = a[nz] / s[nz]
+        b_s = b[nz] / s[nz]
+        q = (a_s * a_s + a_s * b_s + b_s * b_s) / 3.0
+        return dtype.type(np.sum((m[nz] * s[nz]) * (s[nz] * q)))
+
     def _var(self):
         r"""Return element/entry-wise variance of the distribution.
 
@@ -333,36 +361,19 @@ class Histogram(_BaseArrayDistribution):
         """
         bins = self.bins
         bin_mass = self.bin_mass
-        var = []
-        mean = self._mean()
-        from numpy.lib.stride_tricks import sliding_window_view
 
         if self._check_single_array_distr(bins, bin_mass):
-            bins = np.array(bins)
-            bin_mass = np.array(bin_mass)
-            win_sum_bins = np.sum(sliding_window_view(bins, window_shape=2), axis=1)
-            win_prod_bins = np.prod(sliding_window_view(bins, window_shape=2), axis=1)
-            var = np.dot(bin_mass / 3, (win_sum_bins**2 - win_prod_bins)) - mean**2
-            return var
+            return self._single_var(bins, bin_mass)
 
-        for i in range(len(bins)):
-            var_row = []
-            for j in range(len(bins[0])):
-                bins_hist = bins[i][j]
-                bin_mass_hist = bin_mass[i][j]
-                win_sum_bins = np.sum(
-                    sliding_window_view(bins_hist, window_shape=2), axis=1
-                )
-                win_prod_bins = np.prod(
-                    sliding_window_view(bins_hist, window_shape=2), axis=1
-                )
-                var_row.append(
-                    np.dot(bin_mass_hist / 3, (win_sum_bins**2 - win_prod_bins))
-                    - mean[i][j] ** 2
-                )
-            var.append(var_row)
-        var = np.array(var)
-        return var
+        return np.array(
+            [
+                [
+                    self._single_var(bins[i][j], bin_mass[i][j])
+                    for j in range(len(bins[0]))
+                ]
+                for i in range(len(bins))
+            ]
+        )
 
     def _pdf(self, x):
         """Probability density function.
