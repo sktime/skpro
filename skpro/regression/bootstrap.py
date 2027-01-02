@@ -112,8 +112,7 @@ class BootstrapRegressor(BaseProbaRegressor):
         n_bootstrap_samples = self.n_bootstrap_samples
         np.random.seed(self.random_state)
 
-        inst_ix = X.index
-        n = len(inst_ix)
+        n = len(X)
 
         self.estimators_ = []
         self._cols = y.columns
@@ -127,12 +126,11 @@ class BootstrapRegressor(BaseProbaRegressor):
             row_ss = _random_ss_ix(
                 row_iloc, size=n, replace=True, random_state=self._random_state
             )
-            inst_ix_i = inst_ix[row_ss]
 
-            Xi = X.loc[inst_ix_i]
+            Xi = X.iloc[row_ss]
             Xi = Xi.reset_index(drop=True)
 
-            yi = y.loc[inst_ix_i].values
+            yi = y.iloc[row_ss].values
             yi = flatten_to_1D_if_colvector(yi)
 
             self.estimators_ += [esti.fit(Xi, yi)]

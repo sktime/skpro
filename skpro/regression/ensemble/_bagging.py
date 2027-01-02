@@ -148,9 +148,8 @@ class BaggingRegressor(BaseProbaRegressor):
         random_state = self.random_state
         np.random.seed(random_state)
 
-        inst_ix = X.index
         col_ix = X.columns
-        n = len(inst_ix)
+        n = len(X)
         m = len(col_ix)
 
         self.n_samples_frac_ = _as_sample_fraction(n_samples, n)
@@ -170,7 +169,6 @@ class BaggingRegressor(BaseProbaRegressor):
             row_ss = _random_ss_ix(
                 row_iloc, size=n_samples_, replace=bootstrap, random_state=random_state
             )
-            inst_ix_i = inst_ix[row_ss]
             col_ix_i = _random_ss_ix(
                 col_ix,
                 size=n_features_,
@@ -181,15 +179,15 @@ class BaggingRegressor(BaseProbaRegressor):
             # store column subset for use in predict
             self.cols_ += [col_ix_i]
 
-            Xi = _subs_cols(X.loc[inst_ix_i], col_ix_i, reset_cols=bootstrap_ft)
+            Xi = _subs_cols(X.iloc[row_ss], col_ix_i, reset_cols=bootstrap_ft)
             Xi = Xi.reset_index(drop=True)
 
-            yi = y.loc[inst_ix_i].reset_index(drop=True)
+            yi = y.iloc[row_ss].reset_index(drop=True)
 
             if C is None:
                 Ci = None
             else:
-                Ci = C.loc[inst_ix_i].reset_index(drop=True)
+                Ci = C.iloc[row_ss].reset_index(drop=True)
 
             self.estimators_ += [esti.fit(Xi, yi, Ci)]
 
@@ -219,8 +217,7 @@ class BaggingRegressor(BaseProbaRegressor):
         bootstrap_ft = self.bootstrap_features
         random_state = self.random_state
 
-        inst_ix = X.index
-        n = len(inst_ix)
+        n = len(X)
         n_samples_ = _resolve_subsample_size(self.n_samples_frac_, n, bootstrap)
         reset_cols = bootstrap_ft
 
@@ -229,17 +226,16 @@ class BaggingRegressor(BaseProbaRegressor):
             row_ss = _random_ss_ix(
                 row_iloc, size=n_samples_, replace=bootstrap, random_state=random_state
             )
-            inst_ix_i = inst_ix[row_ss]
 
-            Xi = _subs_cols(X.loc[inst_ix_i], col_ix_i, reset_cols=reset_cols)
+            Xi = _subs_cols(X.iloc[row_ss], col_ix_i, reset_cols=reset_cols)
             Xi = Xi.reset_index(drop=True)
 
-            yi = y.loc[inst_ix_i].reset_index(drop=True)
+            yi = y.iloc[row_ss].reset_index(drop=True)
 
             if C is None:
                 Ci = None
             else:
-                Ci = C.loc[inst_ix_i].reset_index(drop=True)
+                Ci = C.iloc[row_ss].reset_index(drop=True)
 
             esti.update(Xi, yi, Ci)
 
