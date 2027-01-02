@@ -496,7 +496,11 @@ class BayesianLinearRegressor(BaseProbaRegressor):
                     coords={"obs_id": self._X.index, "pred_id": self._X.columns},
                 )
             self.idata.extend(
-                pm.sample_posterior_predictive(self.idata, predictions=False)
+                pm.sample_posterior_predictive(
+                    self.idata,
+                    predictions=False,
+                    random_seed=self._sampler_config["random_seed"],
+                )
             )
 
         return self._sample_dataset(
@@ -544,6 +548,7 @@ class BayesianLinearRegressor(BaseProbaRegressor):
                 pm.sample_posterior_predictive(
                     self.idata,
                     predictions=True,
+                    random_seed=self._sampler_config["random_seed"],
                 )
             )
             self._predict_done = True  # a flag indicating prediction has been done
