@@ -63,6 +63,8 @@ class EnbpiRegressor(BaseProbaRegressor):
     replace : bool, default=True
         whether to sample the bootstrap sample with replacement or without replacement.
         Default = True leads to the algorithm in [2]_.
+        If False, ``fit`` raises an error, as every bootstrap sample is then the full
+        training set, and no out-of-sample residuals can be computed.
     random_state : int, RandomState instance or None, optional (default=None)
         If int, ``random_state`` is the seed used by the random number generator;
         If ``RandomState`` instance, ``random_state`` is the random number generator;
@@ -211,6 +213,20 @@ class EnbpiRegressor(BaseProbaRegressor):
 
             y_pred = esti.predict(X)
             y_pred_bs[[i]] = _coerce_numpy2d(y_pred)
+
+        # out-of-sample residuals exist only for samples that are out-of-bag
+        # for at least one of the bootstrap samples, other samples are left out
+        has_oob = (bs_vs_ix == 0).any(axis=1)
+        if not has_oob.any():
+            raise ValueError(
+                "EnbpiRegressor requires training samples that are out-of-bag for "
+                "at least one bootstrap sample, but found none. "
+                "Use replace=True, or increase n_bootstrap_samples."
+            )
+        bs_vs_ix = bs_vs_ix[has_oob]
+        y_pred_bs = y_pred_bs[:, has_oob]
+        y = y.iloc[has_oob]
+        n = len(y)
 
         y_pred_insample = np.ones(y.shape) * np.nan
 
