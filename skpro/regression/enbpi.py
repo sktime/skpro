@@ -185,8 +185,7 @@ class EnbpiRegressor(BaseProbaRegressor):
         inst_ix = X.index
         n = len(inst_ix)
 
-        self.estimators_ = []
-        self._cols = y.columns
+        estimators = []
 
         # coerce X to pandas DataFrame with string column names
         X = prep_skl_df(X, copy_df=True)
@@ -209,7 +208,7 @@ class EnbpiRegressor(BaseProbaRegressor):
             yi = y.loc[inst_ix_i].values
             yi = flatten_to_1D_if_colvector(yi)
 
-            self.estimators_ += [esti.fit(Xi, yi)]
+            estimators += [esti.fit(Xi, yi)]
 
             y_pred = esti.predict(X)
             y_pred_bs[[i]] = _coerce_numpy2d(y_pred)
@@ -239,6 +238,8 @@ class EnbpiRegressor(BaseProbaRegressor):
         if self.symmetrize:
             errs = np.abs(errs)
 
+        self.estimators_ = estimators
+        self._cols = y.columns
         self._errs = errs
         self._bs_vs_ix = bs_vs_ix
         self._n_train = n

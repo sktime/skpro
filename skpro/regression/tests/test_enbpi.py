@@ -66,4 +66,3 @@ def test_enbpi_raises_if_no_sample_out_of_bag():
     )
     with pytest.raises(ValueError, match="out-of-bag"):
         reg.fit(X, y)
-        
