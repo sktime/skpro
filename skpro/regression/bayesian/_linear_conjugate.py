@@ -116,6 +116,7 @@ class BayesianConjugateLinearRegressor(BaseProbaRegressor):
 
         coefs_prior_mu : np.ndarray column vector, optional
             Mean vector of the prior for intercept and coefficients.
+            If list of lists, will be converted to a 2D np.array.
             The zeroth element of the vector is the prior for the intercept.
             If not provided, assumed to be a column vector of zeroes.
 
@@ -146,17 +147,23 @@ class BayesianConjugateLinearRegressor(BaseProbaRegressor):
         if self.coefs_prior_cov is None:
             raise ValueError("`coefs_prior_cov` must be provided.")
 
+        # Priors can be passed as list of lists, convert to np.ndarray
+        coefs_prior_cov = np.asarray(self.coefs_prior_cov)
+
         # Resolve coefs_prior_mu: use zero vector if not provided
         coefs_prior_mu = self.coefs_prior_mu
         if coefs_prior_mu is None:
-            coefs_prior_mu = np.zeros((self.coefs_prior_cov.shape[0], 1))
-        elif coefs_prior_mu.ndim != 2 or coefs_prior_mu.shape[1] != 1:
+            coefs_prior_mu = np.zeros((coefs_prior_cov.shape[0], 1))
+        else:
+            coefs_prior_mu = np.asarray(coefs_prior_mu)
+
+        if coefs_prior_mu.ndim != 2 or coefs_prior_mu.shape[1] != 1:
             raise ValueError(
                 "coefs_prior_mu must be a column vector with shape (n_features, 1)."
             )
 
         # Validate dimensions of coefs_prior_mu and coefs_prior_cov
-        if coefs_prior_mu.shape[0] != self.coefs_prior_cov.shape[0]:
+        if coefs_prior_mu.shape[0] != coefs_prior_cov.shape[0]:
             raise ValueError(
                 "Dimensionality of `coefs_prior_mu` and `coefs_prior_cov` must match."
             )
@@ -165,7 +172,7 @@ class BayesianConjugateLinearRegressor(BaseProbaRegressor):
 
         # Construct the prior mean and covariance
         self._coefs_prior_mu = coefs_prior_mu
-        self._coefs_prior_cov = self.coefs_prior_cov
+        self._coefs_prior_cov = coefs_prior_cov
         self._coefs_prior_precision = np.linalg.inv(self._coefs_prior_cov)
 
         # Perform Bayesian inference
@@ -317,4 +324,11 @@ class BayesianConjugateLinearRegressor(BaseProbaRegressor):
             "noise_precision": 1.0,
         }
 
-        return [params1, params2, params3]
+        # priors passed as list of lists
+        params4 = {
+            "coefs_prior_mu": np.zeros((10, 1)).tolist(),
+            "coefs_prior_cov": np.eye(10).tolist(),
+            "noise_precision": 1.0,
+        }
+
+        return [params1, params2, params3, params4]
