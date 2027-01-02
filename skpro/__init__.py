@@ -1,6 +1,6 @@
 """skpro."""
 
-__version__ = "2.16.1"
+__version__ = "2.16.3"
 
 __all__ = ["show_versions"]
 

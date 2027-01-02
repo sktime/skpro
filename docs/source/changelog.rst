@@ -16,6 +16,91 @@ For planned changes and upcoming releases, see roadmap in the
 `issue tracker <https://github.com/sktime/skpro/issues>`_.
 
 
+[2.16.3] - 2027-01-01
+=====================
+
+Feature and maintenance update. ``numpy 2.6`` compatibility.
+
+Enhancements
+~~~~~~~~~~~~
+
+* [ENH] add ``test_non_state_changing_method_contract`` for ``predict`` methods being non-mutating, to ``TestAllRegressors`` (:pr:`1566`) :user:`fkiraly`
+
+Fixes
+~~~~~
+
+* [BUG] fix ``OnlineRefitEveryN`` discarding batches smaller than ``N`` (:pr:`1512`) :user:`ARYAN10227`
+* [BUG] ``EmpiricalCoverage`` excludes interval endpoints (:pr:`1516`) :user:`Sukhesh-Garg07`
+* [BUG] fix ``bw_isj_1d`` bandwidth being too small and dependent on the units of ``y`` (:pr:`1524`) :user:`ashike24`
+* [BUG] fix ``NGBoostSurvival`` ignoring user-set natural_gradient param (:pr:`1546`) :user:`Yasser-Ameur`
+* [BUG] fix ``BayesianConjugateLinearRegressor.update`` being ignored in pipelines and skipping input checks (:pr:`1550`) :user:`Darsh-Nandu`
+* [BUG] fix ``OnlineBatchMixture`` failing if only some pooled batches have censoring data (:pr:`1555`) :user:`Saurav-Gupta-9741`
+
+Maintenance
+~~~~~~~~~~~
+
+* [MNT] bump ``numpy`` core dependency bound to ``numpy<2.7`` (:pr:`1547`) :user:`fkiraly`
+* [MNT] fix invalid json in ``.all-contributorsrc`` (:pr:`1567`) :user:`jahandadirfan`
+
+Documentation
+~~~~~~~~~~~~~
+
+* [DOC] Correct max_features defaults for the survival forests (:pr:`1527`) :user:`chang-pro`
+* [DOC] add formula docs to Cauchy distribution (#1120) (:pr:`1519`) :user:`atharvdeshmukh07`
+* [DOC] Add explicit formulae via _formula_docs for Alpha (:pr:`1529`) :user:`Somanshu-Jha`
+
+Contributors
+~~~~~~~~~~~~
+
+:user:`ARYAN10227`,
+:user:`ashike24`,
+:user:`atharvdeshmukh07`,
+:user:`chang-pro`,
+:user:`Darsh-Nandu`,
+:user:`fkiraly`,
+:user:`Saurav-Gupta-9741`,
+:user:`Somanshu-Jha`,
+:user:`Sukhesh-Garg07`,
+:user:`Yasser-Ameur`
+
+
+[2.16.2] - 2026-12-20
+=====================
+
+Feature and maintenance update. ``scikit-learn 1.10`` compatibility.
+
+Enhancements
+~~~~~~~~~~~~
+
+* [ENH] Arcsine distribution using SciPy adapter (:pr:`1414`) :user:`stackSentinel-32`
+* [ENH] Generalized Extreme Value (GEV) distribution (:pr:`1401`) :user:`PraptiPatra`
+* [ENH] Implement closed-form energy computations for Geometric distribution (:pr:`1415`) :user:`stackSentinel-32`
+* [ENH] ``Maxwell`` distribution (:pr:`1396`) :user:`khushiYadav-01`
+
+Fixes
+~~~~~
+
+* [BUG] Avoid mutating state during prediction in 4 regressors (:pr:`1403`) :user:`tejas004s`
+* [BUG] fix ``MultipleQuantileRegressor`` default ignoring ``alpha``, use quantile loss (:pr:`1409`) :user:`sohammishra864-wq`
+* [BUG] fix BaseDistribution.tail for negative n (:pr:`1413`) :user:`ShreyanshuGhosh`
+
+Maintenance
+~~~~~~~~~~~
+
+* [MNT] raise ``scikit-learn`` bound to ``scikit-learn<1.11.0`` (:pr:`1391`) :user:`fkiraly`
+
+Contributors
+~~~~~~~~~~~~
+
+:user:`fkiraly`,
+:user:`khushiYadav-01`,
+:user:`PraptiPatra`,
+:user:`ShreyanshuGhosh`,
+:user:`sohammishra864-wq`,
+:user:`stackSentinel-32`,
+:user:`tejas004s`
+
+
 [2.16.1] - 2026-12-06
 =====================
 

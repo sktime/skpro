@@ -99,6 +99,7 @@ class BayesianConjugateLinearRegressor(BaseProbaRegressor):
         "authors": ["meraldoantonio"],
         "capability:multioutput": False,
         "capability:missing": True,
+        "capability:update": True,
         "X_inner_mtype": "pd_DataFrame_Table",
         "y_inner_mtype": "pd_DataFrame_Table",
     }
@@ -208,21 +209,16 @@ class BayesianConjugateLinearRegressor(BaseProbaRegressor):
         pred_var_all_x_i = np.array(pred_var_all_x_i)
         pred_sigma = np.sqrt(pred_var_all_x_i)  # Compute standard deviation
 
-        self._pred_mu = pred_mu
-        self._pred_sigma = pred_sigma
-        self._pred_var = pred_var_all_x_i
-
         mus = pred_mu.reshape(-1, 1).tolist()  # Convert to list of lists
         sigmas = pred_sigma.reshape(-1, 1).tolist()  # Convert to list of lists
 
         # Return results as skpro Normal distribution
-        self._y_pred = Normal(
+        return Normal(
             mu=mus,
             sigma=sigmas,
             columns=self._y_cols,
             index=idx,
         )
-        return self._y_pred
 
     def _perform_bayesian_inference(self, X, y, coefs_prior_mu, coefs_prior_cov):
         """Perform Bayesian inference for linear regression.
@@ -264,24 +260,22 @@ class BayesianConjugateLinearRegressor(BaseProbaRegressor):
 
         return coefs_posterior_mu, coefs_posterior_cov
 
-    def update(self, X, y):
+    def _update(self, X, y):
         """Update the posterior with new data.
+
+        The current posterior is used as the prior for the new data.
 
         Parameters
         ----------
         X : pandas DataFrame
             New feature matrix.
-        y : pandas Series or DataFrame
+        y : pandas DataFrame
             New target vector.
 
         Returns
         -------
         self : reference to self
         """
-        # Ensure y is a DataFrame
-        if isinstance(y, pd.Series):
-            y = y.to_frame(name="y_train")
-
         (
             self._coefs_posterior_mu,
             self._coefs_posterior_cov,
