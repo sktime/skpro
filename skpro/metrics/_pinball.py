@@ -13,10 +13,10 @@ class PinballLoss(BaseProbaMetric):
 
     Can be used for both quantile and interval predictions.
 
-    For a quantile prediction :math:`\widehat{y}
+    For a quantile prediction :math:`\widehat{y}`
     at quantile point :math:`\alpha`,
     and a ground truth value :math:`y`, the pinball loss is defined as
-    :math:`L_\alpha(y, \widehat{y}) := (y - \widehat{y}) \cdot (\alpha - H(y - \widehat{y}))`,
+    :math:`L_\alpha(y, \widehat{y}) := (y - \widehat{y}) \cdot (\alpha - H(\widehat{y} - y))`,
     where :math:`H` is the Heaviside step function defined as
     :math:`H(x) = 1` if :math:`x \ge 0` and :math:`H(x) = 0` otherwise.
 
@@ -26,6 +26,20 @@ class PinballLoss(BaseProbaMetric):
     or, in terms of coverage :math:`c = 1 - 2\alpha`, as
     :math:`L_c(y, I) := L_{1/2 - c/2}(y, a) + L_{1/2 + c/2}(y, b)`,
     if we write :math:`I = [a, b]`.
+
+    For a single coverage, the pinball loss of an interval is proportional to
+    the interval score, also known as Winkler score, see [1]_, which is defined as
+    :math:`S_c(y, I) := (b - a) + \frac{2}{1 - c} \left(\max(a - y, 0) + \max(y - b, 0)\right)`,
+    i.e., the interval width plus a penalty if :math:`y` is outside the interval.
+    It holds that :math:`S_c(y, I) = \frac{2}{1 - c} L_c(y, I)`.
+
+    With the default ``score_average=True``, this metric returns the average, not the sum,
+    of the lower and upper quantile losses. Hence, for a single coverage :math:`c`,
+    the interval score is the value of this metric multiplied by :math:`4 / (1 - c)`,
+    and both rank predictions identically.
+    If multiple coverages are averaged, the rankings can differ, as the factor
+    depends on :math:`c`: compared to an average of interval scores,
+    the average pinball loss gives less weight to high coverages.
 
     * ``evaluate`` computes the average test sample loss.
     * ``evaluate_by_index`` produces the loss sample by test data point.
@@ -55,6 +69,12 @@ class PinballLoss(BaseProbaMetric):
         Can be specified if no explicit quantiles are present in the direct use of
         the metric, for instance in benchmarking via ``evaluate``, or tuning
         via ``ForecastingGridSearchCV``.
+
+    References
+    ----------
+    .. [1] Gneiting, T., and Raftery, A. E. (2007).
+       Strictly Proper Scoring Rules, Prediction, and Estimation.
+       Journal of the American Statistical Association, 102(477), 359-378.
 
     Examples
     --------
@@ -91,6 +111,17 @@ class PinballLoss(BaseProbaMetric):
     >>> pl = PinballLoss(multioutput=np.array([0.3, 0.7]))
     >>> pl(y_true, y_pred)  # doctest: +SKIP
     np.float64(0.3742000000000001)
+
+    Computing the interval score from the pinball loss, for a single coverage:
+
+    >>> y_true = pd.DataFrame({"y": [1.0, 5.0]})
+    >>> y_pred = pd.DataFrame({
+    ...     ("y", 0.8, "lower"): [0.0, 0.0],
+    ...     ("y", 0.8, "upper"): [2.0, 4.0],
+    ... })
+    >>> interval_score = PinballLoss()(y_true, y_pred) * 4 / (1 - 0.8)
+    >>> print(round(interval_score, 4))
+    8.0
     """  # noqa: E501
 
     _tags = {
