@@ -51,6 +51,8 @@ class Mixture(BaseMetaObject, BaseDistribution):
         "distr:measuretype": "mixed",
         "distr:paramtype": "composite",
         "named_object_parameters": "_distributions",
+        # remove once #979 (sample reuses one component draw, #974) is merged
+        "tests:skip_by_name": ["test_var_vs_sample"],
     }
 
     def __init__(

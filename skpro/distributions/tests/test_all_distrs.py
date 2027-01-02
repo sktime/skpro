@@ -55,6 +55,11 @@ METHODS_X_POS = ["energy", "pdf", "pmf", "cdf", "surv", "haz"]  # result non-neg
 METHODS_P = ["ppf"]
 METHODS_ROWWISE = ["energy"]  # results in one column
 
+# sample size, tolerance in standard errors, and seed for test_var_vs_sample
+VAR_SAMPLE_N = 2000
+VAR_SAMPLE_K = 6
+VAR_SAMPLE_SEED = 42
+
 
 class TestAllDistributions(PackageConfig, DistributionFixtureGenerator, QuickTester):
     """Module level tests for all skpro parameter fitters."""
@@ -273,6 +278,78 @@ class TestAllDistributions(PackageConfig, DistributionFixtureGenerator, QuickTes
             assert np.allclose(x.values, x_approx.values)
         else:
             assert np.allclose(x, x_approx)
+
+    def test_var_vs_sample(self, object_instance):
+        """Test that var agrees with the variance of samples from sample.
+
+        Draws ``VAR_SAMPLE_N`` samples and compares ``var()`` per entry with their
+        sample variance. Allows a deviation of ``VAR_SAMPLE_K`` standard errors,
+        estimated from the squared deviations of the samples. Where ``var`` falls
+        back on the Monte Carlo estimate in ``BaseDistribution``, an error term for
+        ``approx_var_spl`` samples is added.
+
+        Only rows with finite ``mean`` and ``var`` in all columns are checked.
+        The standard error also needs a finite fourth moment, which distributions
+        do not expose, so instances without one are skipped by tag.
+        Entries where all samples are equal although ``var`` is nonzero, as for a rare
+        event that was not drawn, are inconclusive and not checked.
+        """
+        d = object_instance
+        n = VAR_SAMPLE_N
+        shape = d.shape if d.ndim > 0 else (1, 1)
+
+        # seed before mean and var, as their fallbacks sample from the global RNG
+        rng_state = np.random.get_state()
+        try:
+            np.random.seed(VAR_SAMPLE_SEED)
+            mean = np.asarray(d.mean(), dtype=float).reshape(shape)
+            var = np.asarray(d.var(), dtype=float).reshape(shape)
+            checked = np.isfinite(mean).all(axis=1) & np.isfinite(var).all(axis=1)
+            if not np.any(checked):
+                return
+            # sample(n) is ordered by sample first, then by row, see test_sample
+            a = np.asarray(d.sample(n), dtype=float).reshape(n, *shape)
+        finally:
+            np.random.set_state(rng_state)
+
+        # work in units of the sample range, as fourth-order terms below overflow
+        # for scales above 1e77; shifting by the minimum keeps the location out
+        low = a.min(axis=0)
+        scale = a.max(axis=0) - low
+        scale = np.where(scale > 0, scale, 1.0)
+        a = (a - low) / scale
+        var = var / scale / scale
+        # var of such a small scale is rounded to zero or loses its digits
+        unresolved = scale < np.sqrt(np.finfo(float).tiny / np.finfo(float).eps)
+
+        dev_sq = (a - a.mean(axis=0)) ** 2
+        sample_var = dev_sq.sum(axis=0) / (n - 1)
+        # variance of the sample variance is (m4 - var**2) / n + 2 * var**2 / n**2,
+        # the second term keeps the tolerance positive if the kurtosis is minimal
+        se_sq = dev_sq.var(axis=0, ddof=1) / n + 2 * sample_var**2 / (n * (n - 1))
+
+        # the default var is a Monte Carlo estimate from approx_var_spl samples
+        # if there is no ppf, otherwise it integrates over the ppf
+        has_impl = d._has_implementation_of
+        if not has_impl("_var") and not has_impl("_ppf"):
+            half_sq_diff = (a[0::2] - a[1::2]) ** 2 / 2
+            se_sq = se_sq + half_sq_diff.var(axis=0, ddof=1) / d.get_tag(
+                "approx_var_spl"
+            )
+
+        deviation = np.abs(sample_var - var)
+        tol = VAR_SAMPLE_K * np.sqrt(se_sq) + 1e-8
+        # equal samples carry no information on a nonzero var
+        inconclusive = ((a.max(axis=0) == a.min(axis=0)) & (var != 0)) | unresolved
+        # written as not-within-tolerance, so that nan and an infinite tol fail
+        within = (deviation <= tol) & np.isfinite(tol)
+        failed = ~within & ~inconclusive & checked[:, np.newaxis]
+        assert not np.any(failed), (
+            f"var of {type(d).__name__} disagrees with the variance of {n} samples "
+            f"at entries {np.argwhere(failed).tolist()}: var {var[failed]}, "
+            f"sample variance {sample_var[failed]}, tolerance {tol[failed]}, "
+            f"all in units of {scale[failed]}"
+        )
 
     def test_index_columns_last_args(self, object_class):
         """Test that index and columns are the last arguments in __init__."""
