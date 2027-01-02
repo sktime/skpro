@@ -158,6 +158,15 @@ class OnlineBatchMixture(BaseProbaRegressor):
         -------
         self : reference to self
         """
+        # if only some of the pooled batches have C, the others are uncensored
+        if self._X_buffer is not None:
+            if self._C_buffer is None and C is not None:
+                self._C_buffer = pd.DataFrame(
+                    0, index=self._X_buffer.index, columns=C.columns
+                )
+            elif self._C_buffer is not None and C is None:
+                C = pd.DataFrame(0, index=X.index, columns=self._C_buffer.columns)
+
         X_pool = self._pool_data(self._X_buffer, X)
         y_pool = self._pool_data(self._y_buffer, y)
         C_pool = self._pool_data(self._C_buffer, C)

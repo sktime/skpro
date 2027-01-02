@@ -334,8 +334,9 @@ def _isj_root(n_eff, i_sq, a2):
     float
         Positive root of the ISJ fixed-point equation.
     """
-    n_eff = int(max(50, min(1050, n_eff)))
-    upper = 1e-11 + 0.01 * (n_eff - 50) / 1000.0
+    # clipping is only for the initial search interval, not for the equation itself
+    n_clipped = max(50, min(1050, n_eff))
+    upper = 1e-11 + 0.01 * (n_clipped - 50) / 1000.0
     max_upper = 1.0
 
     while upper < max_upper:
@@ -364,7 +365,7 @@ def bw_isj_1d(
     weights=None,
     *,
     n_grid=2**10,
-    boundary_abs=6.0,
+    boundary_abs=0.0,
     boundary_rel=0.5,
     fallback="silverman",
 ):
@@ -380,8 +381,9 @@ def bw_isj_1d(
         Number of grid points for DCT (power of two and >= 16 for stability).
         Default is 1024.
     boundary_abs : float, optional
-        Absolute boundary padding added to each side of the data range for the
-        DCT grid. Default is 6.0.
+        Minimum boundary padding added to each side of the data range for the
+        DCT grid, in units of ``y``. Default is 0.0, i.e., the padding is only
+        relative to the data range, and the bandwidth scales with ``y``.
     boundary_rel : float, optional
         Relative boundary padding as a fraction of the data range added to each
         side of the DCT grid. Default is 0.5.
@@ -413,6 +415,9 @@ def bw_isj_1d(
     if int(n_grid) < 16 or int(n_grid) & (int(n_grid) - 1):
         raise ValueError("n_grid must be a power of two and >= 16 for ISJ stability.")
 
+    # the bandwidth does not depend on location, shift avoids rounding in the grid
+    y_use = y_use - y_min
+
     grid = _autogrid_1d(
         y_use, n_grid=int(n_grid), boundary_abs=boundary_abs, boundary_rel=boundary_rel
     )
@@ -427,7 +432,8 @@ def bw_isj_1d(
 
     try:
         t_star = _isj_root(n_eff=max(2, int(round(n_eff))), i_sq=i_sq, a2=a2)
-        return float(np.sqrt(t_star) * data_range)
+        # t_star is relative to the length of the padded grid, not to the data range
+        return float(np.sqrt(t_star) * (grid[-1] - grid[0]))
     except Exception as exc:
         fallback = _resolve_method(fallback, valid=("silverman", "scott", "none"))
 
