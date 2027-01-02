@@ -185,6 +185,26 @@ def test_output(metric, score_average, multioutput, y_true, y_pred):
         assert len(eval_loss) == no_vars
 
 
+@pytest.mark.parametrize("names", [["sales", "cost"], ["cost", "sales"]])
+@pytest.mark.parametrize("score_average", [True, False])
+def test_pinball_loss_weight_order(names, score_average):
+    """Multioutput weights follow the input variable order."""
+    y_true = pd.DataFrame([[10.0, 0.0]], columns=names)
+    columns = pd.MultiIndex.from_product([names, [0.5]])
+    y_pred = pd.DataFrame([[0.0, 0.0]], columns=columns)
+    loss = PinballLoss(multioutput=[0.9, 0.1], score_average=score_average)
+
+    eval_loss = loss.evaluate(y_true, y_pred)
+    index_loss = loss.evaluate_by_index(y_true, y_pred)
+
+    if score_average:
+        assert eval_loss == pytest.approx(4.5)
+        assert index_loss.item() == pytest.approx(4.5)
+    else:
+        assert eval_loss.loc[0.5] == pytest.approx(4.5)
+        assert index_loss.loc[0, 0.5] == pytest.approx(4.5)
+
+
 @pytest.mark.parametrize("Metric", quantile_metrics)
 @pytest.mark.parametrize(
     "y_pred, y_true", list(zip(quantile_data, [y_test_uni] * 2 + [y_test_multi] * 2))
