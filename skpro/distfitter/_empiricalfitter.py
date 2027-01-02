@@ -1,4 +1,4 @@
-﻿"""Empirical distribution fitter."""
+"""Empirical distribution fitter."""
 # copyright: skpro developers, BSD-3-Clause License (see LICENSE file)
 
 import pandas as pd
@@ -64,7 +64,7 @@ class EmpiricalFitter(BaseDistFitter):
         """
         from skpro.distributions.empirical import Empirical
 
-        return Empirical(spl=self.spl_, skip_init_sorted=self.skip_init_sorted)
+        return Empirical(spl=self.spl_.copy(), skip_init_sorted=self.skip_init_sorted)
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):

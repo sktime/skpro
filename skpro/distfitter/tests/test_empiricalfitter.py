@@ -1,4 +1,4 @@
-﻿# copyright: skpro developers, BSD-3-Clause License (see LICENSE file)
+# copyright: skpro developers, BSD-3-Clause License (see LICENSE file)
 """Tests for EmpiricalFitter."""
 
 import numpy as np
