@@ -309,7 +309,16 @@ class GlumRegressor(BaseProbaRegressor):
             The predicted variance.
         """
         mu = self.estimator_.predict(X)
-        var = self.estimator_.family_instance.variance(mu, dispersion=self.dispersion_)
+
+        # Poisson and NegativeBinomial, as returned by predict_proba, have no
+        # dispersion parameter, their variance is the unit variance of the family
+        dist_str = str(self._dist).lower()
+        if "poisson" in dist_str or "negative.binomial" in dist_str:
+            dispersion = 1
+        else:
+            dispersion = self.dispersion_
+
+        var = self.estimator_.family_instance.variance(mu, dispersion=dispersion)
         if isinstance(X, pd.DataFrame):
             return pd.DataFrame(var, index=X.index, columns=self._y_cols)
         return var

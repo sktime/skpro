@@ -1,5 +1,7 @@
 """Tests Glum regressor."""
 
+import numpy as np
+import pandas as pd
 import pytest
 
 from skpro.regression.linear import GlumRegressor
@@ -27,3 +29,30 @@ def test_glum_simple_use():
 
     assert len(y_pred) == len(y_test)
     assert len(y_pred_proba) == len(y_test)
+
+
+@pytest.mark.skipif(
+    not run_test_for_class(GlumRegressor),
+    reason="run test only if softdeps are present and incrementally (if requested)",
+)
+@pytest.mark.parametrize(
+    "dist", ["normal", "gamma", "poisson", "negative.binomial", "negative.binomial(2)"]
+)
+def test_glum_predict_var_same_as_predict_proba(dist):
+    """Variance is the same in predict_var and predict_proba.
+
+    predict_var used the estimated dispersion also for Poisson and negative binomial,
+    where the predicted distribution does not have a dispersion parameter.
+    """
+    rng = np.random.default_rng(0)
+    X = pd.DataFrame({"a": rng.normal(size=200), "b": rng.uniform(size=200)})
+    mean = np.exp(1 + 0.4 * X["a"] + 0.3 * X["b"])
+    # counts with larger variance than Poisson, plus 1 as gamma needs positive values
+    y = pd.DataFrame({"y": rng.negative_binomial(2, 2 / (2 + mean)) + 1})
+
+    link = "identity" if dist == "normal" else "log"
+    reg = GlumRegressor(dist=dist, link=link).fit(X, y)
+
+    y_pred_proba = reg.predict_proba(X)
+    np.testing.assert_allclose(reg.predict(X), y_pred_proba.mean())
+    np.testing.assert_allclose(reg.predict_var(X), y_pred_proba.var())
